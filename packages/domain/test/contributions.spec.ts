@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   balances,
-  claimView,
+  yourView,
   expenseProblems,
   rational,
   expenseSchema,
@@ -71,12 +71,12 @@ describe('Contributions', () => {
     expect(paid(repriced)).toEqual([rational(69n), rational(6n), rational(0n)]);
   });
 
-  it('show the claimed Participant what they lent, or their whole Share', () => {
+  it('show you what you lent, or your whole Share', () => {
     // Each Share is 20.00: Kasia paid 54.00, Ania 6.00, and Ola nothing.
-    expect(claimView(dinner, kasia.id)).toEqual({ kind: 'lent', amount: rational(34n) });
+    expect(yourView(dinner, kasia.id)).toEqual({ kind: 'lent', amount: rational(34n) });
     // Ania's Contribution is below her Share: the row shows the Share, not the 14.00 on top.
-    expect(claimView(dinner, ania.id)).toEqual({ kind: 'share', amount: rational(20n) });
-    expect(claimView(dinner, ola.id)).toEqual({ kind: 'share', amount: rational(20n) });
+    expect(yourView(dinner, ania.id)).toEqual({ kind: 'share', amount: rational(20n) });
+    expect(yourView(dinner, ola.id)).toEqual({ kind: 'share', amount: rational(20n) });
 
     // Ola tips 6.00 on a dinner for Kasia and Ania only: she lent all of it.
     const forTwo = {
@@ -86,7 +86,7 @@ describe('Contributions', () => {
       ],
       contributions: [{ participantId: ola.id, amount: 600 }],
     } satisfies SplitExpense;
-    expect(claimView(forTwo, ola.id)).toEqual({ kind: 'lent', amount: rational(6n) });
+    expect(yourView(forTwo, ola.id)).toEqual({ kind: 'lent', amount: rational(6n) });
   });
 
   it('may cover the whole total, but not more, so Income has none', () => {

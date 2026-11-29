@@ -12,7 +12,7 @@ import { findExpense } from '~/sync/local-trip';
 // the version the Expense is at.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, claim, everyone, saveExpense } = useOpenTrip();
+const { trip, you, everyone, saveExpense } = useOpenTrip();
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -41,7 +41,7 @@ const byline = computed(() => {
   const { by, at } = revision.value.edited;
   const verb = entry.value?.kind === 'added' ? 'added' : 'changed';
   const when = formatInstant(at, locale.value);
-  const author = whoMadeIt(by, claim.value, everyone.value);
+  const author = whoMadeIt(by, you.value, everyone.value);
   switch (author.is) {
     case 'you':
       return t(`history.${verb}ByYou`, { when });

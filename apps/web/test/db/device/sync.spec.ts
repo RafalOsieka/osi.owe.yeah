@@ -994,7 +994,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await croatia.sync();
 
     expect(await device.read(trip.id)).toMatchObject({
-      claim: null,
+      you: null,
       notices: [{ kind: 'claimRemoved', participant: kasia }],
     });
   });

@@ -8,14 +8,14 @@ import { v7 as uuidv7 } from 'uuid';
 // the Trip's name and Trip currency, and Recently deleted; then what is only this device's:
 // who it says it is, its notifications, installing the app while the browser can, and
 // forgetting the Trip (last, quiet, and asked first); and the privacy notice and the terms.
-// Notifications need a Claim first; on iOS outside the installed app, the row says to add the
-// app to the Home Screen instead.
+// Notifications need to know who you are first; on iOS outside the installed app, the row
+// says to add the app to the Home Screen instead.
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
 const {
   trip,
-  claim,
+  you,
   unsynced,
   notifications,
   addParticipant,
@@ -99,7 +99,7 @@ const action =
               <ParticipantAvatar :participant="participant" size="md" />
               <span class="min-w-0 flex-1 wrap-anywhere text-highlighted">
                 {{ participant.name }}
-                <YouBadge v-if="participant.id === claim?.id" />
+                <YouBadge v-if="participant.id === you?.id" />
               </span>
               <UIcon name="i-lucide-chevron-right" :class="chevron" />
             </button>
@@ -158,7 +158,7 @@ const action =
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('claim.whoYouAre') }}</span>
             <span class="block text-sm text-muted wrap-anywhere">
-              {{ claim?.name ?? $t('claim.nobody') }}
+              {{ you?.name ?? $t('claim.nobody') }}
             </span>
           </span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
@@ -169,7 +169,7 @@ const action =
             <span class="block text-sm text-muted">{{ $t('notifications.homeScreen') }}</span>
           </span>
         </div>
-        <button v-else-if="!claim" type="button" :class="row" @click="askWhoYouAre">
+        <button v-else-if="!you" type="button" :class="row" @click="askWhoYouAre">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
             <span class="block text-sm text-muted">{{ $t('notifications.pickFirst') }}</span>
@@ -229,7 +229,7 @@ const action =
         <span v-if="picked" class="flex items-center gap-3">
           <ParticipantAvatar :participant="picked" size="lg" />
           <span class="min-w-0 wrap-anywhere">{{ picked.name }}</span>
-          <YouBadge v-if="picked.id === claim?.id" class="ms-0" />
+          <YouBadge v-if="picked.id === you?.id" class="ms-0" />
         </span>
       </template>
       <template #description>

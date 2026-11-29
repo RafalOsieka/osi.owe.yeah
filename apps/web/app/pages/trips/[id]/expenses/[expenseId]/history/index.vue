@@ -2,14 +2,14 @@
 import { findExpense } from '~/sync/local-trip';
 
 // An Expense's History, opened from its detail page, under the Expense's title: its
-// Revisions, newest first, each with who made it ("You" for the claimed Participant), when,
+// Revisions, newest first, each with who made it ("You" when it was you), when,
 // what it did, for an edit what it changed, and the total after it, with what it was
 // before when the change moved it; the version the
 // Expense is at is marked Current. Read-only; each Revision opens (chevron) as the whole old
 // Expense, where it can be restored. Needs a connection.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, claim, everyone } = useOpenTrip();
+const { trip, you, everyone } = useOpenTrip();
 const { t, locale } = useI18n();
 const route = useRoute();
 
@@ -32,7 +32,7 @@ const rows = computed(() => {
     const { by, at } = revision.edited;
     const money = ({ amount, currency }: RevisionTotal) =>
       formatMoney(amount, currency, locale.value);
-    const author = whoMadeIt(by, claim.value, everyone.value);
+    const author = whoMadeIt(by, you.value, everyone.value);
     const when = formatTimeAgo(at, now, locale.value, t('history.justNow'));
     return {
       version: revision.version,

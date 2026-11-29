@@ -26,7 +26,7 @@ if (known) void handle.open();
 
 const view = useLiveQuery(() => device.read(tripId));
 const trip = computed(() => view.value?.trip);
-const claim = computed(() => view.value?.claim ?? null);
+const you = computed(() => view.value?.you ?? null);
 // Nothing to show: the Trip isn't on the device and its link doesn't work, or couldn't be
 // tried (e.g. no signal); or it is, but has never been pulled.
 const onDevice = known !== undefined || joined === 'joined' || joined === 'known';
@@ -58,7 +58,7 @@ onMounted(async () => {
   if (linkToken) await router.replace({ path: route.path, query: route.query });
   // Asked the first time this device opens the Trip; after "Just looking" only on request.
   // Opened after the URL change: an open sheet cancels navigation.
-  if (!known && claim.value === null) whoAreYouOpen.value = true;
+  if (!known && you.value === null) whoAreYouOpen.value = true;
   watch(
     () => view.value?.notices.find(({ kind }) => kind === 'claimRemoved'),
     (notice) => {
@@ -103,7 +103,7 @@ provideOpenTrip({
   ...handle,
   // Only read by the pages under it, which render once there is a Trip to show.
   trip: computed(() => trip.value!),
-  claim,
+  you,
   lastCurrency: computed(() => view.value?.lastCurrency ?? null),
   unsynced: computed(() => view.value?.unsynced ?? 0),
   everyone: computed(() => [
@@ -133,7 +133,7 @@ useHead({ title: () => trip.value?.name ?? t('trip.invalidLink') });
       <WhoAreYou
         v-model:open="whoAreYouOpen"
         :participants="trip.participants"
-        :current="claim"
+        :current="you"
         :removed="removedClaim"
         :offer-for="offering ? trip.name : null"
         @claim="claimParticipant"

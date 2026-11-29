@@ -20,7 +20,7 @@ import {
 // The note is the title, "Repayment" when left empty. A new one is in the Trip currency until
 // another is picked, and may start from a Suggested Repayment (`suggested`), which it says it
 // settles ("what you owe Marta" where it is yours) while it still matches; its amount stays
-// editable for a partial Repayment. Otherwise who paid defaults to the Claim. Reading and
+// editable for a partial Repayment. Otherwise who paid defaults to you. Reading and
 // saving work like the Expense form's. The rules live in the Expense draft (`pickMainPayer`,
 // `RepaymentDraft`, `stillSuggested`); the form only renders and forwards. Leaving it changed
 // asks first (`useDiscardConfirm`).
@@ -36,7 +36,7 @@ const {
   parent: RouteLocationRaw;
 }>();
 
-const { trip, claim, saveExpense } = useOpenTrip();
+const { trip, you, saveExpense } = useOpenTrip();
 const { t } = useI18n();
 const back = useBack();
 const { formErrors, problemAt } = useDraftReasons();
@@ -54,7 +54,7 @@ const start: RepaymentDraft = repayment
   : newRepaymentDraft(trip.value, {
       now: new Date(),
       zone: deviceTimeZone(),
-      claimId: claim.value?.id ?? null,
+      you: you.value?.id ?? null,
       defaultTitle,
       suggested,
     });
@@ -136,20 +136,20 @@ async function submit(): Promise<void> {
             <ParticipantAvatar :participant="payer" size="xs" />
             <span class="flex min-w-0 items-center">
               <span class="truncate">{{ payer.name }}</span>
-              <YouBadge v-if="payer.id === claim?.id" />
+              <YouBadge v-if="payer.id === you?.id" />
             </span>
             <UIcon name="i-lucide-arrow-right" class="size-4 shrink-0 text-muted" />
             <ParticipantAvatar :participant="recipient" size="xs" />
             <span class="flex min-w-0 items-center">
               <span class="truncate">{{ recipient.name }}</span>
-              <YouBadge v-if="recipient.id === claim?.id" />
+              <YouBadge v-if="recipient.id === you?.id" />
             </span>
           </p>
           <p v-if="settles" class="mt-1 text-sm text-muted">
             {{
-              payer.id === claim?.id
+              payer.id === you?.id
                 ? $t('repayment.settlesYours', { recipient: recipient.name })
-                : recipient.id === claim?.id
+                : recipient.id === you?.id
                   ? $t('repayment.settlesToYou', { payer: payer.name })
                   : $t('repayment.settles', { payer: payer.name, recipient: recipient.name })
             }}

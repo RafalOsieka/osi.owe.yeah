@@ -36,6 +36,7 @@ import {
   type Held,
   type Notice,
   queuedChangeSchema,
+  youIn,
   type OutboxEntry,
   type QueuedChange,
 } from './db';
@@ -107,10 +108,10 @@ export type DeviceTripView = {
   /** How many of this device's changes the server has not accepted yet. */
   unsynced: number;
   /**
-   * The Participant this device says it is in the Trip, under their current name (the Claim
-   * keeps the name it was made with); `null` without a Claim.
+   * You in the Trip (`youIn`), under your Participant's current name (the Claim keeps the
+   * name it was made with); `null` while it isn't known who you are.
    */
-  claim: Participant | null;
+  you: Participant | null;
   /** What sync has to tell about this device's changes, until dismissed. */
   notices: Notice[];
   /** The Trip's push notifications on this device. */
@@ -127,12 +128,12 @@ export type DeviceTripView = {
 /** The Trip as a screen shows it, from what the device keeps of it and its outbox. */
 function viewOf(stored: DeviceTrip, entries: readonly OutboxEntry[]): DeviceTripView {
   const trip = localTrip(stored.snapshot, entries, stored.rates);
-  const { claim } = stored;
+  const you = youIn(stored);
   return {
     id: stored.id,
     trip,
     unsynced: entries.length,
-    claim: claim && (trip?.participants.find(({ id }) => id === claim.id) ?? claim),
+    you: you && (trip?.participants.find(({ id }) => id === you.id) ?? you),
     notices: stored.notices,
     notifications: stored.notifications,
     lastCurrency: stored.lastCurrency,
@@ -146,7 +147,7 @@ function viewOf(stored: DeviceTrip, entries: readonly OutboxEntry[]): DeviceTrip
  */
 export type SyncFailure = 'offline' | 'server';
 
-/** A change about to be queued, before the device stamps it with its id, Claim and device. */
+/** A change about to be queued, before the device stamps it with its id, `claimId` and device. */
 type NewChange = {
   [K in QueuedChange['kind']]: Omit<
     Extract<QueuedChange, { kind: K }>,
@@ -205,7 +206,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
   }
 
   /**
-   * Queues a change in the outbox, stamped with its id, the device's Claim and the device, as
+   * Queues a change in the outbox, stamped with its id, you as its `claimId` and the device, as
    * `queuedChangeSchema` outputs it. Throws for a change the server couldn't read: the forms
    * guard its shape, so that is a bug.
    */
@@ -214,7 +215,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
     const queued = queuedChangeSchema.parse({
       ...change,
       id: uuidv7(),
-      claimId: device?.claim?.id ?? null,
+      claimId: (device && youIn(device))?.id ?? null,
       deviceId,
     });
     await db.outbox.add({ tripId, change: queued, held: null });
@@ -430,7 +431,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
 
       /**
        * Turns push notifications on for the Trip with the browser's subscription. The server
-       * gets it for the device's Claim, as long as it has one.
+       * gets it for you, as long as it is known who you are.
        */
       turnOnNotifications: syncing((subscription: BrowserSubscription) =>
         notifications.set(tripId, { subscription, offered: true }),
@@ -587,13 +588,14 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
       },
 
       /**
-       * Reminds `to` of the Suggested Repayment they owe this device's Claim (#42): a call of
-       * its own, never queued. Rejects offline, as the creditor then shares a message instead.
+       * Reminds `to` of the Suggested Repayment they owe you (#42): a call of its own, never
+       * queued. Rejects offline, as the creditor then shares a message instead.
        */
       async remind(to: string): Promise<Reminded> {
         const device = await tripOnDevice(tripId);
-        if (!device.claim) return 'notSuggested';
-        return transport.remind(tripId, device.token, { from: device.claim.id, to });
+        const you = youIn(device);
+        if (!you) return 'notSuggested';
+        return transport.remind(tripId, device.token, { from: you.id, to });
       },
 
       /**
@@ -669,10 +671,9 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
    * device brings them back, and notes it so the device is asked "Who are you?" again.
    */
   async function dropRemovedClaim(tripId: string): Promise<void> {
-    const view = await read(tripId);
-    // A removed Participant has no current name, so the Claim is as it was made.
-    const claim = view?.claim;
-    if (!claim || !view.trip?.removedParticipants.some(({ id }) => id === claim.id)) return;
+    const claim = (await db.trips.get(tripId))?.claim;
+    const removed = (await read(tripId))?.trip?.removedParticipants ?? [];
+    if (!claim || !removed.some(({ id }) => id === claim.id)) return;
     await db.trips.update(tripId, { claim: null });
     await notify(tripId, { kind: 'claimRemoved', participant: claim });
   }

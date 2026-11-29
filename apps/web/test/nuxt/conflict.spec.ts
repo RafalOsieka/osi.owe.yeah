@@ -61,7 +61,7 @@ const openTrip = withOpenTrip({
     deletedExpenses: [],
     rates: [],
   })),
-  claim: ref(kasia),
+  you: ref(kasia),
   everyone: ref([kasia, marta, ewa]),
 });
 

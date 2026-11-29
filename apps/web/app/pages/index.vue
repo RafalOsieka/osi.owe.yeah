@@ -3,11 +3,11 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 
 // My Trips: every Trip on this device, most recently opened first, and Settled ones in their
 // own group below the rest. Each row has the Trip's initial on its own tint (none repeated
-// while one is free), so Trips tell apart at a glance, the faces of its first Participants, when its Expenses were (or "No
-// Expenses yet"), your balance there under the name you are in it, e.g. "Ania owes" (or "Who
-// are you?" without a Claim), and how many of your changes haven't synced yet. Above them,
-// the install nudge; below, the privacy notice and the terms. A first visit gets a welcome
-// saying what the app does, with "New Trip".
+// while one is free), so Trips tell apart at a glance, the faces of its first Participants,
+// when its Expenses were (or "No Expenses yet"), your balance there under the name you are in
+// it, e.g. "Ania owes" (or "Who are you?" while it isn't known who you are), and how many of
+// your changes haven't synced yet. Above them, the install nudge; below, the privacy notice
+// and the terms. A first visit gets a welcome saying what the app does, with "New Trip".
 const { t, locale } = useI18n();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
@@ -16,18 +16,18 @@ const trips = useLiveQuery(() => device.readAll());
 const tints = computed(() => distinctAvatarColors((trips.value ?? []).map(({ id }) => id)));
 
 const rows = computed(() =>
-  (trips.value ?? []).flatMap(({ id, claim, trip: local, unsynced }) => {
+  (trips.value ?? []).flatMap(({ id, you, trip: local, unsynced }) => {
     // A Trip moved over from before the device store shows once it has been pulled.
     if (!local) return [];
     const settled = isSettled(local);
     const dates = dateRange(local.expenses);
-    const mine = claim && balances(local).find(({ participantId }) => participantId === claim.id);
+    const mine = you && balances(local).find(({ participantId }) => participantId === you.id);
     const sign = mine ? shownSign(mine.rounded, local.currency) : 0;
     // The right side: your balance, or that you haven't said who you are.
     const balance = (): { label: string; text: string | null; tone: string } | null => {
       if (settled || !dates) return null;
-      if (!claim) return { label: t('claim.title'), text: null, tone: '' };
-      const { name } = claim;
+      if (!you) return { label: t('claim.title'), text: null, tone: '' };
+      const { name } = you;
       if (!mine || sign === 0) return { label: t('myTrips.even', { name }), text: null, tone: '' };
       return {
         label: sign > 0 ? t('myTrips.owed', { name }) : t('myTrips.owes', { name }),

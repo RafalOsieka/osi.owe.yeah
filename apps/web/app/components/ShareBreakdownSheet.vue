@@ -16,7 +16,7 @@ import {
 // what it is of, e.g. the Receipt's title): each
 // part of it (plain Expenses, goods, discounts, Deposits, Deposit refunds, what is not
 // assigned yet, in amber with a line on why it is theirs for now, and Income), in the order the
-// Receipt's summary uses, summed up in the share. The claimed Participant's title carries "you".
+// Receipt's summary uses, summed up in the share. The title carries "you" when it is yours.
 // Opened from a share on a Receipt; or, from their bar on the Balances tab, where the share is
 // their Share of spending, also with what they paid towards Expenses, the Repayments they made
 // and received (each only when not zero), and their balance, said as Balances says it ("Kasia
@@ -30,14 +30,14 @@ const {
   participant,
   breakdown,
   currency,
-  claimId = null,
+  you = null,
   context = null,
   balance = null,
 } = defineProps<{
   participant: Participant;
   breakdown: ShareBreakdown;
   currency: string;
-  claimId?: string | null;
+  you?: string | null;
   /** What the share is of, under the title, e.g. the Receipt's title. */
   context?: string | null;
   /** Their balance, on the Balances tab. */
@@ -128,25 +128,25 @@ const sheet = computed(() => {
 // with "≈" when it is `provisional`.
 function outcomeOf(rounded: Rational, provisional: boolean) {
   const sign = shownSign(rounded, currency);
-  const you = participant.id === claimId;
+  const yours = participant.id === you;
   const name = participant.name;
   const amount = formatMoney(absolute(rounded), currency, locale.value, 'currency', provisional);
   if (sign < 0) {
     return {
-      label: you ? t('balances.owe') : t('breakdown.owes', { name }),
+      label: yours ? t('balances.owe') : t('breakdown.owes', { name }),
       amount,
       tone: 'text-error',
     };
   }
   if (sign > 0) {
     return {
-      label: you ? t('balances.owed') : t('breakdown.isOwed', { name }),
+      label: yours ? t('balances.owed') : t('breakdown.isOwed', { name }),
       amount,
       tone: 'text-success',
     };
   }
   return {
-    label: you ? t('balances.even') : t('breakdown.isEven', { name }),
+    label: yours ? t('balances.even') : t('breakdown.isEven', { name }),
     amount,
     tone: 'text-muted',
   };
@@ -159,7 +159,7 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
       <span class="flex items-center gap-3">
         <ParticipantAvatar :participant="participant" size="md" />
         {{ title }}
-        <YouBadge v-if="participant.id === claimId" />
+        <YouBadge v-if="participant.id === you" />
       </span>
     </template>
     <template #body>
@@ -199,7 +199,7 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
       </dl>
       <p v-if="sheet.unassigned" class="mt-3 text-sm text-muted">
         {{
-          participant.id === claimId
+          participant.id === you
             ? $t('breakdown.unassignedRuleYours')
             : $t('breakdown.unassignedRule')
         }}

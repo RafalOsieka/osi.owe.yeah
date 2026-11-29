@@ -18,7 +18,7 @@ const { participants, mainPayerId, currency, rest } = defineProps<{
 const contributions = defineModel<DraftContribution[]>({ required: true });
 
 const { locale } = useI18n();
-const { claim } = useOpenTrip();
+const { you } = useOpenTrip();
 const labelId = useId();
 const inputId = (participantId: string) => `${labelId}-${participantId}`;
 
@@ -96,7 +96,7 @@ const addable = computed<DropdownMenuItem[]>(() =>
           <ParticipantAvatar :participant="row.participant" size="xs" />
           <span class="flex min-w-0 flex-1 items-center text-sm font-medium">
             <span class="truncate">{{ row.participant.name }}</span>
-            <YouBadge v-if="row.participant.id === claim?.id" />
+            <YouBadge v-if="row.participant.id === you?.id" />
           </span>
           <MoneyInput
             :id="inputId(row.participant.id)"
@@ -120,7 +120,7 @@ const addable = computed<DropdownMenuItem[]>(() =>
           <ParticipantAvatar :participant="payer" size="xs" />
           <span class="min-w-0 flex-1 text-sm text-muted">
             {{ $t('contribution.rest', { name: payer.name }) }}
-            <YouBadge v-if="payer.id === claim?.id" />
+            <YouBadge v-if="payer.id === you?.id" />
           </span>
           <span
             v-if="rest && rest.numerator >= 0n"

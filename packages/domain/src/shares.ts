@@ -211,30 +211,30 @@ export function expenseShares(expense: Expense): ExpenseShares {
 }
 
 /**
- * What an Expense means for the Participant this device has claimed:
- * - `lent`: they paid, as Main payer or with a Contribution, for others: what they paid less
- *   their own Share;
- * - `share`: their Share, always the whole of it: when someone else paid, and also when they
- *   paid less than their Share (a Contribution below it, or a Deposit refund shared with
- *   others). What is left for them to pay shows on Balances, not here;
- * - `received`: money they received that is all theirs: an Income for themselves only, or a
- *   Repayment handed to them;
- * - `owe`: the others' part of money they received for others too: an Income (9 received
- *   for three: they owe 6), or a Receipt whose Deposit refunds outweigh its goods;
- * - `getBack`: their part of money someone else received: an Income, or a Deposit refund;
- * - `repaid`: a Repayment they handed over;
- * - `notForYou`: it does not involve them.
+ * What an Expense means for you, a Participant of its Trip:
+ * - `lent`: you paid, as Main payer or with a Contribution, for others: what you paid less
+ *   your own Share;
+ * - `share`: your Share, always the whole of it: when someone else paid, and also when you
+ *   paid less than your Share (a Contribution below it, or a Deposit refund shared with
+ *   others). What is left for you to pay shows on Balances, not here;
+ * - `received`: money you received that is all yours: an Income for yourself only, or a
+ *   Repayment handed to you;
+ * - `owe`: the others' part of money you received for others too: an Income (9 received
+ *   for three: you owe 6), or a Receipt whose Deposit refunds outweigh its goods;
+ * - `getBack`: your part of money someone else received: an Income, or a Deposit refund;
+ * - `repaid`: a Repayment you handed over;
+ * - `notForYou`: it does not involve you.
  * Amounts are never negative.
  */
-export type ClaimView =
+export type YourView =
   | { kind: 'lent' | 'share' | 'received' | 'owe' | 'getBack' | 'repaid'; amount: Rational }
   | { kind: 'notForYou' };
 
-/** The Claim's view of an Expense (see `ClaimView`); `claimId` is the claimed Participant. */
-export function claimView(expense: Expense, claimId: string): ClaimView {
+/** Your view of an Expense (see `YourView`); `you` is your Participant's id. */
+export function yourView(expense: Expense, you: string): YourView {
   const { total, paid, shares } = expenseShares(expense);
-  const own = shares.get(claimId);
-  const payer = expense.mainPayerId === claimId;
+  const own = shares.get(you);
+  const payer = expense.mainPayerId === you;
 
   if (isRepayment(expense)) {
     if (payer) return { kind: 'repaid', amount: total };
@@ -248,7 +248,7 @@ export function claimView(expense: Expense, claimId: string): ClaimView {
       : { kind: 'received', amount: negate(total) };
   }
   // The Main payer's part, or a Contribution. Below their Share, it falls through to the Share.
-  const part = paid.get(claimId);
+  const part = paid.get(you);
   if (part) {
     const lent = subtract(part, own ?? zero);
     if (lent.numerator >= 0n) return { kind: 'lent', amount: lent };

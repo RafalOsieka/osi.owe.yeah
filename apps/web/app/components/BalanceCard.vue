@@ -13,10 +13,10 @@ import {
 // (beside what you paid) and received (after your share), each only when not zero. The balance
 // shown is the rounded one settling up uses, so a fraction of a cent left over by an Even split
 // doesn't read as owing, and the share shown is what is left once it is taken from the rest, so
-// the card adds up. Without a Claim it shows the Trip total instead. The default slot sits under
-// a line at the bottom, for what settles it.
+// the card adds up. While it isn't known who you are it shows the Trip total instead. The
+// default slot sits under a line at the bottom, for what settles it.
 const { balance, total, currency } = defineProps<{
-  /** The claimed Participant's balance, or `null` without a Claim. */
+  /** Your balance, or `null` when it isn't known who you are. */
   balance: ParticipantBalance | null;
   total: Rational;
   currency: string;

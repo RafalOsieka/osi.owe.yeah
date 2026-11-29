@@ -10,13 +10,13 @@ import type { Reminded } from '~/sync/device';
 export type RemindBy = 'push' | 'share' | 'copy' | 'remindedToday' | 'checking';
 
 /**
- * Reminders by hand on the Balances tab (#42), for the claimed Participant's suggestions as
- * creditor: `by` says how each debtor would be reminded, `remind` reminds them. The server is
- * asked whom it can reach on open and on reconnect; offline, or when it can't be asked
- * (`offline`), Remind shares a pre-filled message instead.
+ * Reminders by hand on the Balances tab (#42), for your suggestions as creditor: `by` says
+ * how each debtor would be reminded, `remind` reminds them. The server is asked whom it can
+ * reach on open and on reconnect; offline, or when it can't be asked (`offline`), Remind
+ * shares a pre-filled message instead.
  */
 export function useReminders() {
-  const { trip, claim, link, reminderStatus, remind: send } = useOpenTrip();
+  const { trip, you, link, reminderStatus, remind: send } = useOpenTrip();
   const { t, locale } = useI18n();
   const toast = useToast();
   const canShare = 'share' in navigator;
@@ -50,7 +50,7 @@ export function useReminders() {
     const known = status.value;
     if (known === 'checking') return 'checking';
     if (known === null) return fallback;
-    const from = claim.value?.id;
+    const from = you.value?.id;
     if (known.remindedToday.some((pair) => pair.from === from && pair.to === debtorId)) {
       return 'remindedToday';
     }
@@ -69,7 +69,7 @@ export function useReminders() {
   async function remind(suggestion: SuggestedRepayment): Promise<void> {
     const debtorId = suggestion.payerId;
     const debtor = trip.value.participants.find(({ id }) => id === debtorId);
-    const from = claim.value?.id;
+    const from = you.value?.id;
     if (!debtor || !from) return;
 
     if (by(debtorId) === 'push') {

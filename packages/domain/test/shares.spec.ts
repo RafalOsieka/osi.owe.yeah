@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { claimView, expenseShares, rational, type Expense } from '@osi/owe-yeah-domain';
+import { yourView, expenseShares, rational, type Expense } from '@osi/owe-yeah-domain';
 
 const kasia = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const ania = '019a2b3c-4d5e-7f00-8a1b-000000000002';
@@ -66,49 +66,49 @@ describe('expenseShares', () => {
   });
 });
 
-describe('claimView', () => {
+describe('yourView', () => {
   it('shows what you lent when you paid: the total less your own share', () => {
     // 62.90 EUR for Kasia, Ania and Ola, paid by Kasia: she lent 2/3 of it.
-    expect(claimView(expense(kasia, 6290, [kasia, ania, ola]), kasia)).toEqual({
+    expect(yourView(expense(kasia, 6290, [kasia, ania, ola]), kasia)).toEqual({
       kind: 'lent',
       amount: rational(629n, 15n),
     });
   });
 
   it('shows the whole total as lent when you paid only for others', () => {
-    expect(claimView(expense(kasia, 1000, [ania, ola]), kasia)).toEqual({
+    expect(yourView(expense(kasia, 1000, [ania, ola]), kasia)).toEqual({
       kind: 'lent',
       amount: rational(10n),
     });
   });
 
   it('shows your share when someone else paid for you', () => {
-    expect(claimView(expense(kasia, 1000, [kasia, ania, ola]), ania)).toEqual({
+    expect(yourView(expense(kasia, 1000, [kasia, ania, ola]), ania)).toEqual({
       kind: 'share',
       amount: rational(10n, 3n),
     });
   });
 
   it('says it is not for you when someone else paid and you are not ticked', () => {
-    expect(claimView(expense(kasia, 1000, [kasia, ola]), ania)).toEqual({ kind: 'notForYou' });
+    expect(yourView(expense(kasia, 1000, [kasia, ola]), ania)).toEqual({ kind: 'notForYou' });
   });
 
   it("shows the others' part of an Income you received for them too as what you owe", () => {
     const income = expense(kasia, -900, [kasia, ania, ola]);
 
-    expect(claimView(income, kasia)).toEqual({ kind: 'owe', amount: rational(6n) });
-    expect(claimView(income, ania)).toEqual({ kind: 'getBack', amount: rational(3n) });
+    expect(yourView(income, kasia)).toEqual({ kind: 'owe', amount: rational(6n) });
+    expect(yourView(income, ania)).toEqual({ kind: 'getBack', amount: rational(3n) });
   });
 
   it('shows the whole of an Income you received only for others as what you owe', () => {
-    expect(claimView(expense(kasia, -900, [ania, ola]), kasia)).toEqual({
+    expect(yourView(expense(kasia, -900, [ania, ola]), kasia)).toEqual({
       kind: 'owe',
       amount: rational(9n),
     });
   });
 
   it('shows the whole of an Income you received for yourself only as received', () => {
-    expect(claimView(expense(kasia, -900, [kasia]), kasia)).toEqual({
+    expect(yourView(expense(kasia, -900, [kasia]), kasia)).toEqual({
       kind: 'received',
       amount: rational(9n),
     });
@@ -134,7 +134,7 @@ describe('claimView', () => {
       ],
     };
 
-    expect(claimView(returns, kasia)).toEqual({ kind: 'owe', amount: rational(6n) });
+    expect(yourView(returns, kasia)).toEqual({ kind: 'owe', amount: rational(6n) });
   });
 
   it('shows a part of a Deposit refund as money you get back, whoever paid', () => {
@@ -157,16 +157,16 @@ describe('claimView', () => {
       ],
     };
 
-    expect(claimView(shop, ania)).toEqual({ kind: 'getBack', amount: rational(3n, 10n) });
+    expect(yourView(shop, ania)).toEqual({ kind: 'getBack', amount: rational(3n, 10n) });
     // She paid 9.10 and bears 9.70: below her Share, so it shows her whole Share.
-    expect(claimView(shop, kasia)).toEqual({ kind: 'share', amount: rational(97n, 10n) });
+    expect(yourView(shop, kasia)).toEqual({ kind: 'share', amount: rational(97n, 10n) });
   });
 
   it('shows a Repayment as paid by its payer and received by its recipient, and nobody else', () => {
     const paid = repayment(ania, kasia, 1260);
 
-    expect(claimView(paid, ania)).toEqual({ kind: 'repaid', amount: rational(63n, 5n) });
-    expect(claimView(paid, kasia)).toEqual({ kind: 'received', amount: rational(63n, 5n) });
-    expect(claimView(paid, ola)).toEqual({ kind: 'notForYou' });
+    expect(yourView(paid, ania)).toEqual({ kind: 'repaid', amount: rational(63n, 5n) });
+    expect(yourView(paid, kasia)).toEqual({ kind: 'received', amount: rational(63n, 5n) });
+    expect(yourView(paid, ola)).toEqual({ kind: 'notForYou' });
   });
 });

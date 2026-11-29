@@ -6,7 +6,7 @@
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
-const { trip, claim, invite } = useOpenTrip();
+const { trip, you, invite } = useOpenTrip();
 const route = useRoute();
 const router = useRouter();
 const highlight = ref<string | null>(null);
@@ -30,7 +30,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
     <ExpenseList
       v-if="trip.expenses.length > 0"
       :trip="trip"
-      :claim-id="claim?.id"
+      :you="you?.id"
       :highlight-id="highlight"
     />
     <!-- Centred in the space between the header and the tabs, as My Trips' welcome is. -->

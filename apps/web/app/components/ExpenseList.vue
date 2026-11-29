@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {
   absolute,
-  claimView,
   expenseKind,
   expenseRate,
   expenseShares,
   groupByLocalDay,
   rateSummary,
   spendingTotal,
+  yourView,
   type Rational,
 } from '@osi/owe-yeah-domain';
 import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
@@ -17,7 +17,7 @@ import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 // Repayments; "≈" when an Expense of the day uses a Provisional rate). Each row shows the
 // Expense in its own currency (Income as the money received, without a minus), with its
 // payer's avatar (a Repayment, which is not spending, a quiet arrow instead), opens its detail
-// page and, with a Claim, says what the Expense means for the claimed Participant. The title
+// page and, when it knows who you are (`you`), says what the Expense means for you. The title
 // is cut short if need be; the second line says who paid and for how many, after a small
 // receipt glyph on a Receipt and a short amber flag (a Conflict, a Provisional rate or none
 // yet); Line items not fully assigned yet get a third, amber line of their own ("1 item
@@ -26,11 +26,11 @@ import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 // tapped notification was about, is scrolled to and marked.
 const {
   trip,
-  claimId = null,
+  you = null,
   highlightId = null,
 } = defineProps<{
   trip: LocalTrip;
-  claimId?: string | null;
+  you?: string | null;
   highlightId?: string | null;
 }>();
 
@@ -40,13 +40,13 @@ const participants = computed(() => new Map(trip.participants.map((p) => [p.id, 
 
 const money = (amount: Rational, currency: string) => formatMoney(amount, currency, locale.value);
 
-// What the claimed Participant sees on the right of a row, under the total (`claimView`): what
-// they lent or get back in green; their share, or money received that is all theirs (a
-// Repayment), in neutral, as a share is not a debt; and the others' part of money they received
-// for them too, which they now owe, in red, as Balances says it.
+// What you see on the right of a row, under the total (`yourView`): what you lent or get back
+// in green; your share, or money received that is all yours (a Repayment), in neutral, as a
+// share is not a debt; and the others' part of money you received for them too, which you now
+// owe, in red, as Balances says it.
 function forYou(expense: LocalExpense): { text: string; tone: string } | null {
-  if (claimId === null) return null;
-  const view = claimView(expense, claimId);
+  if (you === null) return null;
+  const view = yourView(expense, you);
   const amount = view.kind === 'notForYou' ? '' : money(view.amount, expense.currency);
   switch (view.kind) {
     case 'lent':

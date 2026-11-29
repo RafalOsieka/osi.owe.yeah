@@ -12,8 +12,8 @@ const participants: Participant[] = [
   { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' },
 ];
 
-// A line on the Receipt marks the claimed Participant; nobody is claimed here.
-const openTrip = withOpenTrip({ claim: ref(null) });
+// A line on the Receipt marks you; it isn't known who you are here.
+const openTrip = withOpenTrip({ you: ref(null) });
 
 /**
  * The Till list as the Receipt form holds it, with `lines` on it and what their unassigned

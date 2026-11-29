@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The "you" chip after the claimed Participant's name, wherever that name appears: lists,
+// The "you" chip after your own Participant's name, wherever that name appears: lists,
 // detail pages, sheets and the forms' pickers. One look everywhere, legible at 13 px.
 </script>
 

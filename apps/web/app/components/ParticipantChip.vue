@@ -4,8 +4,8 @@ import type { Participant } from '@osi/owe-yeah-domain';
 // A Participant as a chip with their avatar, tinted when chosen, filling its cell of the
 // pickers' grid. Its mark says how the field picks: a round radio for one choice ("Paid by"),
 // a square checkbox for several ("For whom"), each empty until chosen. A real input covers the
-// chip, so it is announced and works from the keyboard like any other. The claimed Participant
-// is marked "you". `disabled` greys out someone who can't be picked here, e.g. who paid a
+// chip, so it is announced and works from the keyboard like any other. Your own chip is
+// marked "you". `disabled` greys out someone who can't be picked here, e.g. who paid a
 // Repayment as its recipient. Long names are cut at the chip's maximum width.
 const {
   participant,
@@ -21,7 +21,7 @@ const {
 }>();
 const checked = defineModel<boolean>('checked', { required: true });
 
-const { claim } = useOpenTrip();
+const { you } = useOpenTrip();
 
 function change(event: Event): void {
   // SAFETY: the listener sits on the <input> itself.
@@ -44,7 +44,7 @@ function change(event: Event): void {
     <ParticipantAvatar :participant="participant" size="xs" />
     <span class="flex min-w-0 flex-1 items-center">
       <span class="truncate">{{ participant.name }}</span>
-      <YouBadge v-if="participant.id === claim?.id" />
+      <YouBadge v-if="participant.id === you?.id" />
     </span>
     <span
       v-if="type === 'radio'"

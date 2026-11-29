@@ -1,9 +1,10 @@
-import type {
-  BrowserSubscription,
-  DeviceDb,
-  DeviceNotifications,
-  DeviceTrip,
-  ForgottenTrip,
+import {
+  youIn,
+  type BrowserSubscription,
+  type DeviceDb,
+  type DeviceNotifications,
+  type DeviceTrip,
+  type ForgottenTrip,
 } from './db';
 import type { Transport } from './device';
 
@@ -51,11 +52,11 @@ export function createNotifications(
 
   /**
    * Gives the server the push subscription the Trip should have on this device, if it has
-   * not got it: the browser's, for the device's Claim, while notifications are on and the
-   * device has a Claim; otherwise none. Sent again once per run of the app, as the server
-   * drops a subscription whose push service says it is gone. A subscription left from when the
-   * Trip was forgotten goes first, so it can't remove the new one later. Rejects when the
-   * server can't be reached; the next sync tries again.
+   * not got it: the browser's, for you, while notifications are on and it is known who you
+   * are; otherwise none. Sent again once per run of the app, as the server drops a
+   * subscription whose push service says it is gone. A subscription left from when the Trip
+   * was forgotten goes first, so it can't remove the new one later. Rejects when the server
+   * can't be reached; the next sync tries again.
    */
   async function reconcile(tripId: string): Promise<void> {
     const left = await db.forgotten.get(tripId);
@@ -63,7 +64,7 @@ export function createNotifications(
     const device = await db.trips.get(tripId);
     if (!device) return;
     const { subscription, registered } = device.notifications;
-    const claimId = device.claim?.id;
+    const claimId = youIn(device)?.id;
     const wanted = subscription && claimId ? { endpoint: subscription.endpoint, claimId } : null;
     const same =
       wanted?.endpoint === registered?.endpoint && wanted?.claimId === registered?.claimId;

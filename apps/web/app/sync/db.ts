@@ -44,7 +44,7 @@ export type BrowserSubscription = Omit<SubscriptionRequest, 'claimId'>;
 
 /**
  * Push notifications for one Trip on this device (#41). The server gets the device's
- * subscription on sync while the toggle is on and the device has a Claim, and loses it once
+ * subscription on sync while the toggle is on and it is known who you are, and loses it once
  * either is gone.
  */
 export type DeviceNotifications = {
@@ -108,6 +108,14 @@ export type DeviceTrip = {
    */
   acceptedVersions: Record<string, AcceptedVersion>;
 };
+
+/**
+ * You in a Trip on this device: your Participant, `null` while it isn't known who you are.
+ * The device's Claim is its one source for now, so everything that needs "you" asks here.
+ */
+export function youIn(trip: Pick<DeviceTrip, 'claim'>): Participant | null {
+  return trip.claim;
+}
 
 /** A change of an Expense made on this device, and the version the server gave it. */
 export type AcceptedVersion = { changeId: string; version: number };

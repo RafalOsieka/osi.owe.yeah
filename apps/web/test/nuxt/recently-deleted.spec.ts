@@ -9,14 +9,14 @@ import { withOpenTrip } from './open-trip';
 const kasia: Participant = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 
 // The page reads the open Trip only; each test sets what it holds.
-const open = { claim: ref<Participant | null>(null), deleted: ref<LocalExpense[]>([]) };
+const open = { you: ref<Participant | null>(null), deleted: ref<LocalExpense[]>([]) };
 
 const openTrip = withOpenTrip({
   trip: computed(() => ({
     id: '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b',
     deletedExpenses: open.deleted.value,
   })),
-  claim: open.claim,
+  you: open.you,
   everyone: ref([kasia]),
   saveExpense: async () => [],
 });
@@ -44,22 +44,22 @@ function deletedLidl(edited: LocalEdited | null): LocalExpense {
   };
 }
 
-async function deletedLine(claim: Participant | null, edited: LocalEdited | null): Promise<string> {
-  open.claim.value = claim;
+async function deletedLine(you: Participant | null, edited: LocalEdited | null): Promise<string> {
+  open.you.value = you;
   open.deleted.value = [deletedLidl(edited)];
   const wrapper = await mountSuspended(RecentlyDeleted, openTrip);
   return wrapper.find('li').text();
 }
 
 describe('Recently deleted', () => {
-  it("reads neutrally when neither the Claim nor the deletion's author is known", async () => {
+  it("reads neutrally when neither you nor the deletion's author is known", async () => {
     const line = await deletedLine(null, null);
 
     expect(line).toContain('Deleted not synced yet');
     expect(line).not.toContain('by you');
   });
 
-  it('says "by you" when the claimed Participant deleted it', async () => {
+  it('says "by you" when you deleted it', async () => {
     const line = await deletedLine(kasia, { by: kasia.id, at: null });
 
     expect(line).toContain('Deleted by you');

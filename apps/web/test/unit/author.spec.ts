@@ -9,7 +9,7 @@ const tomek: Participant = { id: '019a2b3c-4d5e-7f00-8a1b-000000000003', name: '
 const everyone = [kasia, ania, tomek];
 
 describe('whoMadeIt', () => {
-  it('answers you for the claimed Participant', () => {
+  it('answers you for your Participant', () => {
     expect(whoMadeIt(kasia.id, kasia, everyone)).toEqual({ is: 'you', participant: kasia });
   });
 
@@ -18,11 +18,11 @@ describe('whoMadeIt', () => {
     expect(whoMadeIt(tomek.id, kasia, everyone)).toEqual({ is: 'named', participant: tomek });
   });
 
-  it('names the author on a device with no Claim', () => {
+  it("names the author when it isn't known who you are", () => {
     expect(whoMadeIt(kasia.id, null, everyone)).toEqual({ is: 'named', participant: kasia });
   });
 
-  it('knows nobody when there is no author, even on a device with no Claim', () => {
+  it("knows nobody when there is no author, even when it isn't known who you are", () => {
     expect(whoMadeIt(null, kasia, everyone)).toEqual({ is: 'nobody' });
     expect(whoMadeIt(null, null, everyone)).toEqual({ is: 'nobody' });
     expect(whoMadeIt(undefined, null, everyone)).toEqual({ is: 'nobody' });

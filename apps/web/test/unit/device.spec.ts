@@ -58,14 +58,14 @@ describe('the device', () => {
     expect((await device.read(trip.id))?.lastCurrency).toBe('HUF');
   });
 
-  it("shows its Claim under the Participant's current name", async () => {
+  it("shows you under your Participant's current name", async () => {
     const device = setUp();
     await device.createTrip(trip, 'x'.repeat(43));
 
     await device.trip(trip.id).addParticipant({ ...kasia, name: 'Kasia N.' });
 
-    expect((await device.read(trip.id))?.claim).toEqual({ ...kasia, name: 'Kasia N.' });
-    expect((await device.readAll())[0]?.claim).toEqual({ ...kasia, name: 'Kasia N.' });
+    expect((await device.read(trip.id))?.you).toEqual({ ...kasia, name: 'Kasia N.' });
+    expect((await device.readAll())[0]?.you).toEqual({ ...kasia, name: 'Kasia N.' });
   });
 
   it('answers that a Trip whose token it has is known, without asking the server', async () => {

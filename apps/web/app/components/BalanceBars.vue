@@ -12,14 +12,14 @@ const {
   balances,
   participants,
   currency,
-  claimId = null,
+  you = null,
   bars = true,
 } = defineProps<{
   /** In the Trip's order, as `balances()` gives them. */
   balances: readonly ParticipantBalance[];
   participants: readonly Participant[];
   currency: string;
-  claimId?: string | null;
+  you?: string | null;
   bars?: boolean;
 }>();
 const emit = defineEmits<{ select: [participantId: string] }>();
@@ -76,7 +76,7 @@ const rows = computed(() => {
             <ParticipantAvatar v-if="row.participant" :participant="row.participant" size="md" />
             <span class="min-w-0 flex-1 truncate text-highlighted">
               {{ row.name }}
-              <YouBadge v-if="row.participantId === claimId" />
+              <YouBadge v-if="row.participantId === you" />
             </span>
             <span class="shrink-0 font-medium tabular-nums" :class="row.tone">
               {{ row.amount }}
