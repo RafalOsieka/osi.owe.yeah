@@ -109,7 +109,7 @@ describeDb('Notification subscriptions', () => {
     );
   });
 
-  it('goes with its session: signed out, or purged once it has expired', async () => {
+  it('goes with its session: signed out, or once expired, reaching no one and then purged', async () => {
     const start = new Date('2026-07-01T10:00:00Z').getTime();
     vi.useFakeTimers({ toFake: ['Date'], now: start });
     onTestFinished(() => void vi.useRealTimers());
@@ -130,6 +130,11 @@ describeDb('Notification subscriptions', () => {
     vi.setSystemTime(start + DAY);
     await accounts.session(aniasPhone.session);
     vi.setSystemTime(start + 180 * DAY);
+    // Expired, the laptop's reaches no one while it waits for the purge.
+    const reaching = await subscriptions.ofTrip(tripId);
+    expect(reaching.map(({ sessionId }) => sessionId)).toEqual([aniasPhone.sessionId]);
+    expect(await keptFor(tripId)).toHaveLength(2);
+
     await accounts.purgeExpiredSessions();
     expect(await keptFor(tripId)).toEqual([aniasPhone.sessionId]);
   });

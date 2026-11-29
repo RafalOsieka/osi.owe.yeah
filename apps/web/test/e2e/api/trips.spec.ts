@@ -23,7 +23,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { generateVAPIDKeys } from 'web-push';
 import { createDatabaseClient, type DatabaseClient } from '../../../server/db/client';
-import { sessions, trips } from '../../../server/db/schema';
+import { notificationSubscriptions, sessions, trips } from '../../../server/db/schema';
 import { join, signedInAccount, signedInAgain } from '../../db/database';
 import { startFrankfurter } from '../harness/frankfurter';
 import { describeWithDocker } from '../harness/postgres';
@@ -569,10 +569,18 @@ describeApi('Trip API', () => {
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(sessions.accountId, anias.accountId));
 
+    // Expired, it reaches no one already; the purge deletes it.
+    expect(await reminderStatus(trip.id, kasias)).toMatchObject({ reachable: [] });
+    expect(
+      await db().$count(notificationSubscriptions, eq(notificationSubscriptions.tripId, trip.id)),
+    ).toBe(1);
+
     await startServer();
 
-    await expect.poll(() => reminderStatus(trip.id, kasias)).toMatchObject({ reachable: [] });
-    expect(await db().$count(sessions, eq(sessions.accountId, anias.accountId))).toBe(0);
+    await expect.poll(() => db().$count(sessions, eq(sessions.accountId, anias.accountId))).toBe(0);
+    expect(
+      await db().$count(notificationSubscriptions, eq(notificationSubscriptions.tripId, trip.id)),
+    ).toBe(0);
   });
 
   it('takes a push subscription only at a known push service, as in production', async () => {

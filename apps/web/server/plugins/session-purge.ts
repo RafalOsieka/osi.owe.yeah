@@ -1,6 +1,5 @@
 import { accounts } from '../accounts';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from '../accounts/accounts';
 
 /** Deletes the expired sessions and their subscriptions, warning when it can't. */
 function purge(): void {
@@ -9,7 +8,7 @@ function purge(): void {
     .catch((error) => console.warn('Expired sessions could not be purged', error));
 }
 
-// The server's one scheduled job: on start and once a day after, it purges the sessions that
+// A scheduled job of the server's: on start and once a day after, it purges the sessions that
 // have expired, with their Notification subscriptions, so none is kept more than a day past
 // its expiry. Not while prerendering the app shell at build time, which has no
 // database. The timer keeps no process alive.

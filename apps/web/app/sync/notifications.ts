@@ -54,9 +54,8 @@ export function createNotifications(
    * not got it: the browser's while notifications are on, which the server keeps for you;
    * otherwise none. Sent again once per run of the app, as the server drops a subscription
    * whose push service says it is gone, and one whose session ended: signing in again starts a
-   * new run. A subscription left from when the Trip was forgotten
-   * goes first, so it can't remove the new one later. Rejects when the server can't be reached;
-   * the next sync tries again.
+   * new run. A subscription left from when the Trip was forgotten goes first, so it can't remove
+   * the new one later. Rejects when the server can't be reached; the next sync tries again.
    */
   async function reconcile(tripId: string): Promise<void> {
     const left = await db.forgotten.get(tripId);

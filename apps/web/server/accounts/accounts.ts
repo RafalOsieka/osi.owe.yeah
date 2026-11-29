@@ -5,7 +5,8 @@ import type { Database } from '../db/client';
 import { accounts, allowlist, sessions } from '../db/schema';
 import type { VerifiedIdentity } from './identity';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** A day, which a session slides by at most once and the purge runs once in. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // What the database throws for an Account whose email another Account has.
 const emailTakenError = z.object({

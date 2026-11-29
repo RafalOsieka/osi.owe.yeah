@@ -17,10 +17,11 @@ import type { z } from 'zod';
 import { OfflineError, type Reminded, type Transport } from '../../../app/sync/device';
 import type { Accounts, Session } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
-import type { Membership, TripMembers } from '../../../server/trip/members';
+import type { TripMembers } from '../../../server/trip/members';
 import type { Rates } from '../../../server/trip/rates';
 import type { TripStore } from '../../../server/trip/store';
 import type { TripSync } from '../../../server/trip/sync';
+import type { TripAccess } from '../../../server/utils/trip-access';
 
 /**
  * `value` as it arrives on the other side of HTTP: through JSON, and checked by the schema
@@ -86,14 +87,14 @@ export class Connection implements Transport {
    * The Trip the session's Account is in, its Participant there, and the session; `null` as
    * for the 404.
    */
-  private async opened(tripId: string): Promise<(Membership & { sessionId: string }) | null> {
+  private async opened(tripId: string): Promise<TripAccess | null> {
     const { id: sessionId, accountId } = await this.liveSession();
     const membership = await this.server.members.open(tripId, accountId);
     return membership && { ...membership, sessionId };
   }
 
   /** The Trip as `opened` finds it, throwing as for the 404. */
-  private async mustOpen(tripId: string): Promise<Membership & { sessionId: string }> {
+  private async mustOpen(tripId: string): Promise<TripAccess> {
     const membership = await this.opened(tripId);
     if (!membership) throw new Error('No such Trip');
     return membership;

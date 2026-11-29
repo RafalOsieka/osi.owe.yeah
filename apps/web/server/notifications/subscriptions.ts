@@ -1,5 +1,5 @@
 import type { SubscriptionRequest } from '@osi/owe-yeah-domain';
-import { and, eq, getTableColumns, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, ne, or, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { notificationSubscriptions, participants, sessions, trips } from '../db/schema';
 import { isKnownPushService } from './push-services';
@@ -10,13 +10,17 @@ const SUBSCRIPTION_LIMIT = 200;
 
 /**
  * The subscriptions `where` picks, each with the Participant it reaches: the one its session's
- * Account is in its Trip. One whose Account is no longer in the Trip reaches no one.
+ * Account is in its Trip. One whose Account is no longer in the Trip reaches no one, nor does
+ * one whose session expired and waits for the purge.
  */
 function subscribed(db: Database, where: SQL | undefined) {
   return db
     .select({ ...getTableColumns(notificationSubscriptions), participantId: participants.id })
     .from(notificationSubscriptions)
-    .innerJoin(sessions, eq(sessions.id, notificationSubscriptions.sessionId))
+    .innerJoin(
+      sessions,
+      and(eq(sessions.id, notificationSubscriptions.sessionId), gt(sessions.expiresAt, new Date())),
+    )
     .innerJoin(
       participants,
       and(
