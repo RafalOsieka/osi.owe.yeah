@@ -26,6 +26,13 @@ const {
 } = useOpenTrip();
 const { t } = useI18n();
 const { support } = usePushNotifications();
+// PROTOTYPE (Accounts map, people screen): the variant from `?variant=`, and the stand-in roles.
+const route = useRoute();
+const variant = computed(() => (['A', 'B', 'C'].includes(String(route.query.variant)) ? String(route.query.variant) : 'A'));
+const prototype = usePersonActions();
+const leaveAction = computed(() =>
+  prototype.me.value ? prototype.actionsFor(prototype.me.value).find(({ id }) => id === 'leave') : null,
+);
 // Blocked by the browser comes first: nothing arrives then, even if this device turned them on.
 const notificationsState = computed(() => {
   if (support.value === 'denied') return t('notifications.blocked');
@@ -88,52 +95,16 @@ const action =
 
 <template>
   <NuxtLayout name="trip">
-    <section aria-labelledby="participants-heading">
-      <h2 id="participants-heading" class="section-heading">
-        {{ $t('participants.title') }}
-      </h2>
-      <div class="card overflow-hidden">
-        <ul class="divide-y divide-default">
-          <li v-for="participant in trip.participants" :key="participant.id">
-            <button type="button" :class="row" @click="pick(participant)">
-              <ParticipantAvatar :participant="participant" size="md" />
-              <span class="min-w-0 flex-1 wrap-anywhere text-highlighted">
-                {{ participant.name }}
-                <YouBadge v-if="participant.id === claim?.id" />
-              </span>
-              <UIcon name="i-lucide-chevron-right" :class="chevron" />
-            </button>
-          </li>
-        </ul>
-        <!-- Two compact actions side by side, so they don't read as more people. -->
-        <div class="grid grid-cols-2 divide-x divide-default border-t border-default">
-          <button
-            type="button"
-            :class="action"
-            :disabled="full"
-            :aria-describedby="full ? 'participants-full' : undefined"
-            @click="adding = true"
-          >
-            <UIcon name="i-lucide-user-plus" class="size-5 shrink-0" />
-            {{ $t('participants.addParticipant') }}
-          </button>
-          <button type="button" :class="action" @click="invite">
-            <UIcon name="i-lucide-share-2" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
-          </button>
-        </div>
-      </div>
-      <p v-if="full" id="participants-full" class="mt-2 px-4 text-sm text-muted">
-        {{ $t('participants.limitReached') }}
-      </p>
-    </section>
+    <PrototypePeopleA v-if="variant === 'A'" />
+    <PrototypePeopleB v-else-if="variant === 'B'" />
+    <PrototypePeopleC v-else />
 
     <section aria-labelledby="this-trip-heading" class="mt-7">
       <h2 id="this-trip-heading" class="section-heading">
         {{ $t('trip.settings.thisTrip') }}
       </h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <NuxtLink :to="`/trips/${trip.id}/details`" :class="row">
+        <NuxtLink v-if="prototype.isAdmin.value" :to="`/trips/${trip.id}/details`" :class="row">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('trip.details.title') }}</span>
             <span class="block text-sm text-muted wrap-anywhere">
@@ -142,6 +113,14 @@ const action =
           </span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
+        <div v-else class="flex min-h-14 w-full items-center gap-3 px-4 py-3">
+          <span class="min-w-0 flex-1">
+            <span class="block text-highlighted">{{ $t('trip.details.title') }}</span>
+            <span class="block text-sm text-muted wrap-anywhere">
+              {{ $t('trip.details.row', { name: trip.name, currency: trip.currency }) }} · Only Admins change it
+            </span>
+          </span>
+        </div>
         <NuxtLink :to="`/trips/${trip.id}/deleted`" :class="row">
           <span class="min-w-0 flex-1 text-highlighted">{{ $t('deleted.title') }}</span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
@@ -154,15 +133,6 @@ const action =
         {{ $t('trip.settings.onThisDevice') }}
       </h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <button type="button" :class="row" @click="askWhoYouAre">
-          <span class="min-w-0 flex-1">
-            <span class="block text-highlighted">{{ $t('claim.whoYouAre') }}</span>
-            <span class="block text-sm text-muted wrap-anywhere">
-              {{ claim?.name ?? $t('claim.nobody') }}
-            </span>
-          </span>
-          <UIcon name="i-lucide-chevron-right" :class="chevron" />
-        </button>
         <div v-if="support === 'homeScreen'" class="flex min-h-14 w-full items-center px-4 py-3">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
@@ -184,11 +154,19 @@ const action =
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
         <InstallRow />
-        <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
-        <button type="button" :class="row" @click="forgetting = true">
+      </div>
+    </section>
+
+    <!-- PROTOTYPE: variant A keeps Leave on the tab; B and C keep it on your own page or menu. -->
+    <section v-if="variant === 'A' && leaveAction" aria-labelledby="you-heading" class="mt-7">
+      <h2 id="you-heading" class="section-heading">You in this Trip</h2>
+      <div class="card overflow-hidden">
+        <button type="button" :class="row" :disabled="!prototype.online.value" @click="leaveAction.run?.()">
           <span class="min-w-0 flex-1">
-            <span class="block text-highlighted">{{ $t('trip.forget.title') }}</span>
-            <span class="block text-sm text-muted">{{ $t('trip.forget.row') }}</span>
+            <span class="block text-highlighted">Leave Trip</span>
+            <span class="block text-sm text-muted">
+              {{ prototype.online.value ? 'You stay in it as a Participant without an Account' : 'Needs a connection' }}
+            </span>
           </span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </button>
@@ -196,6 +174,8 @@ const action =
     </section>
 
     <LegalLinks class="mt-8" />
+    <PrototypeSheets />
+    <PrototypeSwitcher />
 
     <UDrawer
       v-model:open="adding"

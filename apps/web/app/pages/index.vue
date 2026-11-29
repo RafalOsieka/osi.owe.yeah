@@ -9,6 +9,9 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 // the install nudge; below, the privacy notice and the terms. A first visit gets a welcome
 // saying what the app does, with "New Trip".
 const { t, locale } = useI18n();
+// PROTOTYPE (Accounts map, people screen): pending Invitations, per `?variant=`.
+const route = useRoute();
+const variant = computed(() => String(route.query.variant ?? 'A'));
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
 
@@ -86,6 +89,8 @@ useHead({ title: () => t('myTrips.title') });
 <template>
   <NuxtLayout name="default" :title="rows.length > 0 ? $t('myTrips.title') : null">
     <h1 v-if="rows.length === 0" class="sr-only">{{ $t('myTrips.title') }}</h1>
+    <PrototypePendingInvitations :variant="variant" />
+    <PrototypeSwitcher />
     <!-- Once there are Trips to keep safe: a first visit gets "New Trip" alone. -->
     <template v-if="rows.length > 0">
       <InstallNudge class="mb-3" />
