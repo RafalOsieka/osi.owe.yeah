@@ -1,15 +1,10 @@
-import {
-  pullResponseSchema,
-  SYNC_SCHEMA_HEADER,
-  SYNC_SCHEMA_VERSION,
-  TRIP_TOKEN_HEADER,
-} from '@osi/owe-yeah-domain';
-import type { Page } from '@playwright/test';
+import { pullResponseSchema, SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
+import { request as apiRequest, type Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
-import { expect, test, tripLinkFor, tripWithExpenses, type PushService } from './fixtures';
+import { expect, signedInAs, test, tripFor, tripWithExpenses, type PushService } from './fixtures';
 
-// Journeys of saying who you are on a Trip, opening it by its Trip link, and the
-// Notifications and Reminders that follow a Claim.
+// Journeys of who sees a Trip and who "you" are in it, both decided by the Account (ADR 0007),
+// and the Notifications and Reminders that follow it.
 
 /**
  * Stands in for the browser's notification permission and push subscription: headless Chromium
@@ -47,12 +42,14 @@ async function setNotificationPermission(
   );
 }
 
-test('a new Trip lands on its empty Expenses tab, already knowing who you are', async ({
+test('a new Trip lands on its empty Expenses tab, you its creator, named as your Account', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'New Trip' }).click();
   await page.getByLabel('Trip name').fill('Croatia 2026');
+  // "Your name" comes from the Account, and can be changed for this Trip.
+  await expect(page.getByLabel('Your name')).toHaveValue('Alex');
   await page.getByLabel('Your name').fill('Ania');
   await page.getByLabel('Participant 2').fill('Kasia');
   await page.getByRole('button', { name: 'Create Trip' }).click();
@@ -60,7 +57,6 @@ test('a new Trip lands on its empty Expenses tab, already knowing who you are', 
   const header = page.getByRole('banner');
   await expect(header.getByRole('heading', { name: 'Croatia 2026' })).toBeVisible();
   await expect(header).toContainText('You are Ania · EUR');
-  // The token is on the device now, not in the address bar.
   await expect(page).toHaveURL(/\/trips\/[\w-]+$/);
   // The empty state's Add Expense, not the floating one as well.
   await expect(page.getByRole('link', { name: 'Add Expense' })).toHaveCount(1);
@@ -75,117 +71,54 @@ test('a new Trip lands on its empty Expenses tab, already knowing who you are', 
   await expect(page).toHaveURL('/');
   const row = page.getByRole('link', { name: /Croatia 2026/ });
   await expect(row).toContainText('No Expenses yet');
-  // The Claim stays on the device: reopened, the Trip still knows who you are.
+  // Reopened, the Trip still knows who you are: the server says so too, once it has synced.
   await row.click();
   await expect(header).toContainText('You are Ania · EUR');
 });
 
-test('joining with a Trip link keeps its token on the device', async ({
+test("a Trip's address, an old Trip link's too, opens it for its Account, and tells anyone else they're not in it", async ({
   page,
-  request,
   browser,
 }) => {
-  // With an Expense, so My Trips has a balance to show, or asks who you are instead.
-  const tripLink = await tripWithExpenses(
-    request,
+  // With an Expense, so My Trips has a balance to show.
+  const address = await tripWithExpenses(
+    page,
     'Tatry 2026',
     ['Kasia', 'Ania'],
     [{ title: 'Hut', amount: 2000 }],
   );
-  const tripUrl = tripLink.split('#')[0]!;
 
-  // The first open asks who you are; "Just looking" leaves it for later.
-  await page.goto(tripLink);
-  const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-  await expect(sheet).toBeVisible();
-  await expect(page).toHaveURL(tripUrl);
-  await sheet.getByRole('button', { name: 'Just looking' }).click();
-  await expect(sheet).toBeHidden();
+  // A device that doesn't have it yet brings it from the server, and keeps it.
+  await page.goto(`${address}#an-old-trip-link-token`);
   const header = page.getByRole('banner');
-  await expect(header).toContainText('Who are you? · EUR');
-
-  // Coming back through My Trips needs no link, and doesn't ask again.
-  await header.getByRole('button', { name: 'Back to My Trips' }).click();
-  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText('Who are you?');
-  await page.getByRole('link', { name: /Tatry 2026/ }).click();
-  await expect(header.getByRole('heading', { name: 'Tatry 2026' })).toBeVisible();
-  await expect(sheet).toBeHidden();
-
-  // The subtitle asks on request.
-  await header.getByRole('button', { name: 'Who are you? · EUR' }).click();
-  await sheet.getByRole('button', { name: 'Kasia' }).click();
   await expect(header).toContainText('You are Kasia · EUR');
+  await header.getByRole('button', { name: 'Back to My Trips' }).click();
+  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText('Kasia is owed');
 
-  // A device that has never had the link can't open the Trip by its address alone.
-  const stranger = await browser.newContext();
-  const strangerPage = await stranger.newPage();
-  await strangerPage.goto(tripUrl);
-  await expect(
-    strangerPage.getByRole('heading', { name: "This Trip link doesn't work." }),
-  ).toBeVisible();
-  await stranger.close();
+  // Signed in with another Account, the address shows nothing of the Trip.
+  const ewas = await signedInAs(browser, {
+    looksLike: 'google',
+    subject: 'ewa',
+    email: 'ewa@example.com',
+    emailVerified: true,
+    name: 'Ewa',
+  });
+  await ewas.goto(address);
+  await expect(ewas.getByRole('heading', { name: "You're not in this Trip." })).toBeVisible();
+  await expect(ewas.getByText('Ask an Admin of the Trip for an Invitation.')).toBeVisible();
+  await expect(ewas.getByText('Tatry 2026')).toHaveCount(0);
+  await ewas.getByRole('link', { name: 'My Trips' }).click();
+  await expect(ewas).toHaveURL('/');
+  await ewas.context().close();
 });
 
-test('"Add me", and changing who you are from the Trip tab, last past a reload', async ({
-  page,
-  request,
-}) => {
-  const tripLink = await tripLinkFor(request, 'Bieszczady 2026', ['Kasia', 'Ania']);
-  await page.goto(tripLink);
-
-  // Another Kasia can say who she is too: "Add me" creates a second Kasia and claims her.
-  const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-  await sheet.getByLabel('Not on the list?').fill('Kasia');
-  await sheet.getByRole('button', { name: 'Add me' }).click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole('banner')).toContainText('You are Kasia');
-
-  await page.getByRole('link', { name: 'Trip', exact: true }).click();
-  const participants = page.getByRole('region', { name: 'Participants' });
-  await expect(participants.getByRole('listitem').filter({ hasText: 'Kasia' })).toHaveCount(2);
-  await expect(participants.getByRole('listitem').filter({ hasText: 'you' })).toHaveCount(1);
-
-  // "Who you are" changes the Claim, or cancelling keeps it.
-  await page.getByRole('button', { name: /Who you are/ }).click();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: /Who you are/ })).toContainText('Kasia');
-  await page.getByRole('button', { name: /Who you are/ }).click();
-  await sheet.getByRole('button', { name: 'Ania' }).click();
-  await expect(page.getByRole('button', { name: /Who you are/ })).toContainText('Ania');
-
-  await page.reload();
-  await expect(page.getByRole('banner')).toContainText('You are Ania');
-  await expect(sheet).toBeHidden();
-});
-
-test('notifications are offered once after a Claim, and turned on and off from the Trip tab', async ({
-  page,
-  request,
-  pushService,
-}) => {
+test('notifications are turned on and off from the Trip tab', async ({ page, pushService }) => {
   await standInForNotifications(page, pushService);
-  const tripLink = await tripLinkFor(request, 'Mazury 2026', ['Kasia', 'Ania']);
-  await page.goto(tripLink);
+  await page.goto(await tripFor(page, 'Mazury 2026', ['Kasia', 'Ania']));
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-  await sheet.getByRole('button', { name: 'Just looking' }).click();
-
-  // Without a Claim, the Trip tab asks who you are first; the Claim ends with the offer,
-  // explained before the browser's prompt.
-  await page.getByRole('link', { name: 'Trip', exact: true }).click();
-  await page.getByRole('button', { name: /Notifications\s*Pick who you are first/ }).click();
-  await sheet.getByRole('button', { name: 'Kasia' }).click();
-  const offer = page.getByRole('dialog', { name: 'Notifications' });
-  await expect(offer).toContainText('Only for Mazury 2026, only on this device.');
-  await offer.getByRole('button', { name: 'Not now' }).click();
-  await expect(offer).toBeHidden();
-
-  // "Not now" is not asked again by itself, even for another Claim.
-  await page.getByRole('button', { name: /Who you are/ }).click();
-  await sheet.getByRole('button', { name: 'Ania' }).click();
-  await expect(sheet).toBeHidden();
 
   // The toggle lives on the Trip tab: off, then turned on from its explanation, and off.
+  await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const row = page.getByRole('link', { name: /Notifications/ });
   await expect(row).toContainText('Off');
   await row.click();
@@ -200,23 +133,15 @@ test('notifications are offered once after a Claim, and turned on and off from t
 
 test('notifications turned on say Blocked once the browser blocks them, and On again once allowed and checked', async ({
   page,
-  request,
   pushService,
 }) => {
   await standInForNotifications(page, pushService);
-  const tripLink = await tripLinkFor(request, 'Mazury 2026', ['Kasia', 'Ania']);
-  await page.goto(tripLink);
+  await page.goto(await tripFor(page, 'Mazury 2026', ['Kasia', 'Ania']));
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page
-    .getByRole('dialog', { name: 'Who are you?' })
-    .getByRole('button', { name: 'Kasia' })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Notifications' })
-    .getByRole('button', { name: 'Turn on' })
-    .click();
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const row = page.getByRole('link', { name: /Notifications/ });
+  await row.click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(row).toContainText('On');
 
   // Blocked in the browser's site settings afterwards: the row and the page say so, with the
@@ -238,52 +163,54 @@ test('notifications turned on say Blocked once the browser blocks them, and On a
 
 test('Remind shares a message while the debtor cannot be notified, then sends one Reminder a day; a tapped one highlights its suggestion', async ({
   page,
-  request,
   pushService,
+  accounts,
 }) => {
   // Kasia paid 24.50 for herself and Ania: Ania pays Kasia 12.25.
-  const tripLink = await tripWithExpenses(
-    request,
+  const path = await tripWithExpenses(
+    page,
     'Hel 2026',
     ['Kasia', 'Ania'],
     [{ title: 'Lidl', amount: 2450 }],
   );
   // Its Participants' ids, from the Trip as the server has it.
-  const { pathname: path, hash } = new URL(tripLink, 'http://localhost');
-  const headers = {
-    [TRIP_TOKEN_HEADER]: hash.slice(1),
-    [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION),
-  };
+  const headers = { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) };
   const pulled = pullResponseSchema.parse(
-    await (await request.get(`/api${path}`, { headers })).json(),
+    await (await page.request.get(`/api${path}`, { headers })).json(),
   );
   const { trip } = pulled;
   const [kasia, ania] = trip?.participants ?? [];
   if (!trip || !kasia || !ania) throw new Error('The Trip has no Kasia and Ania');
   const tripId = trip.id;
 
-  await page.goto(tripLink);
-  await page.getByRole('dialog').getByRole('button', { name: 'Kasia' }).click();
+  await page.goto(path);
   await page.getByRole('link', { name: 'Balances' }).click();
   const toSettle = page.getByRole('region', { name: 'To settle' });
   const row = toSettle.getByRole('listitem');
   await expect(row).toContainText(/Ania → you\s*€12.25/);
 
-  // No device of Ania's can be notified: the list says so once, and Remind shares a message.
+  // No device of Ania's can be notified: the list says so once, and Remind shares a message
+  // with the Trip's address.
   await expect(toSettle).toContainText("Ania can't get notifications, so Remind shares a message");
   await row.getByRole('button', { name: 'Remind Ania with a message you share' }).click();
   const shared = await page.evaluate(() => window.shared?.text);
   expect(shared).toBe(
-    `Hi Ania, a quick reminder: you owe me €12.25 for Hel 2026.\n${new URL(tripLink, page.url()).href}`,
+    `Hi Ania, a quick reminder: you owe me €12.25 for Hel 2026.\n${new URL(path, page.url()).href}`,
   );
 
-  // Once her phone has notifications on, Remind notifies her, once a day.
+  // Once Ania has joined and her phone has notifications on, Remind notifies her, once a day.
+  const anias = await accounts.signedIn('Ania');
+  await accounts.join(anias.accountId, ania.id);
   const aniasPhone = uuidv7();
-  const subscribed = await request.put(`/api/trips/${tripId}/subscriptions/${aniasPhone}`, {
-    headers,
-    data: { ...pushService.subscription(aniasPhone), claimId: ania.id },
+  const aniasDevice = await apiRequest.newContext({
+    baseURL: new URL(page.url()).origin,
+    extraHTTPHeaders: { ...headers, cookie: anias.cookie },
+  });
+  const subscribed = await aniasDevice.put(`/api/trips/${tripId}/subscriptions/${aniasPhone}`, {
+    data: pushService.subscription(aniasPhone),
   });
   expect(subscribed.ok()).toBe(true);
+  await aniasDevice.dispose();
   await page.reload();
   await expect(toSettle).not.toContainText("can't get notifications");
   await row.getByRole('button', { name: 'Remind Ania with a notification' }).click();
@@ -310,10 +237,4 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
   await expect(row).toHaveAttribute('aria-current', 'true');
   await expect(row.getByRole('link', { name: /Record Repayment/ })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`${path}/balances$`));
-});
-
-test('a Trip link with a wrong token shows no Trip', async ({ page }) => {
-  await page.goto('/trips/019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b#not-the-token');
-
-  await expect(page.getByRole('heading', { name: "This Trip link doesn't work." })).toBeVisible();
 });

@@ -33,22 +33,23 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     sendsTo,
 
     /**
-     * Registers a device's subscription to the Trip's Notifications with the Claim it has
-     * now, replacing the one it had, so it follows a changed Claim. A refused endpoint logs
-     * its host, so a push service missing from the list shows up. The Trip is locked while
-     * its other devices' subscriptions are counted, so devices registering at once can't
-     * pass the limit together.
+     * Registers a device's subscription to the Trip's Notifications for `participantId`, the
+     * Participant of the Account that registers it, replacing the one it had. A refused
+     * endpoint logs its host, so a push service missing from the list shows up. The Trip is
+     * locked while its other devices' subscriptions are counted, so devices registering at
+     * once can't pass the limit together.
      */
     async register(
       tripId: string,
       deviceId: string,
-      { endpoint, keys, claimId }: SubscriptionRequest,
+      participantId: string,
+      { endpoint, keys }: SubscriptionRequest,
     ): Promise<Registration> {
       if (!sendsTo(endpoint)) {
         console.warn(`A push endpoint at an unknown host was refused: ${new URL(endpoint).host}`);
         return 'unknownPushService';
       }
-      const subscription = { endpoint, p256dh: keys.p256dh, auth: keys.auth, claimId };
+      const subscription = { endpoint, p256dh: keys.p256dh, auth: keys.auth, participantId };
       return db.transaction(async (tx) => {
         await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
         const others = await tx.$count(
@@ -90,7 +91,7 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
         .where(eq(notificationSubscriptions.tripId, tripId));
     },
 
-    /** The Trip's subscriptions whose Claim is `participantId`. */
+    /** The Trip's subscriptions for `participantId`. */
     async ofParticipant(
       tripId: string,
       participantId: string,
@@ -101,18 +102,18 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
         .where(
           and(
             eq(notificationSubscriptions.tripId, tripId),
-            eq(notificationSubscriptions.claimId, participantId),
+            eq(notificationSubscriptions.participantId, participantId),
           ),
         );
     },
 
-    /** The Participants of the Trip some subscription claims, each once. */
+    /** The Participants of the Trip some subscription is for, each once. */
     async reachable(tripId: string): Promise<string[]> {
-      const claims = await db
-        .selectDistinct({ claimId: notificationSubscriptions.claimId })
+      const reached = await db
+        .selectDistinct({ participantId: notificationSubscriptions.participantId })
         .from(notificationSubscriptions)
         .where(eq(notificationSubscriptions.tripId, tripId));
-      return claims.map(({ claimId }) => claimId);
+      return reached.map(({ participantId }) => participantId);
     },
 
     /**

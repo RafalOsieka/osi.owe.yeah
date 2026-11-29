@@ -11,10 +11,13 @@ import type { AvatarColor } from '~/utils/avatar';
  * Trip as the device reads it, kept live, and what only the screen does. Every change is saved
  * on the device first and syncs by itself (ADR 0002), so none of them waits for the network.
  */
-export interface OpenTrip extends Omit<TripHandle, 'claim' | 'forget'> {
+export interface OpenTrip extends Omit<TripHandle, 'forget'> {
   /** The Trip as this device shows it, its changes not synced yet included. */
   trip: Readonly<Ref<LocalTrip>>;
-  /** You in the Trip, under your Participant's current name; `null` while it isn't known. */
+  /**
+   * You in the Trip: the signed-in Account's Participant, under its current name; `null` only
+   * while there is no Trip to show.
+   */
   you: Readonly<Ref<Participant | null>>;
   /** The currency of the Expense last saved on this device, which a new one starts in. */
   lastCurrency: Readonly<Ref<Currency | null>>;
@@ -31,12 +34,6 @@ export interface OpenTrip extends Omit<TripHandle, 'claim' | 'forget'> {
   notifications: Readonly<Ref<DeviceNotifications>>;
   /** Opens My Trips, then forgets the Trip on this device, losing changes not synced yet. */
   forget(): Promise<void>;
-  /** Opens the "Who are you?" sheet. */
-  askWhoYouAre(): void;
-  /** Opens Invite, which passes on the Trip link once the Trip has synced. */
-  invite(): void;
-  /** The Trip link to pass on, once the Trip has synced; `null` before. */
-  link: Readonly<Ref<string | null>>;
 }
 
 /** The key the open Trip is provided under. */

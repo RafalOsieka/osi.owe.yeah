@@ -11,11 +11,8 @@ import {
 } from '@osi/owe-yeah-domain';
 import type { ExpenseBase, Held, OutboxEntry, QueuedChange } from './db';
 
-/**
- * Why an Expense shown on this device has not reached the others yet, with the Claim sent
- * with the device's latest change of it (`null` without one): who made this version.
- */
-export type Unsynced = ({ status: 'pending' } | Held) & { claimId: string | null };
+/** Why an Expense shown on this device has not reached the others yet. */
+export type Unsynced = { status: 'pending' } | Held;
 
 /**
  * Who made what this device shows and when, by the server's clock; `at` is `null` for a
@@ -79,16 +76,18 @@ export function toExpense(local: LocalExpense): Expense {
 
 /**
  * The Trip as this device shows it: `serverTrip` with every change still in the outbox applied
- * on top, in order, so a pull never hides the device's own changes (ADR 0002). An Expense
+ * on top, in order, so a pull never hides the device's own changes (ADR 0002); each of them
+ * made by `you`. A Trip created here shows its creator, before its first sync too. An Expense
  * with a held change stays held, whatever was queued after it. Deleted Expenses are set apart.
  * A pending Expense brings back the removed Participants it references, as the server will.
  * Expenses are converted with `rates`, the rate entries the device has. `null` when there is
- * nothing to show yet: a joined Trip before its first pull.
+ * nothing to show yet.
  */
 export function localTrip(
   serverTrip: ServerTrip | null,
   outbox: readonly OutboxEntry[],
   rates: readonly RateEntry[],
+  you: string,
 ): LocalTrip | null {
   let trip: AllExpenses | null = serverTrip && {
     id: serverTrip.id,
@@ -106,15 +105,15 @@ export function localTrip(
   };
 
   for (const { tripId, change, held } of outbox) {
+    const edited = { by: you, at: null };
     if (change.kind === 'trip') {
-      const edited = { by: change.claimId, at: null };
       trip = trip
         ? { ...trip, ...change.trip, edited }
         : {
             id: tripId,
             ...change.trip,
             edited,
-            participants: [],
+            participants: change.creator ? [change.creator] : [],
             removedParticipants: [],
             expenses: [],
           };
@@ -129,10 +128,10 @@ export function localTrip(
         expenses: upsert(trip.expenses, {
           ...change.expense,
           deleted: change.deleted,
-          edited: { by: change.claimId, at: null },
+          edited,
           revision: null,
           base: { after: change.id },
-          unsynced: { ...(heldBefore ?? held ?? { status: 'pending' }), claimId: change.claimId },
+          unsynced: heldBefore ?? held ?? { status: 'pending' },
         }),
       };
     }
@@ -152,7 +151,7 @@ export function localTrip(
  * got, so the device shows it without waiting for the next pull. Its own Trip version stays,
  * so that pull still brings whatever others changed meanwhile, with who made the Expense's
  * version and when. A Trip created on this device gets its first `ServerTrip` here, at
- * version 0.
+ * version 0, with its creator as its Owner.
  */
 export function withAccepted(
   serverTrip: ServerTrip | null,
@@ -168,8 +167,9 @@ export function withAccepted(
             id: tripId,
             ...change.trip,
             edited: null,
-            participants: [],
+            participants: change.creator ? [change.creator] : [],
             removedParticipants: [],
+            accounts: change.creator ? [{ participantId: change.creator.id, role: 'owner' }] : [],
             expenses: [],
             version: 0,
           };

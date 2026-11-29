@@ -21,10 +21,13 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, participants, revisions, trips } from '../db/schema';
 import type { Rates } from './rates';
-import { createTripStore, tripPeople, type WholeTrip } from './store';
+import { createTripStore, tripAccounts, tripPeople, type WholeTrip } from './store';
 
-/** An Expense change the sync push has just applied (not a retry), with the version it made. */
-export type AppliedExpenseChange = { change: ExpenseChange; version: number };
+/**
+ * An Expense change the sync push has just applied (not a retry), with the version it made and
+ * `by`, the Participant who made it.
+ */
+export type AppliedExpenseChange = { change: ExpenseChange; version: number; by: string };
 
 /** Who hears about the Expense changes a push has just applied: the Web Push adapter in production. */
 export type Notifier = {
@@ -34,8 +37,9 @@ export type Notifier = {
 
 /**
  * The server side of the sync (ADR 0002), mirroring the device's `Transport`: the push and the
- * whole-Trip pull, each for a Trip the request's credential was found to open (the guard,
- * `server/utils/trip-access.ts`), which a push has created if it needed to. Writes go to `db`;
+ * whole-Trip pull, each for a Trip the session's Account was found to be in, with its
+ * Participant there acting for the request (the guard, `server/utils/trip-access.ts`); a push
+ * has created the Trip if it needed to. Writes go to `db`;
  * Trips are read through a Trip store on `db`, or on a transaction of it where a read must be
  * consistent, and converted at `rates`; `notifier` hears of the Expense changes each push
  * applies.
@@ -54,23 +58,25 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   }
 
   /**
-   * Applies one change unless it was applied before, in a transaction of its own that locks
-   * the Trip first (`lockTrip`). `fresh` says whether this push applied it, not an earlier one.
+   * Applies one change made by the `acting` Participant unless it was applied before, in a
+   * transaction of its own that locks the Trip first (`lockTrip`). `fresh` says whether this
+   * push applied it, not an earlier one.
    */
   async function applyOnce(
     change: SyncChange,
     tripId: string,
+    acting: string,
   ): Promise<{ result: ChangeResult; fresh: boolean }> {
     const before = await appliedBefore(change, tripId);
     if (before) return { result: before, fresh: false };
 
     switch (change.kind) {
       case 'trip':
-        return { result: await applyTripChange(change, tripId), fresh: true };
+        return { result: await applyTripChange(change, tripId, acting), fresh: true };
       case 'participant':
-        return { result: await applyParticipantChange(change, tripId), fresh: true };
+        return { result: await applyParticipantChange(change, tripId, acting), fresh: true };
       case 'expense': {
-        const applied = await applyExpenseChange(change, tripId);
+        const applied = await applyExpenseChange(change, tripId, acting);
         if (applied) return { result: applied, fresh: true };
         // Not applied, unless a retry of the same change racing this one applied it.
         const result = (await appliedBefore(change, tripId)) ?? (await refusal(change, tripId));
@@ -80,11 +86,15 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   }
 
   /**
-   * A Trip's details, last write wins; who sent the change is who last changed them. A new
+   * A Trip's details, last write wins; who made the change is who last changed them. A new
    * Trip currency causes no Conflict, as no Expense changes with it, but is refused once the
    * Trip has a Repayment (deleted ones aside), whichever of the two came first on the device.
    */
-  async function applyTripChange(change: TripChange, tripId: string): Promise<ChangeResult> {
+  async function applyTripChange(
+    change: TripChange,
+    tripId: string,
+    acting: string,
+  ): Promise<ChangeResult> {
     const changeId = change.id;
     return db.transaction(async (tx): Promise<ChangeResult> => {
       const trip = await lockTrip(tx, tripId);
@@ -94,7 +104,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         return { changeId, status: 'rejected', problems: ['tripHasRepayments'] };
       }
       await tx.update(trips).set({ name, currency }).where(eq(trips.id, tripId));
-      await recordChange(tx, change, tripId, tripId, null);
+      await recordChange(tx, { change, tripId, subjectId: tripId, version: null, acting });
       return { changeId, status: 'accepted', version: null };
     });
   }
@@ -107,6 +117,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   async function applyParticipantChange(
     change: ParticipantChange,
     tripId: string,
+    acting: string,
   ): Promise<ChangeResult> {
     const { id: changeId, participant, removed } = change;
     return db.transaction(async (tx): Promise<ChangeResult> => {
@@ -132,7 +143,13 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         .returning({ id: participants.id });
       if (!upserted) return { changeId, status: 'rejected', problems: ['participantIdTaken'] };
 
-      await recordChange(tx, change, tripId, participant.id, null);
+      await recordChange(tx, {
+        change,
+        tripId,
+        subjectId: participant.id,
+        version: null,
+        acting,
+      });
       return { changeId, status: 'accepted', version: null };
     });
   }
@@ -148,6 +165,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   async function applyExpenseChange(
     change: ExpenseChange,
     tripId: string,
+    acting: string,
   ): Promise<ChangeResult | null> {
     const { id, ...state } = change.expense;
     const { id: changeId, deleted } = change;
@@ -191,8 +209,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         tripId,
         state,
         deleted,
-        claimId: change.claimId,
-        deviceId: change.deviceId,
+        participantId: acting,
       });
 
       if (restored.length > 0) {
@@ -201,14 +218,21 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
           .set({ removed: false })
           .where(and(eq(participants.tripId, tripId), inArray(participants.id, restored)));
       }
-      await recordChange(tx, change, tripId, id, stored.version, restored);
+      await recordChange(tx, {
+        change,
+        tripId,
+        subjectId: id,
+        version: stored.version,
+        acting,
+        restored,
+      });
       return accepted(changeId, stored.version, restored);
     });
   }
 
   /**
    * Why an Expense change did not apply: the Expense is not where or at the version expected.
-   * A Conflict says who made the current version, by the Claim sent with that change.
+   * A Conflict's current Expense says who made it.
    */
   async function refusal(change: ExpenseChange, tripId: string): Promise<ChangeResult> {
     const changeId = change.id;
@@ -216,7 +240,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       ({ id }) => id === change.expense.id,
     );
     if (current) {
-      return { changeId, status: 'conflict', current, currentClaimId: current.edited?.by ?? null };
+      return { changeId, status: 'conflict', current };
     }
     const [elsewhere] = await db
       .select({ id: expenses.id })
@@ -231,9 +255,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 
   return {
     /**
-     * The sync push: applies a device's outbox changes to the Trip in order and answers with
-     * a result per change. Trip details and Participants are last-write-wins, except that a
-     * Participant an Expense references is never removed. A new Trip currency rewrites no
+     * The sync push: applies a device's outbox changes to the Trip in order, each made by the
+     * `acting` Participant, and answers with a result per change. Trip details and Participants
+     * are last-write-wins, except that a Participant an Expense references is never removed. A new Trip currency rewrites no
      * Expense (ADR 0003).
      * An Expense change carries the Expense's full new state and the version it was based on;
      * it is accepted only if it follows the Trip's rules and that version is still current,
@@ -243,7 +267,11 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * hears of the Expense changes this push applied. A change that isn't `syncChangeSchema`
      * is refused as `malformed`.
      */
-    async push(tripId: string, { changes: pushed }: PushEnvelope): Promise<PushResponse> {
+    async push(
+      tripId: string,
+      acting: string,
+      { changes: pushed }: PushEnvelope,
+    ): Promise<PushResponse> {
       const results: ChangeResult[] = [];
       const applied: AppliedExpenseChange[] = [];
       for (const unread of pushed) {
@@ -252,10 +280,10 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
           results.push({ changeId: unread.id, status: 'rejected', problems: ['malformed'] });
           continue;
         }
-        const { result, fresh } = await applyOnce(change, tripId);
+        const { result, fresh } = await applyOnce(change, tripId, acting);
         results.push(result);
         if (fresh && change.kind === 'expense' && result.status === 'accepted' && result.version) {
-          applied.push({ change, version: result.version });
+          applied.push({ change, version: result.version, by: acting });
         }
       }
       // Fire-and-forget: the device doesn't wait for anyone to be notified.
@@ -271,9 +299,10 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * background for a later pull, and rates become fixed without the Trip changing. The Trip
      * is read in one repeatable-read transaction, so it is as it was at one moment, between two
      * applied changes and never inside one: e.g. never with an Expense whose new Participant it
-     * doesn't show. Throws for a Trip the server doesn't have.
+     * doesn't show. It says `you`, the Participant of the session's Account. Throws for a Trip
+     * the server doesn't have.
      */
-    async pull(tripId: string, since?: number): Promise<PullResponse> {
+    async pull(tripId: string, you: string, since?: number): Promise<PullResponse> {
       const trip = await db.transaction(async (tx) => createTripStore(tx).readTrip(tripId), {
         isolationLevel: 'repeatable read',
         accessMode: 'read only',
@@ -283,6 +312,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       return {
         trip: since === trip.version ? null : serverTripOf(trip),
         rates: await rates.forTrip(trip),
+        you,
       };
     },
   };
@@ -316,29 +346,38 @@ function accepted(changeId: string, version: number | null, restored: string[]):
 }
 
 /**
- * Records an applied change, with the Participants it brought back, and bumps the Trip
- * version, in the transaction that applied it. A retry racing this one may have recorded it
- * first; it was applied either way.
+ * Records an applied change of `subjectId`, made by the `acting` Participant, with the Expense
+ * version it made and the Participants it brought back, and bumps the Trip version, in the
+ * transaction that applied it. A retry racing this one may have recorded it first; it was
+ * applied either way.
  */
 async function recordChange(
   tx: Transaction,
-  change: SyncChange,
-  tripId: string,
-  subjectId: string,
-  version: number | null,
-  restored: string[] = [],
+  {
+    change,
+    tripId,
+    subjectId,
+    version,
+    acting,
+    restored = [],
+  }: {
+    change: SyncChange;
+    tripId: string;
+    subjectId: string;
+    version: number | null;
+    acting: string;
+    restored?: string[];
+  },
 ): Promise<void> {
-  const { id, claimId, deviceId } = change;
   await tx
     .insert(changes)
     .values({
-      id,
+      id: change.id,
       tripId,
       subjectId,
       version,
       restored: restored.length > 0 ? restored : null,
-      claimId,
-      deviceId,
+      participantId: acting,
     })
     .onConflictDoNothing();
   await tx
@@ -347,7 +386,10 @@ async function recordChange(
     .where(eq(trips.id, tripId));
 }
 
-/** The whole Trip as the pull returns it, with removed Participants kept apart. */
+/**
+ * The whole Trip as the pull returns it, with removed Participants kept apart and those with an
+ * Account named.
+ */
 function serverTripOf({ participants, ...trip }: WholeTrip): ServerTrip {
-  return { ...trip, ...tripPeople(participants) };
+  return { ...trip, ...tripPeople(participants), accounts: tripAccounts(participants) };
 }

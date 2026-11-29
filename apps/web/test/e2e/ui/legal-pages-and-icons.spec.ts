@@ -1,5 +1,5 @@
 import { SIGNED_OUT } from '../harness/signed-in';
-import { expect, test, tripLinkFor } from './fixtures';
+import { expect, test, tripFor } from './fixtures';
 
 // Journeys of the privacy notice, the terms and the licenses, the app's icons, its language,
 // and its cookies.
@@ -113,10 +113,7 @@ for (const [doc, path, title] of [
     await context.setOffline(false);
   });
 
-  test(`My Trips, New Trip, joining a Trip and the Trip tab link the ${doc}`, async ({
-    page,
-    request,
-  }) => {
+  test(`My Trips, New Trip and the Trip tab link the ${doc}`, async ({ page }) => {
     const heading = page.getByRole('heading', { name: title, level: 1 });
 
     await page.goto('/');
@@ -127,14 +124,7 @@ for (const [doc, path, title] of [
     await page.getByRole('link', { name: title }).click();
     await expect(heading).toBeVisible();
 
-    // Joining from a Trip link asks "Who are you?" first; both are linked right there.
-    const link = await tripLinkFor(request, 'Hel 2026', ['Ania', 'Kasia']);
-    await page.goto(link);
-    const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-    await sheet.getByRole('link', { name: title }).click();
-    await expect(heading).toBeVisible();
-
-    await page.goBack();
+    await page.goto(await tripFor(page, 'Hel 2026', ['Ania', 'Kasia']));
     await page.getByRole('link', { name: 'Trip', exact: true }).click();
     await page.getByRole('link', { name: title }).click();
     await expect(heading).toBeVisible();

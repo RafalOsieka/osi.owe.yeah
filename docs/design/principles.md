@@ -31,7 +31,7 @@ Words follow `GLOSSARY.md`. Copy that names a domain concept uses its canonical 
 
 ## You
 
-- **One "you" chip** (`YouBadge`) after the claimed Participant's name, wherever that name appears. Copy says "you" rather than repeating the name.
+- **One "you" chip** (`YouBadge`) after your Participant's name, wherever that name appears: the signed-in Account's Participant in the Trip, as the server says it. Copy says "you" rather than repeating the name.
 - **Balances read from your side first.** Arrows show direction ("Kasia → you"), which needs no name declension in Polish.
 
 ## Controls

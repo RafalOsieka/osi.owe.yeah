@@ -3,8 +3,8 @@ import {
   roundMoney,
   suggestedRepayments,
   type ReminderMessage,
+  type ReminderPair,
   type ReminderRefusal,
-  type ReminderRequest,
   type ReminderStatus,
 } from '@osi/owe-yeah-domain';
 import { and, eq, gte, sql } from 'drizzle-orm';
@@ -33,7 +33,7 @@ export function createReminders(
    * The Repayment `to` owes `from` as the server's balances suggest it now (`suggestedRepayments`),
    * or `undefined` when they suggest none between them.
    */
-  async function currentSuggestion(trip: WholeTrip, { from, to }: ReminderRequest) {
+  async function currentSuggestion(trip: WholeTrip, { from, to }: ReminderPair) {
     const everyone = balances({
       currency: trip.currency,
       participants: trip.participants,
@@ -47,17 +47,14 @@ export function createReminders(
 
   return {
     /**
-     * Sends a Reminder: `from` reminds `to` of the Repayment `to` owes them, on every device
-     * claiming `to`. Resolves to its refusal instead (`ReminderRefusal`) unless the server's
-     * balances suggest exactly that Repayment now (`notSuggested`); when no device of `to`'s can
+     * Sends a Reminder: `from`, the Participant acting for the request, reminds `to` of the
+     * Repayment `to` owes them, on every device subscribed for `to`. Resolves to its refusal
+     * instead (`ReminderRefusal`) unless the server's balances suggest exactly that Repayment now (`notSuggested`); when no device of `to`'s can
      * be notified, as the creditor then shares a message instead (`unreachable`); and when the
      * pair was reminded today already (`remindedToday`). Only a Reminder sent moves the pair's
      * row on. Sent fire-and-forget once it is allowed.
      */
-    async send(
-      tripId: string,
-      { from, to }: ReminderRequest,
-    ): Promise<ReminderRefusal | undefined> {
+    async send(tripId: string, { from, to }: ReminderPair): Promise<ReminderRefusal | undefined> {
       const trip = await store.readTrip(tripId);
       const suggestion = trip && (await currentSuggestion(trip, { from, to }));
       // Always found with a suggestion: its creditor has a balance in the Trip.

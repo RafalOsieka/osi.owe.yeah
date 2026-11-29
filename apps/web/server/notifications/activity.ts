@@ -15,10 +15,14 @@ import type { AppliedExpenseChange, Notifier } from '../trip/sync';
 import { deliver, type VapidDetails } from './delivery';
 import type { Subscriptions } from './subscriptions';
 
-/** One applied change as Notifications tell it: what it did, who made it, whom it moved. */
+/**
+ * One applied change as Notifications tell it: what it did, who made it (`by`, and their name),
+ * whom it moved.
+ */
 type Activity = {
   change: ExpenseChange;
   action: RevisionKind;
+  by: string;
   author: string | null;
   affected: ReadonlyMap<string, BalanceChange>;
 };
@@ -66,9 +70,10 @@ export function createNotifications(
     const { participants } = trip;
     const names = new Map(participants.map(({ id, name }) => [id, name]));
     const before = await expensesBefore(trip.id, applied);
-    const changed = applied.map(({ change, version }) => ({
+    const changed = applied.map(({ change, version, by }) => ({
       change,
       version,
+      by,
       was: before.get(change.id) ?? null,
       now: change.deleted ? null : change.expense,
     }));
@@ -76,12 +81,13 @@ export function createNotifications(
       changed.flatMap(({ was, now }) => [was, now]).filter((expense) => expense !== null),
       trip.currency,
     );
-    return changed.map(({ change, version, was, now }) => ({
+    return changed.map(({ change, version, by, was, now }) => ({
       change,
       // What it did (`revisionKind`): with a version before it but no live Expense, the Revision
       // before it was deleted.
       action: revisionKind(version === 1 ? null : { deleted: was === null }, change.deleted),
-      author: change.claimId ? (names.get(change.claimId) ?? null) : null,
+      by,
+      author: names.get(by) ?? null,
       affected: new Map(
         balanceChanges({ currency: trip.currency, participants, rates: entries }, was, now).map(
           (moved) => [moved.participantId, moved],
@@ -105,9 +111,9 @@ export function createNotifications(
     /**
      * Tells the devices subscribed to a Trip about the Expense changes a sync push has just
      * applied, fire-and-forget once the push has answered. A device hears about a change that
-     * affects the Participant it claims (`balanceChanges`), made under another Claim on
-     * another device: one Notification for the whole push, about the latest of them and how
-     * many there were. Conflicts and refused changes never get here, and nothing is said
+     * affects the Participant of the Account that subscribed it (`balanceChanges`), made by
+     * someone else: one Notification for the whole push, about the latest of them and how many
+     * there were. Conflicts and refused changes never get here, and nothing is said
      * about a Trip becoming Settled. Subscriptions whose push service answers 404 or 410 are
      * deleted. Nothing is retried: a lost Notification is fine, as the next pull brings the
      * change. Never rejects.
@@ -123,18 +129,17 @@ export function createNotifications(
 }
 
 /**
- * What one subscribed device is told: the changes that affect the Participant it claims,
- * made under another Claim on another device, as one message about the latest of them;
- * `null` when there are none.
+ * What one subscribed device is told: the changes that affect its Participant, made by someone
+ * else, as one message about the latest of them; `null` when there are none.
  */
 function messageFor(
   trip: Trip,
   activities: readonly Activity[],
-  device: { deviceId: string; claimId: string },
+  device: { participantId: string },
 ): ActivityMessage | null {
-  const news = activities.flatMap(({ change, action, author, affected }) => {
-    const moved = affected.get(device.claimId);
-    const others = change.deviceId !== device.deviceId && change.claimId !== device.claimId;
+  const news = activities.flatMap(({ change, action, by, author, affected }) => {
+    const moved = affected.get(device.participantId);
+    const others = by !== device.participantId;
     return moved && others ? [{ expense: change.expense, action, author, moved }] : [];
   });
   const latest = news.at(-1);

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpTransport } from '../../app/composables/useDevice';
 
 const tripId = uuidv7();
-const request = { from: uuidv7(), to: uuidv7() };
-const httpTransport = createHttpTransport(async () => 'the-token');
+const request = { to: uuidv7() };
+const httpTransport = createHttpTransport();
 
 let unregister: (() => void) | undefined;
 

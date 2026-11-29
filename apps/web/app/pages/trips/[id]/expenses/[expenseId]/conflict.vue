@@ -23,7 +23,7 @@ const conflict = computed(() => {
   const mine = findExpense(trip.value, expenseId);
   if (mine?.unsynced?.status !== 'conflict') return null;
   const held = mine.unsynced;
-  const author = everyone.value.find(({ id }) => id === held.currentClaimId)?.name;
+  const author = everyone.value.find(({ id }) => id === held.current.edited?.by)?.name;
   const at = held.current.edited?.at;
   return {
     mine,

@@ -5,9 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { DeviceDb, NOTIFICATIONS_OFF } from '../../app/sync/db';
 import { createNotifications } from '../../app/sync/notifications';
 
-const kasia = { id: uuidv7(), name: 'Kasia' };
-const ania = { id: uuidv7(), name: 'Ania' };
-
 /** The browser's push subscription, as the device keeps it while notifications are on. */
 const browserSubscription = {
   endpoint: 'https://push.example.com/abc',
@@ -41,8 +38,8 @@ class Subscriptions {
 }
 
 /**
- * A device store with a Trip on it that Kasia claimed, the server's subscriptions of the
- * device, and the device's Notification subscriptions over both.
+ * A device store with a Trip on it, the server's subscriptions of the device, and the device's
+ * Notification subscriptions over both.
  */
 async function setUp() {
   const db = new DeviceDb(uuidv7());
@@ -50,8 +47,7 @@ async function setUp() {
   const tripId = uuidv7();
   await db.trips.add({
     id: tripId,
-    token: 'x'.repeat(43),
-    claim: kasia,
+    you: uuidv7(),
     openedAt: new Date().toISOString(),
     snapshot: null,
     rates: [],
@@ -64,24 +60,25 @@ async function setUp() {
 }
 
 describe("the device's Notification subscriptions", () => {
-  it('registers its push subscription once per Claim while notifications are on', async () => {
-    const { db, server, tripId, notifications } = await setUp();
-    await notifications.set(tripId, { subscription: browserSubscription, offered: true });
+  it('registers its push subscription once per endpoint while notifications are on', async () => {
+    const { server, tripId, notifications } = await setUp();
+    await notifications.set(tripId, { subscription: browserSubscription });
 
     await notifications.reconcile(tripId);
-    expect(server.byTrip.get(tripId)).toEqual({ ...browserSubscription, claimId: kasia.id });
+    expect(server.byTrip.get(tripId)).toEqual(browserSubscription);
 
-    await db.trips.update(tripId, { claim: ania });
+    const renewed = { ...browserSubscription, endpoint: 'https://push.example.com/renewed' };
+    await notifications.set(tripId, { subscription: renewed });
     await notifications.reconcile(tripId);
     await notifications.reconcile(tripId);
-    expect(server.byTrip.get(tripId)).toEqual({ ...browserSubscription, claimId: ania.id });
-    // Sent once per Claim: an unchanged subscription is not sent again.
+    expect(server.byTrip.get(tripId)).toEqual(renewed);
+    // Sent once per endpoint: an unchanged subscription is not sent again.
     expect(server.subscribeCalls).toBe(2);
   });
 
   it('removes its push subscription once notifications are off, after being offline', async () => {
     const { server, tripId, notifications } = await setUp();
-    await notifications.set(tripId, { subscription: browserSubscription, offered: true });
+    await notifications.set(tripId, { subscription: browserSubscription });
     await notifications.reconcile(tripId);
 
     server.offline = true;

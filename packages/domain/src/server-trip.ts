@@ -7,11 +7,11 @@ import { tripWithParticipantsSchema } from './trip.ts';
 export const expenseVersionSchema = z.number().int().positive();
 
 /**
- * Who made a Revision, by the Claim sent with its change (`null` without one), and when, by
- * the server's clock. For display only: it grants nothing.
+ * Who made a change and when: the Participant the server found acting for it, the one of the
+ * session's Account in the Trip (ADR 0007), and the server's clock.
  */
 export const editedSchema = z.object({
-  by: participantIdSchema.nullable(),
+  by: participantIdSchema,
   at: z.iso.datetime(),
 });
 
@@ -68,15 +68,35 @@ export function revisionKind(
 export const tripVersionSchema = z.number().int().nonnegative();
 
 /**
+ * What an Account may do in a Trip beyond what every Account in it may: the Owner, always an
+ * Admin too, and the Admins.
+ */
+export const roleSchema = z.enum(['owner', 'admin']);
+
+export type Role = z.infer<typeof roleSchema>;
+
+/**
+ * A Participant of the Trip that has an Account, and its role there (`null` for neither). Only
+ * that it has one: no email or anything else of the Account's.
+ */
+export const tripAccountSchema = z.object({
+  participantId: participantIdSchema,
+  role: roleSchema.nullable(),
+});
+
+export type TripAccount = z.infer<typeof tripAccountSchema>;
+
+/**
  * The whole Trip as the pull returns it: details, who last changed them and when (`null`
- * where not known), Participants and Expenses, at the Trip version they were read at.
- * Removed Participants are kept apart: no new Expense picks them, but older versions and
- * deleted Expenses still name them.
+ * where not known), Participants, which of them have an Account (`accounts`) and Expenses, at
+ * the Trip version they were read at. Removed Participants are kept apart: no new Expense
+ * picks them, but older versions and deleted Expenses still name them.
  */
 export const serverTripSchema = tripWithParticipantsSchema.extend({
   version: tripVersionSchema,
   edited: editedSchema.nullable(),
   removedParticipants: z.array(participantSchema),
+  accounts: z.array(tripAccountSchema),
   expenses: z.array(storedExpenseSchema),
 });
 

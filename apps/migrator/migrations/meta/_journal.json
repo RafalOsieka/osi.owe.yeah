@@ -22,6 +22,13 @@
       "when": 1795983919499,
       "tag": "0002_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795990812456,
+      "tag": "0003_trip_access_by_account",
+      "breakpoints": true
     }
   ]
 }

@@ -60,7 +60,7 @@ export async function browserSubscription(): Promise<BrowserSubscription> {
     applicationServerKey,
   });
   const { endpoint, keys } = subscription.toJSON();
-  return subscriptionRequestSchema.omit({ claimId: true }).parse({ endpoint, keys });
+  return subscriptionRequestSchema.parse({ endpoint, keys });
 }
 
 /**

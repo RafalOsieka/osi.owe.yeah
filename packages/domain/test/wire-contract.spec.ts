@@ -3,8 +3,8 @@ import { z } from 'zod';
 import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
-  TRIP_TOKEN_HEADER,
   environmentResponseSchema,
+  meResponseSchema,
   pullQuerySchema,
   pullResponseSchema,
   pushEnvelopeSchema,
@@ -47,7 +47,7 @@ describe('the wire contract', () => {
   it('changes only together with a decision about the sync schema version', () => {
     expect({
       version: SYNC_SCHEMA_VERSION,
-      headers: { syncSchema: SYNC_SCHEMA_HEADER, tripToken: TRIP_TOKEN_HEADER },
+      headers: { syncSchema: SYNC_SCHEMA_HEADER },
       // Sent by the app, parsed by the server.
       requests: accepted({
         // The push body is read as an envelope first, then change by change.
@@ -69,6 +69,7 @@ describe('the wire contract', () => {
         vapidKey: pushKeyResponseSchema,
         environment: environmentResponseSchema,
         providers: providersResponseSchema,
+        me: meResponseSchema,
         webPush: pushMessageSchema,
       }),
     }).toMatchSnapshot();

@@ -3,16 +3,12 @@ import type { BrowserSubscription } from '~/sync/db';
 
 // The explanation before the browser's permission prompt (#41): what notifications tell and
 // that they are only for this Trip, only on this device. "Turn on" asks the browser and
-// gives its subscription; in a sheet (`dismissible`), "Not now" asks nothing. Where the browser
-// can't ask, it says why instead: blocked, with neutral steps to unblock (where the setting
-// is, labelled by platform: the browser, the installed app on Android, on iPhone or iPad) and
-// "Check again", which asks once more; iOS outside the installed app; or no web push.
-const { dismissible = false } = defineProps<{
-  tripName: string;
-  /** Offers "Not now", for the sheet that follows a Claim; a page has its back button. */
-  dismissible?: boolean;
-}>();
-const emit = defineEmits<{ subscribed: [subscription: BrowserSubscription]; notNow: [] }>();
+// gives its subscription. Where the browser can't ask, it says why instead: blocked, with
+// neutral steps to unblock (where the setting is, labelled by platform: the browser, the
+// installed app on Android, on iPhone or iPad) and "Check again", which asks once more; iOS
+// outside the installed app; or no web push.
+defineProps<{ tripName: string }>();
+const emit = defineEmits<{ subscribed: [subscription: BrowserSubscription] }>();
 
 const { support, subscribe } = usePushNotifications();
 // Where the notification setting is, by platform.
@@ -45,8 +41,8 @@ async function turnOn(): Promise<void> {
     <div v-if="support === 'denied'" class="rounded-xl bg-elevated/60 p-3.5 text-sm">
       <p class="flex items-start gap-2 font-medium text-highlighted">
         <UIcon name="i-lucide-bell-off" class="mt-0.5 size-4 shrink-0 text-warning" />
-        <!-- The page's status chip already says they're blocked; a sheet has none. -->
-        {{ dismissible ? $t('notifications.blockedHelp') : $t('notifications.unblock') }}
+        <!-- The page's status chip already says they're blocked. -->
+        {{ $t('notifications.unblock') }}
       </p>
       <ol class="mt-2 list-decimal space-y-1.5 ps-6 text-default marker:text-muted">
         <li>
@@ -119,14 +115,6 @@ async function turnOn(): Promise<void> {
         :label="$t('notifications.checkAgain')"
         :loading="asking"
         @click="turnOn"
-      />
-      <UButton
-        v-if="dismissible"
-        variant="ghost"
-        color="neutral"
-        block
-        :label="$t('notifications.notNow')"
-        @click="emit('notNow')"
       />
     </div>
   </div>

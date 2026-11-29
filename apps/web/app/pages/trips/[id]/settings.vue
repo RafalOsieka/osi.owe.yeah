@@ -4,26 +4,16 @@ import { v7 as uuidv7 } from 'uuid';
 
 // The Trip tab: everything about the Trip that is not money. Its Participants (tap one to
 // correct their name or to remove them; removing is refused while an Expense references them)
-// with Add Participant (none once the Trip has as many as it can, saying why) and Invite;
-// the Trip's name and Trip currency, and Recently deleted; then what is only this device's:
-// who it says it is, its notifications, installing the app while the browser can, and
-// forgetting the Trip (last, quiet, and asked first); and the privacy notice and the terms.
-// Notifications need to know who you are first; on iOS outside the installed app, the row
-// says to add the app to the Home Screen instead.
+// with Add Participant (none once the Trip has as many as it can, saying why); the Trip's name
+// and Trip currency, and Recently deleted; then what is only this device's: its notifications,
+// installing the app while the browser can, and forgetting the Trip (last, quiet, and asked
+// first); and the privacy notice and the terms. On iOS outside the installed app, the
+// notifications row says to add the app to the Home Screen instead.
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
-const {
-  trip,
-  you,
-  unsynced,
-  notifications,
-  addParticipant,
-  removeParticipant,
-  askWhoYouAre,
-  invite,
-  forget,
-} = useOpenTrip();
+const { trip, you, unsynced, notifications, addParticipant, removeParticipant, forget } =
+  useOpenTrip();
 const { t } = useI18n();
 const { support } = usePushNotifications();
 // Blocked by the browser comes first: nothing arrives then, even if this device turned them on.
@@ -78,7 +68,7 @@ async function forgetTrip(): Promise<void> {
   await forget();
 }
 
-// A tappable row of a card, its chevron, and the compact actions under the Participants.
+// A tappable row of a card, its chevron, and the compact action under the Participants.
 const row =
   'flex w-full min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated';
 const chevron = 'size-5 shrink-0 text-dimmed';
@@ -105,21 +95,17 @@ const action =
             </button>
           </li>
         </ul>
-        <!-- Two compact actions side by side, so they don't read as more people. -->
-        <div class="grid grid-cols-2 divide-x divide-default border-t border-default">
+        <!-- A compact action, so it doesn't read as one more person. -->
+        <div class="border-t border-default">
           <button
             type="button"
-            :class="action"
+            :class="[action, 'w-full']"
             :disabled="full"
             :aria-describedby="full ? 'participants-full' : undefined"
             @click="adding = true"
           >
             <UIcon name="i-lucide-user-plus" class="size-5 shrink-0" />
             {{ $t('participants.addParticipant') }}
-          </button>
-          <button type="button" :class="action" @click="invite">
-            <UIcon name="i-lucide-share-2" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
           </button>
         </div>
       </div>
@@ -154,28 +140,12 @@ const action =
         {{ $t('trip.settings.onThisDevice') }}
       </h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <button type="button" :class="row" @click="askWhoYouAre">
-          <span class="min-w-0 flex-1">
-            <span class="block text-highlighted">{{ $t('claim.whoYouAre') }}</span>
-            <span class="block text-sm text-muted wrap-anywhere">
-              {{ you?.name ?? $t('claim.nobody') }}
-            </span>
-          </span>
-          <UIcon name="i-lucide-chevron-right" :class="chevron" />
-        </button>
         <div v-if="support === 'homeScreen'" class="flex min-h-14 w-full items-center px-4 py-3">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
             <span class="block text-sm text-muted">{{ $t('notifications.homeScreen') }}</span>
           </span>
         </div>
-        <button v-else-if="!you" type="button" :class="row" @click="askWhoYouAre">
-          <span class="min-w-0 flex-1">
-            <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
-            <span class="block text-sm text-muted">{{ $t('notifications.pickFirst') }}</span>
-          </span>
-          <UIcon name="i-lucide-chevron-right" :class="chevron" />
-        </button>
         <NuxtLink v-else :to="`/trips/${trip.id}/notifications`" :class="row">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
@@ -215,7 +185,7 @@ const action =
           variant="ghost"
           color="neutral"
           block
-          :label="$t('claim.cancel')"
+          :label="$t('form.cancel')"
           @click="adding = false"
         />
       </template>
@@ -264,7 +234,7 @@ const action =
             variant="ghost"
             color="neutral"
             block
-            :label="$t('claim.cancel')"
+            :label="$t('form.cancel')"
             @click="pickedOpen = false"
           />
         </template>

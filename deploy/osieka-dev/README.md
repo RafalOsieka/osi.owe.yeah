@@ -102,38 +102,37 @@ The `db` container sees the dumps read-only at `/backups`, so these commands all
 
 ## Requests
 
-Requests about personal data and content arrive at `owe-yeah@osieka.dev`, in English or Polish, and a person answers each one. Log each request privately, outside this repo, next to the GDPR Art. 30 record of processing: when it came, what was asked, the Trip id, what was done and when it was answered. Never log or forward a Trip link: whoever holds one can read and change the Trip.
+Requests about personal data and content arrive at `owe-yeah@osieka.dev`, in English or Polish, and a person answers each one. Log each request privately, outside this repo, next to the GDPR Art. 30 record of processing: when it came, what was asked, the Trip id, what was done and when it was answered.
 
 ### Finding a Trip
 
-A Trip link is `https://owe-yeah-test.osieka.dev/trips/<id>#<token>`. The id names the Trip, and the token proves the requester holds the link, the only credential there is ([ADR 0001](../../docs/adr/0001-trip-link-is-the-credential.md)). The server keeps only the token's SHA-256, in `trips.token_hash`. The scripts in [`requests/`](requests) take both halves and act only when the token's hash matches. Feed them to `psql` in the stack's `db` container:
+A Trip's address is `https://owe-yeah-test.osieka.dev/trips/<id>`, and only the Accounts in it reach it ([ADR 0007](../../docs/adr/0007-accounts-through-external-sign-in-replace-the-trip-link.md)). The scripts in [`requests/`](requests) take the Trip's id. Feed them to `psql` in the stack's `db` container:
 
 ```sh
-docker exec -i <db container> psql -U postgres -d owe_yeah -v id=<id> -v token=<token> < find.sql
+docker exec -i <db container> psql -U postgres -d owe_yeah -v id=<id> < find.sql
 ```
 
-`find.sql` shows the Trip, whether it is blocked, and how much is stored with it. All the scripts find a blocked Trip by its link. If `find.sql` shows no row, the link names no Trip: it is mistyped or old, or the Trip was erased.
+`find.sql` shows the Trip, whether it is blocked, the verified emails of its Accounts, and how much is stored with it. A request about a Trip is met only when it comes from one of those emails. All the scripts find a blocked Trip too. If `find.sql` shows no row, no Trip has the id: it is mistyped, or the Trip was erased.
 
-**Refusing:** when a request can't be met, for example because the link names no Trip, tell the requester why within the request's deadline. Say also that they can complain to UODO or go to court (Art. 12(4)). If the operator can't identify them, say so (Art. 11(2)).
+**Refusing:** when a request can't be met, for example because no Trip has the id or the request comes from an email that is no Account in it, tell the requester why within the request's deadline. Say also that they can complain to UODO or go to court (Art. 12(4)). If the operator can't identify them, say so (Art. 11(2)).
 
 ### Access and portability (GDPR Art. 15, 20)
 
 **Deadline:** without undue delay, and at the latest one month after the request arrives (Art. 12(3)). It can take two more months when requests are complex or many, if the requester is told so, with the reasons, within the first month. Answering is free (Art. 12(5)).
 
-1. Check the link with `find.sql`.
-2. Export it with `export.sql`, run with `-At` so that `psql` prints only the JSON, into `trip.json`. It holds the Trip, its Participants, Expenses, every Revision, the changes (who changed what, by Claim and device id), Reminders and notification subscriptions. It leaves out the token's hash, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)).
+1. Check the Trip and the requester with `find.sql`.
+2. Export it with `export.sql`, run with `-At` so that `psql` prints only the JSON, into `trip.json`. It holds the Trip, its Participants, Expenses, every Revision, the changes (who changed what, by Participant), Reminders and notification subscriptions. It leaves out the Accounts' emails, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)).
 3. Send the file to the address the request came from. JSON is the machine-readable format portability asks for.
 
 ### Erasure (GDPR Art. 17)
 
 **Deadline:** as for access. The app has no Trip delete, so these steps are the only way to erase one.
 
-1. Check the link with `find.sql`.
-2. Erase it with `erase.sql`. It deletes the Trip and everything stored with it (Participants, Expenses, Revisions, changes, notification subscriptions and Reminders) in one transaction, and says `Erased Trip <id>`. It erases nothing and fails if the link matches no Trip, if rows of the Trip would be left, or if any table with a `trip_id` isn't deleted with the Trip through an `ON DELETE CASCADE` foreign key to `trips`.
+1. Check the Trip and the requester with `find.sql`.
+2. Erase it with `erase.sql`. It deletes the Trip and everything stored with it (Participants, Expenses, Revisions, changes, notification subscriptions and Reminders) in one transaction, and says `Erased Trip <id>`. The Accounts that were in it stay. It erases nothing and fails if no Trip has the id, if rows of the Trip would be left, or if any table with a `trip_id` isn't deleted with the Trip through an `ON DELETE CASCADE` foreign key to `trips`.
 3. Tell the requester it's done, and what devices see from then on:
-   - Opening the link on a device that doesn't hold the Trip shows "This Trip link doesn't work".
+   - Opening the Trip's address on a device that doesn't hold the Trip shows "You're not in this Trip".
    - A device that holds the Trip keeps its copy and stops syncing, without saying so. It gets no more Notifications, and changes made on it never sync. These copies are on people's devices, out of the operator's reach: the requester should forget the Trip on their devices, and ask the other Participants to do the same.
-   - A device whose unsynced changes include the Trip's name or currency (a Trip created offline, or renamed since its last sync) creates the Trip again under the same link on its next sync. The new Trip holds only that device's unsynced changes. Run `find.sql` again a week later, and erase the Trip again if it's back.
 4. Outside the database, container logs hold only warnings, which may quote a query's values. They leave the host's journal and the central log store when those stores' limits drop them. The last 5 [dumps](#dumps) still hold the Trip: it leaves them once 5 more deploys have dumped the database after the erasure, and leaves the copy off the host when that copy is next mirrored. Say so in the answer, and erase the Trip again after restoring a dump.
 
 **Erasing part of a Trip.** The requester can do part of it in the app, and the change syncs to every device:
@@ -145,7 +144,7 @@ Each Expense's earlier Revisions still hold its old values. Erase them with `era
 
 ### Other rights
 
-- **Rectification** (Art. 16): anyone with the link can correct the Trip in the app. The old values stay in earlier Revisions until `erase-revisions.sql` erases them, as above.
+- **Rectification** (Art. 16): every Account in the Trip can correct it in the app. The old values stay in earlier Revisions until `erase-revisions.sql` erases them, as above.
 - **Restriction** (Art. 18) **or objection** (Art. 21): block the Trip (see below) while the request is decided. If the objection holds, erase the Trip.
 
 ### Illegal-content notices (DSA Art. 16, 17)
@@ -153,11 +152,11 @@ Each Expense's earlier Revisions still hold its old values. Erase them with `era
 The terms list what a notice must hold and promise that a person, not an automated tool, decides on it.
 
 1. **Acknowledge** the notice without undue delay (Art. 16(4)), at the notifier's address.
-2. **Look:** find the Trip by the link in the notice, and read it with `export.sql`. A notice that holds the elements of Art. 16(2) counts as knowledge of the content (Art. 16(3)). From then on, the hosting exemption only holds if illegal content is acted on expeditiously (Art. 6(1)(b)).
+2. **Look:** find the Trip by the id in the address the notice names, and read it with `export.sql`. A notice that holds the elements of Art. 16(2) counts as knowledge of the content (Art. 16(3)). From then on, the hosting exemption only holds if illegal content is acted on expeditiously (Art. 6(1)(b)).
 3. **Decide** in a timely, diligent, non-arbitrary and objective manner (Art. 16(6)): is the content illegal, or against the terms' content rules? Act in proportion to it (Art. 14(4)).
-4. **Act** on the whole Trip, the only unit there are steps for. Prefer `block.sql`: it makes every link to the Trip stop working, but keeps the data, which an authority may ask for. A block can be lifted after a complaint (the command is in the script). Once keeping the data no longer serves a purpose, erase the Trip with `erase.sql`, which finds it blocked or not.
+4. **Act** on the whole Trip, the only unit there are steps for. Prefer `block.sql`: no Account reaches the Trip any more, but its data stays, which an authority may ask for. A block can be lifted after a complaint (the command is in the script). Once keeping the data no longer serves a purpose, erase the Trip with `erase.sql`, which finds it blocked or not.
 5. **Tell the notifier** the decision without undue delay, and how to contest it: a complaint to `owe-yeah@osieka.dev`, or the courts (Art. 16(5)).
-6. **Write the statement of reasons** (Art. 17). The law requires it only for affected users whose email address the operator knows (Art. 17(2)). Send it to those, at the latest when the Trip is blocked or erased. The terms also promise it to anyone who writes with the Trip link, so keep it with the log. It states (Art. 17(3)):
+6. **Write the statement of reasons** (Art. 17). The law requires it only for affected users whose email address the operator knows (Art. 17(2)). Send it to those, at the latest when the Trip is blocked or erased. Send it to every Account in the Trip too (their emails are in `find.sql`), and keep it with the log. It states (Art. 17(3)):
    - what was done (blocked or erased), and for how long;
    - the facts it rests on, and that it followed a notice (naming the notifier only if strictly necessary);
    - that no automated means were used;
@@ -176,7 +175,7 @@ Also:
 A breach is personal data lost, changed, disclosed or accessed without authorisation, whether by accident or not. Examples: the database or a dump of it leaks, the host or one of its secrets is compromised, or Cloudflare reports a breach on its side. The 72 hours start when the operator becomes aware of one.
 
 1. **Contain** it: stop what is leaking, and rotate the secrets that may be out. Rotate the VAPID pair only if it leaked, since a new pair cuts off every subscribed device.
-2. **Assess** the risk to people: what data, how many Trips and people, and what could follow. A leaked database exposes Trip names, Participants' names, what they spent, device ids and push subscriptions. It exposes no Trip links, only hashes of their 256-bit random tokens.
+2. **Assess** the risk to people: what data, how many Trips and people, and what could follow. A leaked database exposes Accounts' names and emails, Trip names, Participants' names, what they spent, device ids and push subscriptions. It exposes no session token, only the hashes of those 256-bit random tokens.
 3. **Notify UODO** without undue delay, and within 72 hours of becoming aware, unless the breach is unlikely to result in a risk to people (Art. 33(1)). A later notification gives the reasons for the delay. Use UODO's online breach form. It states what happened, what data, roughly how many people and records, the likely consequences, what was done, and a contact (Art. 33(3)). What isn't known yet can follow in phases (Art. 33(4)).
 4. **Tell the people affected** without undue delay when the risk is high (Art. 34(1)). Say in plain words what happened, the likely consequences, what was done and whom to contact. There is no way to reach them, so this is a public notice where they'll see it, such as in the app (Art. 34(3)(c)).
 5. **Record** every breach, notified or not: the facts, its effects, what was done, and, if it wasn't notified, why not (Art. 33(5)). Keep the record with the Art. 30 record.

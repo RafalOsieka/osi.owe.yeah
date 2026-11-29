@@ -1,19 +1,17 @@
--- Everything stored about the Trip a Trip link names, blocked or not, as one JSON document;
--- no output when the link names no Trip. Left out: the token's hash, and each notification
--- subscription's endpoint and keys, which would let the reader push to the browser of
--- whoever subscribed (only the push service is kept). Keep it in step with the schema: one
--- key per table with a trip_id.
+-- Everything stored about the Trip with the id `id`, blocked or not, as one JSON document; no
+-- output when no Trip has that id. Left out: the Accounts' emails (a Participant names its
+-- Account by id only), and each notification subscription's endpoint and keys, which would let
+-- the reader push to the browser of whoever subscribed (only the push service is kept). Keep
+-- it in step with the schema: one key per table with a trip_id.
 --
---   psql -U postgres -d owe_yeah -At -v id=<id> -v token=<token> < export.sql > trip.json
-SELECT encode(sha256(convert_to(:'token', 'UTF8')), 'hex') AS hash \gset
+--   psql -U postgres -d owe_yeah -At -v id=<id> < export.sql > trip.json
 WITH trip AS (
   SELECT *
   FROM trips
   WHERE id = :'id'
-    AND token_hash IN (:'hash', 'blocked:' || :'hash')
 )
 SELECT jsonb_pretty(jsonb_build_object(
-  'trip', to_jsonb(trip) - 'token_hash',
+  'trip', to_jsonb(trip),
   'participants', (
     SELECT coalesce(jsonb_agg(to_jsonb(p) - 'trip_id' ORDER BY p.created_at), '[]')
     FROM participants p WHERE p.trip_id = trip.id
@@ -37,7 +35,7 @@ SELECT jsonb_pretty(jsonb_build_object(
   'notification_subscriptions', (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
       'device_id', s.device_id,
-      'claim_id', s.claim_id,
+      'participant_id', s.participant_id,
       'push_service', substring(s.endpoint FROM '^https://[^/]+'),
       'created_at', s.created_at,
       'updated_at', s.updated_at

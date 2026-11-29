@@ -1,30 +1,16 @@
 import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION, type PushRequest } from '@osi/owe-yeah-domain';
 import type { Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
-import {
-  createTrip,
-  expect,
-  test,
-  tripLinkFor,
-  tripLinkFromInvite,
-  tripWithExpenses,
-} from './fixtures';
+import { createTrip, expect, test, tripFor, tripWithExpenses } from './fixtures';
 
 // Journeys of working offline and syncing: changes made offline reaching another device, the
-// sync status, Conflicts, changes the server rejects, and an outdated sync schema.
+// sync status, Conflicts, changes the server rejects, and an outdated sync schema. Another
+// device is the same Account's (a context opened in a journey starts signed in as it), as a
+// Trip has no other Account until Invitations.
 
-/**
- * Claims `name` from the open "Who are you?" sheet. WebKit then offers notifications (on an
- * iPhone with the Home Screen hint), which this turns down with "Not now"; headless Chromium
- * blocks notifications, so it offers none.
- */
-async function claim(page: Page, name: string): Promise<void> {
-  const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name }).click();
-  if (page.context().browser()?.browserType().name() === 'webkit') {
-    await sheet.getByRole('button', { name: 'Not now' }).click();
-  }
-  await expect(sheet).toBeHidden();
+/** The address of the Trip open on `page`, which opens it on another device of its Account. */
+function addressOf(page: Page): string {
+  return new URL(page.url()).pathname;
 }
 
 test('a Trip and an Expense made offline reach a second device once back online @webkit', async ({
@@ -51,8 +37,8 @@ test('a Trip and an Expense made offline reach a second device once back online 
   await page.getByRole('button', { name: 'Save Expense' }).click();
   const row = page.getByRole('link', { name: /Ferry tickets/ });
   await expect(row).toContainText('not synced');
-  // The Trip, Kasia, Ania and the Expense.
-  await header.getByRole('button', { name: '4 changes not synced' }).click();
+  // The Trip with Kasia, Ania and the Expense.
+  await header.getByRole('button', { name: '3 changes not synced' }).click();
   await expect(header).toContainText("Will sync when you're online");
   await page.keyboard.press('Escape');
 
@@ -62,8 +48,7 @@ test('a Trip and an Expense made offline reach a second device once back online 
 
   const other = await browser.newContext();
   const otherPage = await other.newPage();
-  await otherPage.goto(await tripLinkFromInvite(page));
-  await claim(otherPage, 'Ania');
+  await otherPage.goto(addressOf(page));
   await expect(otherPage.getByRole('link', { name: /Ferry tickets/ })).toContainText(
     'Kasia paid · for all 2',
   );
@@ -73,10 +58,8 @@ test('a Trip and an Expense made offline reach a second device once back online 
 test('the sync status says when the server, not the connection, holds sync up', async ({
   page,
   context,
-  request,
 }) => {
-  await page.goto(await tripLinkFor(request, 'Hel 2026', ['Kasia', 'Ania']));
-  await page.getByRole('dialog').getByRole('button', { name: 'Kasia' }).click();
+  await page.goto(await tripFor(page, 'Hel 2026', ['Kasia', 'Ania']));
   const header = page.getByRole('banner');
   await expect(header.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -167,11 +150,11 @@ test('a Receipt entered offline at the till, Line item by Line item, reaches a s
 
   const other = await browser.newContext();
   const otherPage = await other.newPage();
-  await otherPage.goto(await tripLinkFromInvite(page));
-  await claim(otherPage, 'Ania');
+  await otherPage.goto(addressOf(page));
   const otherRow = otherPage.getByRole('link', { name: /Lidl Rovinj/ });
-  // A third of the bread and three waters: 0.83 + 0.87.
-  await expect(otherRow).toContainText('your share €1.70');
+  // Kasia paid 5.12, and her share is a third of the bread and three waters (0.83 + 0.87), with
+  // the unassigned chocolate hers for now.
+  await expect(otherRow).toContainText('you lent €2.53');
   await expect(otherRow).toContainText('1 item unassigned');
   await otherRow.click();
   const items = otherPage.getByRole('region', { name: 'Line items' }).getByRole('listitem');
@@ -193,11 +176,10 @@ async function retitle(page: Page, from: string, to: string): Promise<void> {
 
 test('two devices change the same Expenses; the one that syncs second keeps its own or theirs @webkit', async ({
   page,
-  request,
   browser,
 }) => {
-  const link = await tripWithExpenses(
-    request,
+  const address = await tripWithExpenses(
+    page,
     'Hel 2026',
     ['Kasia', 'Ania'],
     [
@@ -205,28 +187,27 @@ test('two devices change the same Expenses; the one that syncs second keeps its 
       { title: 'Ferry', amount: 2000 },
     ],
   );
-  await page.goto(link);
-  await claim(page, 'Kasia');
-  const ania = await browser.newContext();
-  const other = await ania.newPage();
-  await other.goto(link);
-  await claim(other, 'Ania');
+  await page.goto(address);
+  // Kasia's laptop, next to her phone.
+  const laptop = await browser.newContext();
+  const other = await laptop.newPage();
+  await other.goto(address);
   await other.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
-  // Ania edits both offline while Kasia's edits of them reach the server first.
-  await ania.setOffline(true);
+  // The laptop edits both offline while the phone's edits of them reach the server first.
+  await laptop.setOffline(true);
   await retitle(other, 'Pizza', 'Pizza Napoli');
   await retitle(other, 'Ferry', 'Ferry Ania');
   await retitle(page, 'Pizza', 'Pizza Margherita');
   await retitle(page, 'Ferry', 'Ferry Kasia');
   await expect(page.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
-  await ania.setOffline(false);
+  await laptop.setOffline(false);
 
   const pizza = other.getByRole('link').filter({ hasText: 'Pizza Napoli' });
   await expect(pizza).toContainText('Conflict');
   await expect(other.getByRole('link').filter({ hasText: 'Ferry Ania' })).toContainText('Conflict');
 
-  // An edit during the Conflict stays on Ania's change, which she then keeps.
+  // An edit during the Conflict stays on the laptop's change, which it then keeps.
   await pizza.click();
   const main = other.getByRole('main');
   await expect(main).toContainText('Kasia changed this Expense too.');
@@ -244,7 +225,7 @@ test('two devices change the same Expenses; the one that syncs second keeps its 
   await expect(main).not.toContainText('Not synced');
   await other.getByRole('button', { name: 'Back' }).click();
 
-  // For the Ferry she keeps Kasia's.
+  // For the Ferry it keeps the phone's.
   await other.getByRole('link').filter({ hasText: 'Ferry Ania' }).click();
   await other.getByRole('link', { name: 'Choose a change' }).click();
   await other.getByRole('button', { name: "Keep Kasia's" }).click();
@@ -253,19 +234,15 @@ test('two devices change the same Expenses; the one that syncs second keeps its 
   await other.getByRole('button', { name: 'Back' }).click();
   await expect(other.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
   await expect(other.getByRole('link').filter({ hasText: 'Conflict' })).toHaveCount(0);
-  await ania.close();
+  await laptop.close();
 
   await page.reload();
   await expect(page.getByRole('link').filter({ hasText: 'Pizza Napoli XL' })).toBeVisible();
   await expect(page.getByRole('link').filter({ hasText: 'Ferry Kasia' })).toBeVisible();
 });
 
-test('a change the server rejects says why, and can be discarded or fixed', async ({
-  page,
-  request,
-}) => {
-  await page.goto(await tripLinkFor(request, 'Rab 2026', ['Kasia', 'Ania']));
-  await page.getByRole('dialog').getByRole('button', { name: 'Kasia' }).click();
+test('a change the server rejects says why, and can be discarded or fixed', async ({ page }) => {
+  await page.goto(await tripFor(page, 'Rab 2026', ['Kasia', 'Ania']));
   // Stands in for the Main payer leaving the Trip on another device before this one syncs:
   // the server gets a Main payer the Trip doesn't have.
   const push = '**/api/trips/*/push';
@@ -326,7 +303,7 @@ test('an app a sync schema behind the server asks to reload, and its changes syn
   await expect(
     page.getByText('Your changes wait on this device and sync once you reload.', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '3 changes not synced' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2 changes not synced' })).toBeVisible();
 
   // Reloaded, the app speaks the server's sync schema again.
   await page.unroute(api);

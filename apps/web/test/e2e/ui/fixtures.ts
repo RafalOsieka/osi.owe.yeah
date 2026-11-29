@@ -1,20 +1,29 @@
-import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION, TRIP_TOKEN_HEADER } from '@osi/owe-yeah-domain';
+import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
 import {
   test as base,
   expect,
-  type APIRequestContext,
+  type Browser,
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { createDatabaseClient } from '../../../server/db/client';
+import { join, signedInAccount } from '../../db/database';
+import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { DEFAULT_DATABASE_URL, allow } from '../harness/postgres';
 import { startPushService } from '../harness/push-service';
-import {
-  change,
-  creation,
-  newToken,
-  newTrip,
-  participant,
-  plainExpense,
-} from '../harness/trip-builders';
+import { SIGNED_OUT } from '../harness/signed-in';
+import { change, creation, newTrip, participant, plainExpense } from '../harness/trip-builders';
+
+/** Another person's Account, and what joins it to a Trip (`test`'s `accounts`). */
+type TestAccounts = {
+  /** A new Account called `name`, signed in: its id, and the cookie its device sends. */
+  signedIn(name: string): Promise<{ accountId: string; cookie: string }>;
+  /** Makes the Account `accountId` the Participant `participantId` of its Trip. */
+  join(accountId: string, participantId: string): Promise<void>;
+};
+
+/** Where the stand-in OIDC provider of the ui suite serves. */
+const OIDC_URL = `http://127.0.0.1:${UI_OIDC_PORT}`;
 
 export { expect };
 
@@ -39,10 +48,14 @@ declare global {
  * `pushService` is the worker's push-service stand-in. The servers send to any endpoint in this
  * suite, so it needs no port known in advance: a journey subscribes at it with real keys and
  * reads what the server sent each device.
+ *
+ * `accounts` reaches the servers' database for what no screen does yet: another person's
+ * Account, signed in on a device of its own without a browser, and joining a Trip, as an
+ * Invitation will.
  */
 export const test = base.extend<
   { failOnCspViolation: undefined; shareSheet: undefined },
-  { pushService: PushService }
+  { pushService: PushService; accounts: TestAccounts }
 >({
   failOnCspViolation: [
     async ({ browser, context }, use) => {
@@ -79,30 +92,47 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
+  accounts: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern.
+    async ({}, use) => {
+      const { db, sql } = createDatabaseClient(DEFAULT_DATABASE_URL, 1);
+      await use({
+        async signedIn(name) {
+          const { accountId, session } = await signedInAccount(db, name);
+          // As the session cookie is called over plain http, as in this suite.
+          return { accountId, cookie: `owe-yeah-session=${session}` };
+        },
+        join: (accountId, participantId) => join(db, accountId, participantId),
+      });
+      await sql.end({ timeout: 5 });
+    },
+    { scope: 'worker' },
+  ],
 });
 
 /**
- * Creates a Trip as someone else's device would, by its first push, with `expenses` Expenses
- * of `amount` minor units paid by the first Participant for everyone, one per day back from
- * 1 July 2026. Returns the Trip link.
+ * Creates a Trip as another device of the Account signed in on `page` would, by its first push,
+ * so that Account is its Owner and its first Participant is "you": with `expenses` Expenses of
+ * `amount` minor units paid for everyone by the Participant called `paidBy`, or by you, one per
+ * day back from 1 July 2026. Returns the Trip's address.
  */
 export async function tripWithExpenses(
-  request: APIRequestContext,
+  page: Page,
   name: string,
   participants: readonly string[],
-  expenses: readonly { title: string; amount: number }[] = [],
+  expenses: readonly { title: string; amount: number; paidBy?: string }[] = [],
 ): Promise<string> {
   const trip = newTrip(
     name,
     participants.map((added) => participant(added)),
   );
-  const token = newToken();
-  const [payer] = trip.participants;
+  const [you] = trip.participants;
+  const named = (name?: string) => trip.participants.find((added) => added.name === name);
   const changes = [
     ...creation(trip),
-    ...expenses.map(({ title, amount }, index) =>
+    ...expenses.map(({ title, amount, paidBy }, index) =>
       change({
-        ...plainExpense(payer!, trip.participants, { title, unitPrice: amount }),
+        ...plainExpense(named(paidBy) ?? you!, trip.participants, { title, unitPrice: amount }),
         time: {
           instant: new Date(Date.UTC(2026, 6, 1 - index, 10)).toISOString(),
           zone: 'Europe/Zagreb',
@@ -110,31 +140,36 @@ export async function tripWithExpenses(
       }),
     ),
   ];
-  const pushed = await request.post(`/api/trips/${trip.id}/push`, {
-    headers: { [TRIP_TOKEN_HEADER]: token, [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
+  const pushed = await page.request.post(`/api/trips/${trip.id}/push`, {
+    headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
     data: { changes },
   });
   expect(pushed.ok()).toBe(true);
-  return `/trips/${trip.id}#${token}`;
+  return `/trips/${trip.id}`;
 }
 
-/** Creates a Trip as someone else's device would, and returns its Trip link. */
-export function tripLinkFor(
-  request: APIRequestContext,
+/** Creates a Trip as another device of `page`'s Account would, and returns its address. */
+export function tripFor(
+  page: Page,
   name: string,
   participants: readonly string[],
 ): Promise<string> {
-  return tripWithExpenses(request, name, participants);
+  return tripWithExpenses(page, name, participants);
 }
 
-/** The open Trip's Trip link, shared from Invite in the Trip header. */
-export async function tripLinkFromInvite(page: Page): Promise<string> {
-  await page.getByRole('banner').getByRole('button', { name: 'Invite' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Share the Trip link' }).click();
-  const url = await page.evaluate(() => window.shared?.url);
-  await page.keyboard.press('Escape');
-  if (!url) throw new Error('Invite shared no Trip link');
-  return url;
+/**
+ * Signs `person` in on a new device, a browser context of its own, through the stand-in
+ * provider: its page, on My Trips.
+ */
+export async function signedInAs(browser: Browser, person: Person): Promise<Page> {
+  allow(DEFAULT_DATABASE_URL, person.email);
+  const context = await browser.newContext({ storageState: SIGNED_OUT });
+  await context.addCookies([{ ...personCookie(person), url: OIDC_URL }]);
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(page.getByRole('link', { name: 'New Trip' })).toBeVisible();
+  return page;
 }
 
 /** Creates a Trip through New Trip, as `me`, and lands on it. */

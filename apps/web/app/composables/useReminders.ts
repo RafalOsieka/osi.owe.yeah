@@ -16,7 +16,7 @@ export type RemindBy = 'push' | 'share' | 'copy' | 'remindedToday' | 'checking';
  * shares a pre-filled message instead.
  */
 export function useReminders() {
-  const { trip, you, link, reminderStatus, remind: send } = useOpenTrip();
+  const { trip, you, reminderStatus, remind: send } = useOpenTrip();
   const { t, locale } = useI18n();
   const toast = useToast();
   const canShare = 'share' in navigator;
@@ -102,7 +102,9 @@ export function useReminders() {
 
     const amount = formatMoney(suggestion.amount, trip.value.currency, locale.value);
     const text = t('reminder.message', { name: debtor.name, amount, trip: trip.value.name });
-    await share(link.value ? `${text}\n${link.value}` : text);
+    // The Trip's plain address: it opens the Trip for the Accounts in it, and no one else.
+    const address = new URL(`/trips/${trip.value.id}`, location.origin).href;
+    await share(`${text}\n${address}`);
   }
 
   async function share(text: string): Promise<void> {

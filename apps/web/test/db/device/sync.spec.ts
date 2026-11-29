@@ -13,20 +13,21 @@ import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { DeviceDb } from '../../../app/sync/db';
 import { createDevice, OfflineError } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
+import { createAccounts } from '../../../server/accounts/accounts';
 import { changes } from '../../../server/db/schema';
 import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
-import { createTripLinks, type TripLinks } from '../../../server/trip/links';
+import { createTripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore, type TripStore } from '../../../server/trip/store';
 import { createTripSync, type TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
-import { newToken, newTrip, participant, plainExpense } from '../../e2e/harness/trip-builders';
-import { useMigratedDatabase } from '../database';
-import { Connection } from './connection';
+import { newTrip, participant, plainExpense } from '../../e2e/harness/trip-builders';
+import { join, signedInAccount, useMigratedDatabase } from '../database';
+import { Connection, type Server } from './connection';
 
 const describeDb = describeWithDocker();
 
@@ -47,11 +48,16 @@ function repaymentOf(payer: Participant, recipient: Participant): Expense {
   };
 }
 
-/** The Trip "Croatia 2026" of Kasia, Ania and Ola, with its Trip link's token. */
+/** The Trip "Croatia 2026" of Kasia, Ania and Ola. */
 function croatia2026() {
   const [kasia, ania, ola] = [participant('Kasia'), participant('Ania'), participant('Ola')];
   const trip = newTrip('Croatia 2026', [kasia, ania, ola]);
-  return { trip, token: newToken(), kasia, ania, ola };
+  return { trip, kasia, ania, ola };
+}
+
+/** The Trip's details, as New Trip creates it. */
+function detailsOf({ participants: _, ...details }: TripWithParticipants) {
+  return details;
 }
 
 /** The browser's push subscription, as the device keeps it while notifications are on. */
@@ -71,14 +77,13 @@ async function eventually(check: () => void | Promise<void>): Promise<void> {
 
 describeDb('the device, syncing with the real Trip sync', () => {
   const db = useMigratedDatabase();
-  let links: TripLinks;
+  let server: Server;
   let sync: TripSync;
   let store: TripStore;
   let rates: Rates;
   let subscriptions: Subscriptions;
 
   beforeAll(() => {
-    links = createTripLinks(db());
     store = createTripStore(db());
     rates = createRates(db(), frankfurter.url);
     subscriptions = createSubscriptions(db(), { anyEndpoint: false });
@@ -86,6 +91,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
     sync = createTripSync(db(), rates, {
       async notifyAffected() {},
     });
+    const members = createTripMembers(db());
+    server = { accounts: createAccounts(db()), members, sync, store, rates, subscriptions };
   });
 
   /** The push subscription the server has of `deviceId` in the Trip, as the device sent it. */
@@ -93,38 +100,47 @@ describeDb('the device, syncing with the real Trip sync', () => {
     const kept = await subscriptions.ofTrip(tripId);
     const subscription = kept.find((device) => device.deviceId === deviceId);
     if (!subscription) return undefined;
-    const { endpoint, p256dh, auth, claimId } = subscription;
-    return { endpoint, keys: { p256dh, auth }, claimId };
+    const { endpoint, p256dh, auth, participantId } = subscription;
+    return { endpoint, keys: { p256dh, auth }, participantId };
   }
 
-  /** A device of its own, with its own store, connected to the server. */
-  function newDevice() {
+  /** A device of its own, with its own store, connected to the server with `session`. */
+  function newDevice(session: string) {
     const deviceId = uuidv7();
     const deviceDb = new DeviceDb(uuidv7());
-    const connection = new Connection(links, sync, store, rates, subscriptions);
-    const device = createDevice(deviceDb, connection.connect, deviceId);
+    const connection = new Connection(server, session);
+    const device = createDevice(deviceDb, connection, deviceId);
     return { device, deviceDb, connection, deviceId };
   }
 
   /**
-   * Kasia's device with the Trip "Croatia 2026" created on it, and synced unless `offline`,
-   * which the connection stays. Kasia is its creator, and the device's Claim. `croatia` is the
-   * device's handle for the Trip.
+   * Kasia's device, signed in with Kasia's Account (`account`), with the Trip "Croatia 2026"
+   * created on it, and synced unless `offline`, which the connection stays. Kasia is its
+   * creator, so the Account is its Owner. `croatia` is the device's handle for the Trip.
    */
   async function setUp({ offline = false } = {}) {
     const made = croatia2026();
-    const kasias = newDevice();
+    const { accountId: account, session } = await signedInAccount(db(), 'Kasia');
+    const kasias = newDevice(session);
     kasias.connection.offline = offline;
-    await kasias.device.createTrip(made.trip, made.token);
+    await kasias.device.createTrip(detailsOf(made.trip), made.kasia, [made.ania, made.ola]);
     const croatia = kasias.device.trip(made.trip.id);
     await croatia.sync();
-    return { ...kasias, ...made, croatia };
+    return { ...kasias, ...made, account, croatia };
   }
 
   /** Another window of `kasias`' device: the same device store, with a sync of its own. */
-  function anotherWindow({ deviceDb, deviceId }: { deviceDb: DeviceDb; deviceId: string }) {
-    const connection = new Connection(links, sync, store, rates, subscriptions);
-    return createDevice(new DeviceDb(deviceDb.name), connection.connect, deviceId);
+  function anotherWindow({
+    deviceDb,
+    deviceId,
+    connection,
+  }: {
+    deviceDb: DeviceDb;
+    deviceId: string;
+    connection: Connection;
+  }) {
+    const own = new Connection(server, connection.session);
+    return createDevice(new DeviceDb(deviceDb.name), own, deviceId);
   }
 
   /**
@@ -146,22 +162,26 @@ describeDb('the device, syncing with the real Trip sync', () => {
     return { ...set, windowCroatia: other.trip(trip.id), lidl, asRead: asRead! };
   }
 
-  /** Another device that opened the Trip from its Trip link and claimed `claim`, synced. */
-  async function joined(trip: TripWithParticipants, token: string, claim: Participant) {
-    const other = newDevice();
-    expect(await other.device.joinTrip(trip.id, token)).toBe('joined');
+  /**
+   * The device of `as`'s new Account, which has joined the Trip as `as`, with the Trip brought
+   * from the server and synced.
+   */
+  async function joined(trip: TripWithParticipants, as: Participant) {
+    const { accountId: account, session } = await signedInAccount(db(), as.name);
+    await join(db(), account, as.id);
+    const other = newDevice(session);
+    expect(await other.device.fetchTrip(trip.id)).toBe('fetched');
     const croatia = other.device.trip(trip.id);
-    await croatia.claim(claim);
     await croatia.sync();
-    return { ...other, croatia };
+    return { ...other, account, croatia };
   }
 
-  /** The Trip as the server has it now. */
-  async function onServer(trip: TripWithParticipants, token: string): Promise<ServerTrip> {
-    const opened = await links.open(trip.id, token);
-    if (!opened) throw new Error('The Trip link was refused');
+  /** The Trip as the server has it now, as the Account `account` in it pulls it. */
+  async function onServer(trip: TripWithParticipants, account: string): Promise<ServerTrip> {
+    const opened = await server.members.open(trip.id, account);
+    if (!opened) throw new Error('The Account is not in the Trip');
     // Without `since`, the pull always carries the Trip.
-    return (await sync.pull(opened.id)).trip!;
+    return (await sync.pull(opened.trip.id, opened.you)).trip!;
   }
 
   /** The titles of an Expense's Revisions on the server, newest first, with their versions. */
@@ -180,9 +200,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
    */
   async function martaOfAnotherTrip(): Promise<Participant> {
     const marta = participant('Marta');
-    const { device } = newDevice();
+    const { device } = newDevice((await signedInAccount(db(), 'Marta')).session);
     const tatry: TripWithParticipants = { ...newTrip('Tatry', [marta]), currency: 'PLN' };
-    await device.createTrip(tatry, newToken());
+    await device.createTrip(detailsOf(tatry), marta, []);
     await device.trip(tatry.id).sync();
     expect((await device.read(tatry.id))?.unsynced).toBe(0);
     return marta;
@@ -213,8 +233,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
    */
   async function inConflict() {
     const set = await setUp();
-    const { device, croatia, connection, trip, token, kasia, ania } = set;
-    const anias = await joined(trip, token, ania);
+    const { device, croatia, connection, trip, kasia, ania } = set;
+    const anias = await joined(trip, ania);
     const lidl = plainExpense(kasia, [kasia, ania]);
     await croatia.saveExpense(lidl, null);
     await croatia.sync();
@@ -231,29 +251,76 @@ describeDb('the device, syncing with the real Trip sync', () => {
     return { ...set, anias, lidl };
   }
 
-  it('sends a new Trip to the server by itself', async () => {
-    const { device } = newDevice();
-    const { trip, token, kasia, ania, ola } = croatia2026();
+  it('sends a new Trip to the server by itself, its creator the Owner', async () => {
+    const { accountId: account, session } = await signedInAccount(db(), 'Kasia');
+    const { device } = newDevice(session);
+    const { trip, kasia, ania, ola } = croatia2026();
 
-    await device.createTrip(trip, token);
+    await device.createTrip(detailsOf(trip), kasia, [ania, ola]);
 
     await eventually(async () =>
-      expect(await onServer(trip, token)).toMatchObject({
+      expect(await onServer(trip, account)).toMatchObject({
         name: 'Croatia 2026',
         participants: [kasia, ania, ola],
+        accounts: [{ participantId: kasia.id, role: 'owner' }],
       }),
     );
   });
 
-  it('gives the Trip link to pass on once the server has the Trip', async () => {
-    const { device, croatia, connection, trip, token } = await setUp({ offline: true });
-    // Before that, the link would open nothing.
-    expect((await device.read(trip.id))?.link).toBe(null);
+  it('shows the creator as you in a Trip created offline, and you as the server says once synced', async () => {
+    const { device, croatia, connection, trip, kasia, ania, ola } = await setUp({ offline: true });
+
+    expect(await device.read(trip.id)).toMatchObject({
+      you: kasia,
+      trip: { participants: [kasia, ania, ola], edited: { by: kasia.id, at: null } },
+    });
 
     connection.offline = false;
     await croatia.sync();
 
-    expect((await device.read(trip.id))?.link).toBe(`/trips/${trip.id}#${token}`);
+    const synced = await device.read(trip.id);
+    expect(synced).toMatchObject({ you: kasia, unsynced: 0 });
+    expect(synced?.trip?.edited).toEqual({ by: kasia.id, at: expect.any(String) });
+  });
+
+  it('keeps a Trip creation the server refuses for now queued, and sends it later', async () => {
+    const { device, croatia, connection, trip, account } = await setUp({ offline: true });
+    connection.offline = false;
+    connection.refusingNewTrips = true;
+
+    await croatia.sync();
+
+    expect((await device.read(trip.id))?.unsynced).toBe(3);
+    expect(croatia.lastFailure.value).toBe('server');
+    expect(await server.members.open(trip.id, account)).toBeNull();
+
+    connection.refusingNewTrips = false;
+    await croatia.sync();
+
+    expect((await device.read(trip.id))?.unsynced).toBe(0);
+    expect(await server.members.open(trip.id, account)).not.toBeNull();
+  });
+
+  it("brings a Trip its Account is in from the server, and none it isn't in", async () => {
+    const { trip, ania } = await setUp();
+    const { device } = await joined(trip, ania);
+    const { device: stranger } = newDevice((await signedInAccount(db(), 'Ewa')).session);
+
+    expect(await device.read(trip.id)).toMatchObject({ you: ania, trip: { name: 'Croatia 2026' } });
+    expect(await stranger.fetchTrip(trip.id)).toBe('notInTrip');
+    expect(await stranger.read(trip.id)).toBeUndefined();
+  });
+
+  it('pushes nothing for an Account not in the Trip, keeping its changes queued', async () => {
+    const { device, croatia, connection, trip, account, kasia } = await setUp();
+    // The device is signed in again, as an Account that isn't in the Trip.
+    connection.session = (await signedInAccount(db(), 'Ewa')).session;
+
+    await croatia.saveExpense(plainExpense(kasia), null);
+    await croatia.sync();
+
+    expect((await device.read(trip.id))?.unsynced).toBe(1);
+    expect((await onServer(trip, account)).expenses).toEqual([]);
   });
 
   it('sends a saved Expense, and then its deletion, to the server by itself', async () => {
@@ -279,7 +346,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('sends Participant changes and Trip details to the server by itself', async () => {
-    const { croatia, trip, token, kasia, ania, ola } = await setUp();
+    const { croatia, trip, account, kasia, ania, ola } = await setUp();
     const marek = participant('Marek');
 
     await croatia.addParticipant(marek);
@@ -287,7 +354,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await croatia.saveTripDetails({ name: 'Mazury', currency: 'PLN' });
 
     await eventually(async () =>
-      expect(await onServer(trip, token)).toMatchObject({
+      expect(await onServer(trip, account)).toMatchObject({
         name: 'Mazury',
         currency: 'PLN',
         participants: [kasia, ania, marek],
@@ -297,8 +364,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('shows a Participant renamed on another device after a pull, last write wins', async () => {
-    const { device, croatia, trip, token, ania, ola } = await setUp();
-    const olas = await joined(trip, token, ola);
+    const { device, croatia, trip, ania, ola } = await setUp();
+    const olas = await joined(trip, ola);
 
     await olas.croatia.addParticipant({ ...ania, name: 'Anna' });
     await olas.croatia.sync();
@@ -325,22 +392,14 @@ describeDb('the device, syncing with the real Trip sync', () => {
     );
   });
 
-  it('gives the server its push subscription by itself as notifications go on, its Claim changes and they go off', async () => {
-    const { croatia, deviceId, trip, kasia, ania } = await setUp();
+  it('gives the server its push subscription by itself as notifications go on, for you, and as they go off', async () => {
+    const { croatia, deviceId, trip, kasia } = await setUp();
 
     await croatia.turnOnNotifications(browserSubscription);
     await eventually(async () =>
       expect(await subscriptionOf(trip.id, deviceId)).toEqual({
         ...browserSubscription,
-        claimId: kasia.id,
-      }),
-    );
-
-    await croatia.claim(ania);
-    await eventually(async () =>
-      expect(await subscriptionOf(trip.id, deviceId)).toEqual({
-        ...browserSubscription,
-        claimId: ania.id,
+        participantId: kasia.id,
       }),
     );
 
@@ -349,8 +408,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('ends an edit started before a pull brought someone else’s version in a Conflict', async () => {
-    const { device, croatia, trip, token, kasia, ania } = await setUp();
-    const anias = await joined(trip, token, ania);
+    const { device, croatia, trip, kasia, ania } = await setUp();
+    const anias = await joined(trip, ania);
     const lidl = plainExpense(kasia, [kasia, ania]);
     await croatia.saveExpense(lidl, null);
     await croatia.sync();
@@ -377,10 +436,10 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('ends an edit based on a change another window synced in a Conflict once someone else made a newer version', async () => {
-    const { device, croatia, windowCroatia, trip, token, ania, lidl, asRead } =
+    const { device, croatia, windowCroatia, trip, ania, lidl, asRead } =
       await readInAnotherWindow();
     // Ania makes Lidl Rovinj Spar, and the first window pulls that.
-    const anias = await joined(trip, token, ania);
+    const anias = await joined(trip, ania);
     const [seen] = (await anias.device.read(trip.id))!.trip!.expenses;
     await anias.croatia.saveExpense({ ...lidl, title: 'Spar' }, seen!);
     await anias.croatia.sync();
@@ -438,7 +497,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('pushes a Trip created offline once it is back online, in order, as its creator', async () => {
-    const { device, croatia, connection, deviceId, trip, token, kasia, ania, ola } = await setUp({
+    const { device, croatia, connection, trip, account, kasia, ania, ola } = await setUp({
       offline: true,
     });
     await croatia.saveExpense(plainExpense(kasia, [kasia, ania]), null);
@@ -446,24 +505,25 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     expect(await device.read(trip.id)).toMatchObject({
       trip: { name: 'Croatia 2026', expenses: [{ title: 'Lidl Rovinj' }] },
-      unsynced: 5,
+      // The Trip with its creator, Ania, Ola and the Expense.
+      unsynced: 4,
     });
 
     connection.offline = false;
     await croatia.sync();
 
     expect((await device.read(trip.id))?.unsynced).toBe(0);
-    expect(await onServer(trip, token)).toMatchObject({
+    expect(await onServer(trip, account)).toMatchObject({
       name: 'Croatia 2026',
       edited: { by: kasia.id },
       participants: [kasia, ania, ola],
       expenses: [{ title: 'Lidl Rovinj', version: 1, edited: { by: kasia.id } }],
     });
     const recorded = await db()
-      .select({ claimId: changes.claimId, deviceId: changes.deviceId })
+      .select({ participantId: changes.participantId })
       .from(changes)
       .where(eq(changes.tripId, trip.id));
-    expect(recorded).toEqual(Array(5).fill({ claimId: kasia.id, deviceId }));
+    expect(recorded).toEqual(Array(4).fill({ participantId: kasia.id }));
   });
 
   it('says whether its last sync failed offline or on the server, until a sync gets through', async () => {
@@ -527,7 +587,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('holds back only the Expense the server refuses, keeping it with why', async () => {
-    const { device, croatia, connection, trip, token, kasia, pizza } = await rejected();
+    const { device, croatia, connection, trip, account, kasia, pizza } = await rejected();
     await croatia.saveExpense(plainExpense(kasia, [kasia], { title: 'Ferry' }), null);
 
     await croatia.sync();
@@ -537,7 +597,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
       .flatMap(({ changes }) => changes)
       .flatMap((change) => (change.kind === 'expense' ? [change.expense.title] : []));
     expect(titles).toEqual(['Pizza', 'Ferry']);
-    expect((await onServer(trip, token)).expenses).toMatchObject([{ title: 'Ferry' }]);
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ title: 'Ferry' }]);
     expect(await device.read(trip.id)).toMatchObject({
       unsynced: 1,
       trip: {
@@ -556,14 +616,14 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('sends a fix of a rejected change in its place', async () => {
-    const { device, croatia, trip, token, kasia, pizza } = await rejected();
+    const { device, croatia, trip, account, kasia, pizza } = await rejected();
     const [shown] = (await device.read(trip.id))!.trip!.expenses;
 
     const fixed = { ...pizza, title: 'Pizza Napoli', mainPayerId: kasia.id };
     await croatia.saveExpense(fixed, shown!);
     await croatia.sync();
 
-    expect((await onServer(trip, token)).expenses).toMatchObject([
+    expect((await onServer(trip, account)).expenses).toMatchObject([
       { title: 'Pizza Napoli', version: 1 },
     ]);
     expect(await device.read(trip.id)).toMatchObject({
@@ -591,9 +651,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it("holds an Expense change the server can't read, drops a Participant change noting it, and syncs the rest", async () => {
-    const { device, deviceDb, deviceId, croatia, trip, token, kasia, ania } = await setUp();
+    const { device, deviceDb, croatia, trip, account, kasia, ania } = await setUp();
     // Changes queued before the device checked them, e.g. kept by a store migration as they were.
-    const unreadable = { id: uuidv7(), claimId: kasia.id, deviceId };
+    const unreadable = { id: uuidv7() };
     const marta = participant('');
     const pizza = plainExpense(kasia, [kasia, ania], { title: ' ' });
     await deviceDb.outbox.bulkAdd([
@@ -619,7 +679,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     await croatia.sync();
 
-    expect((await onServer(trip, token)).expenses).toMatchObject([{ title: 'Ferry' }]);
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ title: 'Ferry' }]);
     expect(await device.read(trip.id)).toMatchObject({
       unsynced: 1,
       notices: [{ kind: 'changeRefused', about: { kind: 'participant', participant: marta } }],
@@ -652,10 +712,11 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(kept?.snapshot?.expenses).toMatchObject([{ title: 'Spar', version: 2 }]);
     const view = await device.read(trip.id);
     expect(view?.trip?.expenses).toMatchObject([
-      // Both versions say who made them: this device's by its Claim then.
+      // Both versions say who made them: this device's by you.
       {
         title: 'Konzum',
-        unsynced: { status: 'conflict', claimId: kasia.id, currentClaimId: ania.id },
+        edited: { by: kasia.id, at: null },
+        unsynced: { status: 'conflict', current: { edited: { by: ania.id } } },
       },
     ]);
   });
@@ -696,7 +757,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect((await device.read(trip.id))?.trip?.expenses).toMatchObject([
       {
         title: 'Konzum',
-        unsynced: { current: { title: 'Spar Poreč', version: 3 }, currentClaimId: ania.id },
+        unsynced: { current: { title: 'Spar Poreč', version: 3, edited: { by: ania.id } } },
       },
     ]);
   });
@@ -741,7 +802,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('forgets a Trip with the changes it has not synced', async () => {
-    const { device, croatia, connection, trip, token } = await setUp({ offline: true });
+    const { device, croatia, connection, trip, account } = await setUp({ offline: true });
 
     await croatia.forget();
     connection.offline = false;
@@ -749,11 +810,11 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     expect(await device.readAll()).toEqual([]);
     expect(connection.pushes).toEqual([]);
-    expect(await links.open(trip.id, token)).toBeNull();
+    expect(await server.members.open(trip.id, account)).toBeNull();
   });
 
   it('removes a Participant softly, refusing while an Expense references them', async () => {
-    const { device, croatia, trip, token, kasia, ania, ola } = await setUp();
+    const { device, croatia, trip, account, kasia, ania, ola } = await setUp();
     await croatia.saveExpense(plainExpense(kasia, [kasia, ania]), null);
 
     expect(await croatia.removeParticipant(ania)).toBe(1);
@@ -761,12 +822,12 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await croatia.sync();
 
     const participants = { participants: [kasia, ania], removedParticipants: [ola] };
-    expect(await onServer(trip, token)).toMatchObject(participants);
+    expect(await onServer(trip, account)).toMatchObject(participants);
     expect((await device.read(trip.id))?.trip).toMatchObject(participants);
   });
 
   it('saves a new Trip currency while Expenses are in another, rewriting none', async () => {
-    const { device, croatia, trip, token, kasia } = await setUp();
+    const { device, croatia, trip, account, kasia } = await setUp();
     await croatia.saveExpense(plainExpense(kasia, [kasia], { title: 'Ferry' }), null);
 
     await croatia.saveTripDetails({ name: 'Mazury', currency: 'PLN' });
@@ -777,30 +838,30 @@ describeDb('the device, syncing with the real Trip sync', () => {
       currency: 'PLN',
       expenses: [{ title: 'Ferry', currency: 'EUR' }],
     };
-    expect(await onServer(trip, token)).toMatchObject(details);
+    expect(await onServer(trip, account)).toMatchObject(details);
     expect((await device.read(trip.id))?.trip).toMatchObject(details);
   });
 
   it("keeps the Trip currency once there's a Repayment, deleted ones aside, but takes a rename", async () => {
-    const { device, croatia, trip, token, kasia, ania } = await setUp();
+    const { device, croatia, trip, account, kasia, ania } = await setUp();
     const repayment = repaymentOf(ania, kasia);
     await croatia.saveExpense(repayment, null);
 
     expect(await croatia.saveTripDetails({ name: 'Mazury', currency: 'PLN' })).toBe(false);
     expect(await croatia.saveTripDetails({ name: 'Mazury', currency: 'EUR' })).toBe(true);
     await croatia.sync();
-    expect(await onServer(trip, token)).toMatchObject({ name: 'Mazury', currency: 'EUR' });
+    expect(await onServer(trip, account)).toMatchObject({ name: 'Mazury', currency: 'EUR' });
 
     const recorded = (await device.read(trip.id))?.trip?.expenses[0];
     await croatia.deleteExpense(repayment, recorded!);
     expect(await croatia.saveTripDetails({ name: 'Mazury', currency: 'PLN' })).toBe(true);
     await croatia.sync();
-    expect(await onServer(trip, token)).toMatchObject({ currency: 'PLN' });
+    expect(await onServer(trip, account)).toMatchObject({ currency: 'PLN' });
   });
 
   it('notes a new Trip currency the server refused for a Repayment recorded meanwhile, and shows the Trip currency that stands', async () => {
-    const { device, croatia, connection, trip, token, kasia, ania } = await setUp();
-    const anias = await joined(trip, token, ania);
+    const { device, croatia, connection, trip, account, kasia, ania } = await setUp();
+    const anias = await joined(trip, ania);
     connection.offline = true;
     expect(await croatia.saveTripDetails({ name: 'Croatia 2026', currency: 'PLN' })).toBe(true);
     // A later rename carries the new Trip currency too: both are refused, told once.
@@ -815,7 +876,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(view?.unsynced).toBe(0);
     expect(view?.trip).toMatchObject({ name: 'Croatia 2026', currency: 'EUR' });
     expect(view?.notices).toMatchObject([{ kind: 'currencyChangeRefused', currency: 'PLN' }]);
-    expect((await onServer(trip, token)).currency).toBe('EUR');
+    expect((await onServer(trip, account)).currency).toBe('EUR');
   });
 
   it('caches the rate entries every pull brings, the newest of each, also while the Trip is unchanged', async () => {
@@ -824,14 +885,14 @@ describeDb('the device, syncing with the real Trip sync', () => {
     onTestFinished(() => void vi.useRealTimers());
     frankfurter.set('2026-07-13', 'HUF', 'EUR', 0.0025);
     const kasias = await setUp();
-    const { trip, token, kasia, ania } = kasias;
+    const { trip, kasia, ania } = kasias;
     const langos: Expense = {
       ...plainExpense(kasia, [kasia], { title: 'Langos' }),
       currency: 'HUF',
     };
     await kasias.croatia.saveExpense(langos, null);
     await kasias.croatia.sync();
-    const { device, croatia, connection } = await joined(trip, token, ania);
+    const { device, croatia, connection } = await joined(trip, ania);
     // The server fills a rate in after a pull that needs it, for a later pull to bring.
     const synced = async (rates: RateEntry[]) =>
       eventually(async () => {
@@ -889,8 +950,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('notes the removed Participants the server brought back for its Expense, also from the answer to a retry', async () => {
-    const { device, croatia, connection, trip, token, kasia, ania, ola } = await setUp();
-    const anias = await joined(trip, token, ania);
+    const { device, croatia, connection, trip, account, kasia, ania, ola } = await setUp();
+    const anias = await joined(trip, ania);
     // Made offline on Kasia's device, while Ania removed Ola.
     connection.offline = true;
     const lidl = plainExpense(kasia, [kasia, ola]);
@@ -905,7 +966,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await croatia.sync();
 
     expect(await revisionsOf(trip, lidl)).toHaveLength(1);
-    expect(await onServer(trip, token)).toMatchObject({
+    expect(await onServer(trip, account)).toMatchObject({
       participants: [kasia, ania, ola],
       removedParticipants: [],
     });
@@ -923,9 +984,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('notes a removal the server refused, and dismisses the note', async () => {
-    const { device, croatia, trip, token, ania, ola } = await setUp();
+    const { device, croatia, trip, account, ania, ola } = await setUp();
     // Ania's Expense with Ola, which Kasia's device hasn't pulled yet.
-    const anias = await joined(trip, token, ania);
+    const anias = await joined(trip, ania);
     const ferry = plainExpense(ania, [ania, ola], { title: 'Ferry' });
     await anias.croatia.saveExpense(ferry, null);
     await anias.croatia.sync();
@@ -936,7 +997,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     const view = await device.read(trip.id);
     expect(view?.unsynced).toBe(0);
     expect(view?.notices).toMatchObject([{ kind: 'removalRefused', participant: ola }]);
-    expect((await onServer(trip, token)).participants).toContainEqual(ola);
+    expect((await onServer(trip, account)).participants).toContainEqual(ola);
 
     await croatia.dismissNotice(view!.notices[0]!.id);
     expect((await device.read(trip.id))?.notices).toEqual([]);
@@ -944,16 +1005,17 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   it('notes a Participant and holds an Expense the server refused past the 100th, and syncs the rest', async () => {
     const made = croatia2026();
-    const { token, kasia, ania, ola } = made;
+    const { kasia, ania, ola } = made;
     const others = Array.from({ length: PARTICIPANT_LIMIT - 3 }, (_, index) =>
       participant(`Participant ${index + 4}`),
     );
     const trip = { ...made.trip, participants: [...made.trip.participants, ...others] };
-    const { device, connection } = newDevice();
-    await device.createTrip(trip, token);
+    const { accountId: account, session } = await signedInAccount(db(), 'Kasia');
+    const { device, connection } = newDevice(session);
+    await device.createTrip(detailsOf(trip), kasia, [ania, ola, ...others]);
     const croatia = device.trip(trip.id);
     await croatia.sync();
-    const anias = await joined(trip, token, ania);
+    const anias = await joined(trip, ania);
 
     // Offline, Kasia's device ticks Ola on Pizza and adds Marta, while Ania's device removes Ola
     // and adds Basia: the Trip has 100 Participants again.
@@ -970,7 +1032,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     await croatia.sync();
 
-    expect((await onServer(trip, token)).expenses).toMatchObject([{ title: 'Ferry' }]);
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ title: 'Ferry' }]);
     expect(await device.read(trip.id)).toMatchObject({
       unsynced: 1,
       notices: [{ kind: 'tooManyParticipants', participant: marta }],
@@ -990,27 +1052,13 @@ describeDb('the device, syncing with the real Trip sync', () => {
     });
   });
 
-  it('drops its Claim once a pull shows that Participant removed, noting it', async () => {
-    const { device, croatia, trip, token, kasia, ania } = await setUp();
-    const anias = await joined(trip, token, ania);
-    await anias.croatia.removeParticipant(kasia);
-    await anias.croatia.sync();
-
-    await croatia.sync();
-
-    expect(await device.read(trip.id)).toMatchObject({
-      you: null,
-      notices: [{ kind: 'claimRemoved', participant: kasia }],
-    });
-  });
-
   it('sends its push subscription again once per run of the app, and a renewed one at once', async () => {
     const { croatia, deviceDb, connection, deviceId, trip, kasia } = await setUp();
     await croatia.turnOnNotifications(browserSubscription);
     await croatia.sync();
 
     // Opened again: the server may have dropped it meanwhile, as its push service said gone.
-    const reopened = createDevice(deviceDb, connection.connect, deviceId);
+    const reopened = createDevice(deviceDb, connection, deviceId);
     await reopened.trip(trip.id).sync();
     await reopened.trip(trip.id).sync();
     expect(connection.subscribeCalls).toBe(2);
@@ -1021,7 +1069,10 @@ describeDb('the device, syncing with the real Trip sync', () => {
     };
     await reopened.renewSubscription(renewed);
     await eventually(async () =>
-      expect(await subscriptionOf(trip.id, deviceId)).toEqual({ ...renewed, claimId: kasia.id }),
+      expect(await subscriptionOf(trip.id, deviceId)).toEqual({
+        ...renewed,
+        participantId: kasia.id,
+      }),
     );
   });
 

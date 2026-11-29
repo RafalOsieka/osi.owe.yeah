@@ -10,9 +10,9 @@ import {
 import type { FormError } from '@nuxt/ui';
 import { v7 as uuidv7 } from 'uuid';
 
-// New Trip: "Your name" is the first Participant and becomes this device's Claim, so the
-// creator is never asked "Who are you?". The privacy notice and the terms are linked below the
-// form, to read before typing names in.
+// New Trip: "Your name" is the creator's own Participant, the one the signed-in Account is in
+// the Trip, prefilled from the Account's name while it is still empty. The privacy notice and
+// the terms are linked below the form, to read before typing names in.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
 const { t } = useI18n();
@@ -24,6 +24,15 @@ useHead({ title: () => t('trip.create.title') });
 type TripForm = Omit<Trip, 'id'> & { me: string; others: string[] };
 
 const state = reactive<TripForm>({ name: '', currency: 'EUR', me: '', others: [''] });
+
+const { account } = useSignIn();
+watch(
+  account,
+  (known) => {
+    if (known && state.me === '') state.me = participantNameSchema.safeParse(known.name).data ?? '';
+  },
+  { immediate: true },
+);
 
 const currencies = useCurrencyItems(TRIP_CURRENCIES);
 
@@ -47,22 +56,23 @@ function validate(trip: Partial<TripForm>): FormError[] {
   return errors;
 }
 
-// Created on the device, so it works offline; the Trip syncs by itself. The ids
-// and the Trip link's token are generated here; the token is kept on the device with the
-// Trip and never shown in the URL.
+// Created on the device, so it works offline; the Trip syncs by itself. The ids are generated
+// here.
 async function create(): Promise<void> {
   const me = { id: uuidv7(), name: state.me };
   const others = state.others
     .filter((name) => name.trim() !== '')
     .map((name) => ({ id: uuidv7(), name }));
   // Trims the names, as the server stores them.
-  const trip = tripWithParticipantsSchema.parse({
+  const { participants, ...trip } = tripWithParticipantsSchema.parse({
     id: uuidv7(),
     name: state.name,
     currency: state.currency,
     participants: [me, ...others],
   });
-  await device.createTrip(trip, newTripToken());
+  const [creator, ...rest] = participants;
+  // SAFETY: the parsed Trip keeps its Participants, and "Your name" is the first of them.
+  await device.createTrip(trip, creator!, rest);
   // Replaced, so back from the Trip goes to My Trips rather than to this finished form.
   await navigateTo(`/trips/${trip.id}`, { replace: true });
 }

@@ -41,8 +41,8 @@ const decimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
  * What a push notification about a Trip's activity carries: structured data the service
  * worker writes the text from in the device's language, so the server needs no i18n. `count`
  * is how many changes affecting the recipient it stands for; `latest` is the last of them:
- * who made it (`null` without a Claim), what it did (`revisionKind`), and how it moved what
- * the recipient paid and their share, rounded, in the Trip currency.
+ * who made it, by name (`null` if the server can't name them), what it did (`revisionKind`),
+ * and how it moved what the recipient paid and their share, rounded, in the Trip currency.
  */
 export const activityMessageSchema = z.object({
   kind: z.literal('activity'),
@@ -104,13 +104,12 @@ export type PushKeys = z.infer<typeof pushKeysSchema>;
 
 /**
  * A device's push subscription to one Trip, as it registers it: the browser's push endpoint
- * and keys, the device's opaque id, and the Participant it claims, whose changes it is told
- * about. Registering again replaces it, e.g. when the Claim changes.
+ * and keys. The device is told about changes that affect the Participant of the session's
+ * Account in the Trip. Registering again replaces it, e.g. with a renewed endpoint.
  */
 export const subscriptionRequestSchema = z.object({
   endpoint: z.url({ protocol: /^https?$/ }).max(2000),
   keys: pushKeysSchema,
-  claimId: participantIdSchema,
 });
 
 export type SubscriptionRequest = z.infer<typeof subscriptionRequestSchema>;
@@ -121,15 +120,18 @@ export const pushKeyResponseSchema = z.object({ publicKey: z.string().min(1) });
 export type PushKeyResponse = z.infer<typeof pushKeyResponseSchema>;
 
 /**
- * A Reminder as the creditor's device asks for it (#42): `from`, the creditor it claims,
- * reminds `to` of the Suggested Repayment `to` owes them. Not a change: never in the outbox.
+ * A Reminder as the creditor's device asks for it (#42): reminds `to` of the Suggested
+ * Repayment `to` owes the creditor, the Participant of the session's Account in the Trip. Not
+ * a change: never in the outbox.
  */
-export const reminderRequestSchema = z.object({
-  from: participantIdSchema,
-  to: participantIdSchema,
-});
+export const reminderRequestSchema = z.object({ to: participantIdSchema });
 
 export type ReminderRequest = z.infer<typeof reminderRequestSchema>;
+
+/** A creditor `from` and the debtor `to` they reminded. */
+const reminderPairSchema = z.object({ from: participantIdSchema, to: participantIdSchema });
+
+export type ReminderPair = z.infer<typeof reminderPairSchema>;
 
 /**
  * What a creditor's device needs to know before it reminds anyone: whom a Reminder can reach
@@ -138,7 +140,7 @@ export type ReminderRequest = z.infer<typeof reminderRequestSchema>;
  */
 export const reminderStatusSchema = z.object({
   reachable: z.array(participantIdSchema),
-  remindedToday: z.array(reminderRequestSchema),
+  remindedToday: z.array(reminderPairSchema),
 });
 
 export type ReminderStatus = z.infer<typeof reminderStatusSchema>;

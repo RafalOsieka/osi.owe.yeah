@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The Expenses tab: the Trip's Expenses, each opening its detail page, and "+ Expense".
-// While there are none, a welcome offers Add Expense, and Invite under it. Opened from a notification,
+// While there are none, a welcome offers Add Expense. Opened from a notification,
 // `?highlight=<id>` marks the Expense it was about (#41), until the tab is opened again: the
 // address loses it at once, so a reload doesn't mark it again.
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
-const { trip, you, invite } = useOpenTrip();
+const { trip, you } = useOpenTrip();
 const route = useRoute();
 const router = useRouter();
 const highlight = ref<string | null>(null);
@@ -55,14 +55,6 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         :to="newExpense"
         size="xl"
         class="mt-8 px-6"
-      />
-      <UButton
-        icon="i-lucide-share-2"
-        :label="$t('invite.action')"
-        color="neutral"
-        variant="ghost"
-        class="mt-2"
-        @click="invite"
       />
     </div>
 

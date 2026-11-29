@@ -4,7 +4,7 @@ import { trips } from './trips';
 /**
  * When `from` last reminded `to` in a Trip (#42): one row per pair, so a pair is reminded at
  * most once a day (UTC). Not a Revision, never synced, and keeps no history: a Reminder
- * moves `sentAt` on. The Participants are not references: they are what the device said.
+ * moves `sentAt` on. `fromId` is the Participant of the Account that sent it.
  */
 export const reminders = pgTable(
   'reminders',

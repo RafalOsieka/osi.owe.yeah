@@ -13,11 +13,11 @@ export const trips = pgTable('trips', {
   name: text().notNull(),
   // ISO 4217 code of the Trip currency, in which all balances are kept.
   currency: char({ length: 3 }).notNull(),
-  // SHA-256 (hex) of the Trip link's token. The token itself is never stored, and is
-  // independent of the id so a "regenerate link" can replace it later (ADR 0001).
-  tokenHash: text().notNull().unique(),
   // Goes up with every change the push accepts, so a pull can tell the device has it all.
   version: integer().notNull().default(1),
+  // Set by the operator to block the Trip (`deploy/osieka-dev/requests/block.sql`): no one
+  // reaches it any more, as if it were erased, but its data stays.
+  blockedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   // Bumped by Drizzle on every update made through the schema.
   updatedAt: timestamp({ withTimezone: true })

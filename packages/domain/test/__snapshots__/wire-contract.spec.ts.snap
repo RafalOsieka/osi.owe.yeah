@@ -4,7 +4,6 @@ exports[`the wire contract > changes only together with a decision about the syn
 {
   "headers": {
     "syncSchema": "x-sync-schema",
-    "tripToken": "x-trip-token",
   },
   "requests": {
     "pullQuery": {
@@ -24,22 +23,24 @@ exports[`the wire contract > changes only together with a decision about the syn
             "oneOf": [
               {
                 "properties": {
-                  "claimId": {
-                    "anyOf": [
-                      {
+                  "creator": {
+                    "properties": {
+                      "id": {
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
                         "type": "string",
                       },
-                      {
-                        "type": "null",
+                      "name": {
+                        "maxLength": 50,
+                        "minLength": 1,
+                        "type": "string",
                       },
+                    },
+                    "required": [
+                      "id",
+                      "name",
                     ],
-                  },
-                  "deviceId": {
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "type": "string",
+                    "type": "object",
                   },
                   "id": {
                     "format": "uuid",
@@ -102,8 +103,6 @@ exports[`the wire contract > changes only together with a decision about the syn
                 },
                 "required": [
                   "id",
-                  "claimId",
-                  "deviceId",
                   "kind",
                   "trip",
                 ],
@@ -111,23 +110,6 @@ exports[`the wire contract > changes only together with a decision about the syn
               },
               {
                 "properties": {
-                  "claimId": {
-                    "anyOf": [
-                      {
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                        "type": "string",
-                      },
-                      {
-                        "type": "null",
-                      },
-                    ],
-                  },
-                  "deviceId": {
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "type": "string",
-                  },
                   "id": {
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -162,8 +144,6 @@ exports[`the wire contract > changes only together with a decision about the syn
                 },
                 "required": [
                   "id",
-                  "claimId",
-                  "deviceId",
                   "kind",
                   "participant",
                   "removed",
@@ -184,25 +164,8 @@ exports[`the wire contract > changes only together with a decision about the syn
                       },
                     ],
                   },
-                  "claimId": {
-                    "anyOf": [
-                      {
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                        "type": "string",
-                      },
-                      {
-                        "type": "null",
-                      },
-                    ],
-                  },
                   "deleted": {
                     "type": "boolean",
-                  },
-                  "deviceId": {
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "type": "string",
                   },
                   "expense": {
                     "anyOf": [
@@ -1098,8 +1061,6 @@ exports[`the wire contract > changes only together with a decision about the syn
                 },
                 "required": [
                   "id",
-                  "claimId",
-                  "deviceId",
                   "kind",
                   "baseVersion",
                   "expense",
@@ -1325,11 +1286,6 @@ exports[`the wire contract > changes only together with a decision about the syn
     "reminderBody": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "from": {
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-          "type": "string",
-        },
         "to": {
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -1337,7 +1293,6 @@ exports[`the wire contract > changes only together with a decision about the syn
         },
       },
       "required": [
-        "from",
         "to",
       ],
       "type": "object",
@@ -1345,11 +1300,6 @@ exports[`the wire contract > changes only together with a decision about the syn
     "subscriptionBody": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "claimId": {
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-          "type": "string",
-        },
         "endpoint": {
           "format": "uri",
           "maxLength": 2000,
@@ -1376,7 +1326,6 @@ exports[`the wire contract > changes only together with a decision about the syn
       "required": [
         "endpoint",
         "keys",
-        "claimId",
       ],
       "type": "object",
     },
@@ -1391,6 +1340,28 @@ exports[`the wire contract > changes only together with a decision about the syn
       },
       "required": [
         "testEnvironment",
+      ],
+      "type": "object",
+    },
+    "me": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "email": {
+          "type": "string",
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string",
+        },
+        "name": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
       ],
       "type": "object",
     },
@@ -1643,6 +1614,37 @@ exports[`the wire contract > changes only together with a decision about the syn
           "anyOf": [
             {
               "properties": {
+                "accounts": {
+                  "items": {
+                    "properties": {
+                      "participantId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                        "type": "string",
+                      },
+                      "role": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "owner",
+                              "admin",
+                            ],
+                            "type": "string",
+                          },
+                          {
+                            "type": "null",
+                          },
+                        ],
+                      },
+                    },
+                    "required": [
+                      "participantId",
+                      "role",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
                 "currency": {
                   "enum": [
                     "AUD",
@@ -1688,16 +1690,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                           "type": "string",
                         },
                         "by": {
-                          "anyOf": [
-                            {
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                              "type": "string",
-                            },
-                            {
-                              "type": "null",
-                            },
-                          ],
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                          "type": "string",
                         },
                       },
                       "required": [
@@ -1953,16 +1948,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                                     "type": "string",
                                   },
                                   "by": {
-                                    "anyOf": [
-                                      {
-                                        "format": "uuid",
-                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                                        "type": "string",
-                                      },
-                                      {
-                                        "type": "null",
-                                      },
-                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                                    "type": "string",
                                   },
                                 },
                                 "required": [
@@ -2490,16 +2478,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                                     "type": "string",
                                   },
                                   "by": {
-                                    "anyOf": [
-                                      {
-                                        "format": "uuid",
-                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                                        "type": "string",
-                                      },
-                                      {
-                                        "type": "null",
-                                      },
-                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                                    "type": "string",
                                   },
                                 },
                                 "required": [
@@ -2753,6 +2734,7 @@ exports[`the wire contract > changes only together with a decision about the syn
                 "version",
                 "edited",
                 "removedParticipants",
+                "accounts",
                 "expenses",
               ],
               "type": "object",
@@ -2762,10 +2744,16 @@ exports[`the wire contract > changes only together with a decision about the syn
             },
           ],
         },
+        "you": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+          "type": "string",
+        },
       },
       "required": [
         "trip",
         "rates",
+        "you",
       ],
       "type": "object",
     },
@@ -3063,16 +3051,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                                     "type": "string",
                                   },
                                   "by": {
-                                    "anyOf": [
-                                      {
-                                        "format": "uuid",
-                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                                        "type": "string",
-                                      },
-                                      {
-                                        "type": "null",
-                                      },
-                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                                    "type": "string",
                                   },
                                 },
                                 "required": [
@@ -3600,16 +3581,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                                     "type": "string",
                                   },
                                   "by": {
-                                    "anyOf": [
-                                      {
-                                        "format": "uuid",
-                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                                        "type": "string",
-                                      },
-                                      {
-                                        "type": "null",
-                                      },
-                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                                    "type": "string",
                                   },
                                 },
                                 "required": [
@@ -3792,18 +3766,6 @@ exports[`the wire contract > changes only together with a decision about the syn
                       },
                     ],
                   },
-                  "currentClaimId": {
-                    "anyOf": [
-                      {
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                        "type": "string",
-                      },
-                      {
-                        "type": "null",
-                      },
-                    ],
-                  },
                   "status": {
                     "const": "conflict",
                     "type": "string",
@@ -3813,7 +3775,6 @@ exports[`the wire contract > changes only together with a decision about the syn
                   "changeId",
                   "status",
                   "current",
-                  "currentClaimId",
                 ],
                 "type": "object",
               },
@@ -4203,16 +4164,9 @@ exports[`the wire contract > changes only together with a decision about the syn
                     "type": "string",
                   },
                   "by": {
-                    "anyOf": [
-                      {
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-                        "type": "string",
-                      },
-                      {
-                        "type": "null",
-                      },
-                    ],
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                    "type": "string",
                   },
                 },
                 "required": [
@@ -5354,6 +5308,6 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
     },
   },
-  "version": 3,
+  "version": 4,
 }
 `;

@@ -2,11 +2,11 @@
 // The Trip's tabs (Expenses · Balances · Trip): the Trip header on top with the sync status
 // (the list's mark while something isn't synced, or the server failed the last sync, as what
 // was pulled may be stale: a cloud with an amber dot; its popover points at it, spans the
-// content column and says whether the connection or the server holds sync up) and Invite,
-// what sync has to tell (`TripNotices`) above the tab, the tab bar at the bottom and an
-// optional `#action` floating just above it. Pulling a tab down syncs the Trip. Only for pages
-// under `pages/trips/[id].vue`, which provides the open Trip.
-const { trip, you, unsynced, lastFailure, sync, askWhoYouAre, invite } = useOpenTrip();
+// content column and says whether the connection or the server holds sync up), what sync has
+// to tell (`TripNotices`) above the tab, the tab bar at the bottom and an optional `#action`
+// floating just above it. Pulling a tab down syncs the Trip. Only for pages under
+// `pages/trips/[id].vue`, which provides the open Trip.
+const { trip, you, unsynced, lastFailure, sync } = useOpenTrip();
 const { t } = useI18n();
 const back = useBack();
 const { pulled, ready, refreshing } = usePullToRefresh(sync);
@@ -43,18 +43,16 @@ const tabs = computed(() => {
       />
       <div class="min-w-0 flex-1 leading-tight">
         <h1 class="truncate text-base font-semibold text-highlighted">{{ trip.name }}</h1>
-        <button
-          type="button"
-          class="block max-w-full cursor-pointer truncate text-[0.8125rem] text-muted hover:text-default"
-          @click="askWhoYouAre"
-        >
+        <p class="truncate text-[0.8125rem] text-muted">
           {{
-            $t('trip.subtitle', {
-              who: you ? $t('claim.youAre', { name: you.name }) : $t('claim.title'),
-              currency: trip.currency,
-            })
+            you
+              ? $t('trip.subtitle', {
+                  who: $t('trip.youAre', { name: you.name }),
+                  currency: trip.currency,
+                })
+              : trip.currency
           }}
-        </button>
+        </p>
       </div>
       <UButton
         color="neutral"
@@ -75,13 +73,6 @@ const tabs = computed(() => {
           />
         </span>
       </UButton>
-      <UButton
-        icon="i-lucide-share-2"
-        color="neutral"
-        variant="ghost"
-        :aria-label="$t('invite.action')"
-        @click="invite"
-      />
     </div>
     <!-- The sync status opens in the header itself and pushes the page down, so it never
          sits over the list. -->

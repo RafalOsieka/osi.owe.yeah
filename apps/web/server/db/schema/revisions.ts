@@ -5,17 +5,17 @@ import {
   jsonb,
   pgTable,
   primaryKey,
-  text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { expenses } from './expenses';
+import { participants } from './participants';
 import { trips } from './trips';
 
 /**
  * Every version an Expense has had: each accepted edit, delete or restore adds one, in the
  * transaction that applied it. Rows are only ever inserted, never changed or removed. Who made
- * it is kept as the device said, for display only: its Claim then and its opaque device id.
+ * it is kept too: the Participant of the Account that pushed its change.
  */
 export const revisions = pgTable(
   'revisions',
@@ -32,10 +32,12 @@ export const revisions = pgTable(
     // it with `expenseStateSchema`, like `expenses.state`.
     state: jsonb().notNull(),
     deleted: boolean().notNull(),
-    // The Participant the device claimed when making the change, if any. Not a reference:
-    // it is what the device said, kept as it was.
-    claimId: uuid(),
-    deviceId: text().notNull(),
+    // The acting Participant: the one of the session's Account in the Trip (ADR 0007).
+    // No cascade: a Participant is never deleted apart from its Trip, and History must not lose
+    // who made a change.
+    participantId: uuid()
+      .notNull()
+      .references(() => participants.id),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.expenseId, table.version] }), index().on(table.tripId)],
