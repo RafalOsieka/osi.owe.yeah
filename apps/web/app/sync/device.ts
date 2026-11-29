@@ -214,7 +214,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
    * keeps a Notice on My Trips naming it as this device showed it and how many changes were
    * lost. Nothing happens when the Trip is gone already.
    */
-  async function noLongerIn(tripId: string): Promise<void> {
+  async function deleteTripNoLongerIn(tripId: string): Promise<void> {
     await db.transaction('rw', db.trips, db.outbox, db.notices, async () => {
       const stored = await db.trips.get(tripId);
       if (!stored) return;
@@ -659,7 +659,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     while (pushed === 'accepted');
     const pulled =
       pushed === 'notInTrip' ? pushed : await transport.pull(tripId, device.snapshot?.version);
-    if (pulled === 'notInTrip') return noLongerIn(tripId);
+    if (pulled === 'notInTrip') return deleteTripNoLongerIn(tripId);
     const { trip: serverTrip, you } = pulled;
     const rates = cachedRates(device.rates, pulled.rates);
     await db.trips.update(

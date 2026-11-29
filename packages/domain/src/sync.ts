@@ -33,6 +33,13 @@ export const SYNC_SCHEMA_VERSION = 4;
 export const SYNC_SCHEMA_HEADER = 'x-sync-schema';
 
 /**
+ * The status text of the server's 404 for a Trip the Account isn't in, or no such Trip, or a
+ * blocked one. The app deletes a Trip it holds only on this answer, never on a 404 from
+ * something in front of the server, such as a proxy's route.
+ */
+export const NO_SUCH_TRIP = 'No such Trip';
+
+/**
  * What every change carries besides its content: its id, a UUIDv7 from the device, which makes
  * a retry idempotent (ADR 0002). Who made it is no part of it: the server takes the acting
  * Participant from the session (ADR 0007).
