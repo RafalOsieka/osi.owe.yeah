@@ -58,7 +58,12 @@ const menu = computed<DropdownMenuItem[][]>(() => [
     (value) => {
       state.auth = value;
       state.refused = null;
+      state.joinedAs = null;
+      state.signInSheet = false;
       if (value !== 'signedOut') state.readOnly = false;
+      if (value === 'signedIn' || value === 'expired') {
+        state.account = { name: 'Ania Nowak', email: 'ania.nowak@gmail.com', provider: 'google' };
+      }
     },
   ),
   pick(
