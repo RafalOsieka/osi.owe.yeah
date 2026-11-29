@@ -271,7 +271,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * background for a later pull, and rates become fixed without the Trip changing. The Trip
      * is read in one repeatable-read transaction, so it is as it was at one moment, between two
      * applied changes and never inside one: e.g. never with an Expense whose new Participant it
-     * doesn't show.
+     * doesn't show. Throws for a Trip the server doesn't have.
      */
     async pull(tripId: string, since?: number): Promise<PullResponse> {
       const trip = await db.transaction(async (tx) => createTripStore(tx).readTrip(tripId), {

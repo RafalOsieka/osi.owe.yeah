@@ -13,7 +13,7 @@ import {
   OfflineError,
   type Device,
   type Transport,
-  type TripTokens,
+  type TokenLookup,
 } from '~/sync/device';
 
 /** Rejects with an `OfflineError`: the fetch itself failed, as no answer came back. */
@@ -23,12 +23,12 @@ function offline(): never {
 
 /**
  * The sync API over `syncApi`. Answers are checked before they reach the device store. The one
- * device code that sends a credential: each call carries its Trip's token from `tokens` in the
+ * device code that sends a credential: each call carries its Trip's token from `tokenOf` in the
  * `x-trip-token` header (ADR 0001), or no header when the device has none.
  */
-export function createHttpTransport(tokens: TripTokens): Transport {
+export function createHttpTransport(tokenOf: TokenLookup): Transport {
   async function credential(tripId: string): Promise<Record<string, string>> {
-    const token = await tokens(tripId);
+    const token = await tokenOf(tripId);
     return token === undefined ? {} : { [TRIP_TOKEN_HEADER]: token };
   }
 

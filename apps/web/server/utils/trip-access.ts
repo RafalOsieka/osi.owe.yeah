@@ -4,17 +4,20 @@ import { tripLinks } from '../trip';
 import type { StoredTrip } from '../trip/store';
 
 /** A sync push that may create the Trip it names: its envelope, and the creation gate. */
-type Creating = { envelope: PushEnvelope; mayCreate: () => boolean };
+type CreatingPush = { envelope: PushEnvelope; mayCreate: () => boolean };
 
 /**
  * The guard of every Trip route: the Trip the request may reach, which the route hands the
- * Trip modules. Today that is the Trip its Trip link opens (`TripLinks.open`): the Trip id in
- * the `id` route param and its token in the `x-trip-token` header. A sync push passes
+ * Trip modules: the one its Trip link opens (`TripLinks.open`), the Trip id in the `id` route
+ * param and its token in the `x-trip-token` header. A sync push passes
  * `creating`, so a push that creates the Trip creates it first (`TripLinks.openForPush`).
  * Refused with 401 without a valid Trip link, whether or not the Trip exists, and with 429
  * for a creation the gate refuses.
  */
-export async function requireTrip(event: RequestEvent, creating?: Creating): Promise<StoredTrip> {
+export async function requireTrip(
+  event: RequestEvent,
+  creating?: CreatingPush,
+): Promise<StoredTrip> {
   const id = getRouterParam(event, 'id');
   const token = getRequestHeader(event, TRIP_TOKEN_HEADER);
   if (!id || !token) throw invalidTripLink();

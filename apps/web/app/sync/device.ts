@@ -61,7 +61,7 @@ export class OfflineError extends Error {
  * How the device reaches the sync API. Every call rejects when no answer comes back (e.g. no
  * signal), `push` and `pull` with an `OfflineError`, and with another error for an answer they
  * can't take, such as a 5xx; `pull` answers `invalidLink` when the server refuses the Trip's
- * credential. The credential is the transport's to add (`TripTokens`), so no call takes one.
+ * credential. The credential is the transport's to add (`TokenLookup`), so no call takes one.
  */
 export type Transport = {
   push(tripId: string, request: PushRequest): Promise<PushResponse>;
@@ -90,11 +90,10 @@ export type Transport = {
 };
 
 /**
- * The credential a transport adds to a call about a Trip: its Trip link's token (ADR 0001),
- * the one a join is opening the Trip with, else the one kept with the Trip, else with the Trip
- * forgotten here (`ForgottenTrip`); `undefined` when the device has none.
+ * Where a transport finds the credential it adds to a call about a Trip: the Trip link's
+ * token (ADR 0001), or `undefined` when the device has none for that Trip.
  */
-export type TripTokens = (tripId: string) => Promise<string | undefined>;
+export type TokenLookup = (tripId: string) => Promise<string | undefined>;
 
 /**
  * How the server answered a Reminder: sent, or refused, as it doesn't suggest that
@@ -169,21 +168,18 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * and queued in the outbox, and then syncs its Trip by itself; `sync` pushes the outbox in
  * order and pulls the Trip. Changes of a Trip go through its handle, `trip(tripId)`. Reads go
  * through `read` and `readAll`: what a screen shows, the outbox on top of the pulled Trip.
- * The device reaches the server through the transport `connect` makes, given the device's
- * Trip tokens to send.
+ * The device reaches the server through the transports `connect` makes: one sending the
+ * token kept with each Trip, or with a Trip forgotten here (`ForgottenTrip`), and one per
+ * join, sending the token the Trip is being opened with.
  */
 export function createDevice(
   db: DeviceDb,
-  connect: (tokens: TripTokens) => Transport,
+  connect: (tokenOf: TokenLookup) => Transport,
   deviceId: string,
 ) {
-  // The token each Trip being joined is opened with, until its join has an answer.
-  const joining = new Map<string, string>();
   const transport = connect(
     async (tripId) =>
-      joining.get(tripId) ??
-      (await db.trips.get(tripId))?.token ??
-      (await db.forgotten.get(tripId))?.token,
+      (await db.trips.get(tripId))?.token ?? (await db.forgotten.get(tripId))?.token,
   );
   // The sync running for each Trip, and whether a change was made meanwhile.
   const running = new Map<string, Promise<void>>();
@@ -284,11 +280,9 @@ export function createDevice(
     token: string,
   ): Promise<'joined' | 'known' | 'invalidLink' | 'unreachable'> {
     if ((await db.trips.get(tripId))?.token === token) return 'known';
-    joining.set(tripId, token);
-    const pulled = await transport
+    const pulled = await connect(async () => token)
       .pull(tripId)
-      .catch(() => null)
-      .finally(() => joining.delete(tripId));
+      .catch(() => null);
     if (pulled === null) return 'unreachable';
     if (pulled === 'invalidLink' || !pulled.trip) return 'invalidLink';
     const { trip: serverTrip, rates } = pulled;
