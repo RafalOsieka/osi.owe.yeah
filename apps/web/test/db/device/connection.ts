@@ -51,9 +51,9 @@ export type Server = {
  * `Transport`, behind a network the test controls. As over HTTP, each call carries the
  * device's `session`, which the test can end or switch to another Account's, and the server
  * finds the Account's Trip and its Participant there before any other module sees the call: a
- * call without a live session (none, an ended or an expired one) is refused as a 401 is, and one about a Trip the Account isn't in
- * as the 404 is. While `offline` nothing gets through; a lost response reaches the server, but
- * its answer never comes back. Calls outside the sync protocol reach the server module behind
+ * call without a live session (none, or one ended or expired) is refused as a 401 is, with a
+ * `SignedOutError`, and one about a Trip the Account isn't in as the 404 is. While `offline`
+ * nothing gets through; a lost response reaches the server, but its answer never comes back. Calls outside the sync protocol reach the server module behind
  * them too (rate lookups, push subscriptions), or are stubs until they get a module of their
  * own: Reminders. While `failing`, the server answers pushes and pulls with an error instead;
  * while `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate

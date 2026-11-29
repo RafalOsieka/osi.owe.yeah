@@ -57,3 +57,31 @@ test('changes made once the session is gone wait on the phone, and send once sig
   await expect(otherPage.getByRole('link', { name: /Lunch/ })).toBeVisible();
   await other.close();
 });
+
+test('a sign-in again the server refused says why', async ({ page, context }) => {
+  await page.goto(await tripFor(page, 'Rab 2026', ['Kasia', 'Ania']));
+  const header = page.getByRole('banner');
+  await expect(header).toContainText('You are Kasia');
+  await context.clearCookies({ name: 'owe-yeah-session' });
+  await page.reload();
+  await expect(header).toContainText('Not syncing');
+
+  // Each as the sign-in callback returns it. The rate limiter's opens the sheet again.
+  await page.goto('/#refused=rateLimited');
+  const sheet = page.getByRole('dialog', { name: 'Sign in again to sync' });
+  await expect(sheet.getByRole('note')).toHaveText(
+    'Too many sign-ins from this network. Try again in a few minutes.',
+  );
+
+  await page.goto('/trips/new#refused=emailTaken&email=alex%40example.com&provider=google');
+  const main = page.getByRole('main');
+  await expect(main).toContainText(
+    'alex@example.com already signs in with Google. Sign in with Google instead.',
+  );
+  await main.getByRole('link', { name: 'Continue with Google' }).click();
+
+  await expect(page.getByLabel('Trip name')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Rab 2026/ })).toBeVisible();
+  await expect(page.getByRole('banner')).not.toContainText('Not syncing');
+});

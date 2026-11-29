@@ -19,7 +19,7 @@ Words follow `GLOSSARY.md`. Copy that names a domain concept uses its canonical 
 
 - **One primary.** A deep green, used for the main action and for what is in your favour (you are owed, you lent).
 - **Red only for what you owe**, and for a destructive confirm. Your Share is neutral, not red. Delete rows are quiet; only the confirm button in their sheet is red.
-- **Amber means "needs attention"**, always in the same note style (`AttentionNote`): a Conflict, value not assigned yet, a change that would be lost, a pending Line item.
+- **Amber means "needs attention"**, always in the same note style (`AttentionNote`): a Conflict, value not assigned yet, a change that would be lost, a pending Line item. The one exception is an expired session's strip under the header ("Not syncing"), which stays on every screen until signing in again.
 - **No other hues** except Participants' identity tints, which keep clear of green, red and amber, and differ within a Trip.
 - **Both themes pass contrast.** Every text and control colour is checked in light and dark.
 

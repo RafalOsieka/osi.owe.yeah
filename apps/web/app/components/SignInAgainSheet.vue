@@ -2,10 +2,13 @@
 // Signing in again after the session expired (#317 B-15): a sheet with a button per provider,
 // each returning to the page shown now, where the device's waiting changes send by themselves.
 // It names the account to use without its email until the device keeps its Account. Offline,
-// the buttons are disabled under a note saying why, as on the sign-in screen.
+// the buttons are disabled under a note saying why, as on the sign-in screen; a sign-in the rate
+// limiter stopped opens the sheet again under a note saying so.
 const { waiting, sheetOpen } = useExpiredSession();
-const { providers } = useSignIn();
+const { providers, refusal } = useSignIn();
 const online = useOnline();
+const rateLimited = computed(() => refusal.value?.refused === 'rateLimited');
+watch(rateLimited, (limited) => limited && (sheetOpen.value = true), { immediate: true });
 </script>
 
 <template>
@@ -18,6 +21,9 @@ const online = useOnline();
     <template #body>
       <AttentionNote v-if="!online" icon="i-lucide-wifi-off" class="mb-3">
         {{ $t('signIn.offline') }}
+      </AttentionNote>
+      <AttentionNote v-else-if="rateLimited" icon="i-lucide-hourglass" class="mb-3">
+        {{ $t('signIn.rateLimited') }}
       </AttentionNote>
       <div class="space-y-2.5">
         <ProviderButton

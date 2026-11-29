@@ -256,7 +256,8 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   /**
    * Brings a Trip this device doesn't have yet from the server, e.g. one whose address was
    * opened: pulls it and keeps it on the device. Answers `notInTrip` when the signed-in Account
-   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal).
+   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal) or
+   * refuses the session, which makes the device `signedOut`.
    */
   async function fetchTrip(tripId: string): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
     const pulled = await transport.pull(tripId).catch((error) => {

@@ -102,9 +102,13 @@ async function check(): Promise<void> {
   void askProviders().catch(() => {});
   const remembered = rememberedStatus();
   status.value = remembered ?? (navigator.onLine ? 'checking' : 'signedOut');
-  watch(useDevice().signedOut, (signedOut) => {
-    if (signedOut && status.value === 'signedIn') expire();
-  });
+  watch(
+    useDevice().signedOut,
+    (signedOut) => {
+      if (signedOut && status.value === 'signedIn') expire();
+    },
+    { immediate: true },
+  );
 
   await router.isReady();
   const opened = router.currentRoute.value;
