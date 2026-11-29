@@ -1,4 +1,10 @@
+---
+status: superseded by ADR-0007
+---
+
 # The Trip link is the credential
+
+_Superseded by [ADR 0007](0007-accounts-through-external-sign-in-replace-the-trip-link.md): Accounts through external sign-in replace the Trip link and the Claim. It describes the live app until the Accounts spec ships._
 
 Owe Yeah has no accounts in the MVP: whoever holds a Trip's secret Trip link can see and edit the whole Trip, and each device records a Claim of which Participant its user is. We chose this over optional accounts because it matches how our group uses Tricount today, works offline once a device has the link's token, and avoids building auth before we know the public product needs it.
 
