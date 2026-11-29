@@ -1,18 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { z } from 'zod';
 
 /**
- * The ui suite's port for the stand-in, fixed so that `playwright.config.ts` can point the servers
- * it starts here. Next to the Frankfurter stand-in's.
+ * The ui suite's port for the stand-in, fixed so that the servers the suite starts can be
+ * pointed at it. Next to the Frankfurter stand-in's.
  */
 export const UI_OIDC_PORT = 25812;
 
 /** The port `vp run dev:oidc` serves the stand-in on, for local development. */
-export const DEV_OIDC_PORT = 5556;
+const DEV_OIDC_PORT = 5556;
 
 /** The one client the stand-in knows, which the server under test signs in as for every provider. */
 export const STAND_IN_CLIENT = { id: 'owe-yeah', secret: 'stand-in-secret' } as const;
@@ -20,60 +20,81 @@ export const STAND_IN_CLIENT = { id: 'owe-yeah', secret: 'stand-in-secret' } as 
 /** The tenant every personal Microsoft account (outlook.com, hotmail.com, live.com) is in. */
 export const MICROSOFT_PERSONAL_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
 
-const person = {
+const personFields = {
   subject: z.string().min(1),
   email: z.string(),
   emailVerified: z.boolean(),
   name: z.string(),
 };
 
-const identitySchema = z.discriminatedUnion('looksLike', [
-  z.object({ looksLike: z.literal('google'), ...person }),
+const personSchema = z.discriminatedUnion('looksLike', [
+  z.object({ looksLike: z.literal('google'), ...personFields }),
   z.object({
     looksLike: z.literal('microsoft'),
     // Another tenant is a work or school account.
     tenant: z.string().default(MICROSOFT_PERSONAL_TENANT),
-    ...person,
+    ...personFields,
   }),
 ]);
 
 /**
- * Who signs in, and whose ID token it looks like. For Google, `subject` is the `sub`. For
- * Microsoft it is the `oid`, with `tid` from `tenant`, and `sub` pairwise per client as there.
+ * Who signs in at the provider, and whose ID token theirs looks like. For Google, `subject` is
+ * the `sub`. For Microsoft it is the `oid`, with `tid` from `tenant`, and `sub` pairwise per
+ * client as there.
  */
-export type Identity = z.input<typeof identitySchema>;
+export type Person = z.input<typeof personSchema>;
 
 /** Who signs in until a test or a dev run chooses someone else. */
-export const DEFAULT_IDENTITY = {
+export const DEFAULT_PERSON = {
   looksLike: 'google',
   subject: 'alex',
   email: 'alex@example.com',
   emailVerified: true,
   name: 'Alex',
-} satisfies Identity;
+} satisfies Person;
 
-/** The claims of `identity`'s ID token, apart from those every token has. */
-function claimsOf(identity: z.output<typeof identitySchema>) {
-  if (identity.looksLike === 'google') {
+const PERSON_COOKIE = 'stand-in-person';
+
+/**
+ * A cookie for the stand-in's origin that makes one browser sign in as `person`, whoever is
+ * chosen for everyone else, so that journeys running in parallel don't take each other's: add
+ * it to a Playwright context with the stand-in's `url`.
+ */
+export function personCookie(person: Person) {
+  return { name: PERSON_COOKIE, value: Buffer.from(JSON.stringify(person)).toString('base64url') };
+}
+
+/** The person `request`'s cookie names, if it has one. Throws for one that isn't a `Person`. */
+function personOfCookie(request: IncomingMessage) {
+  const value = request.headers.cookie
+    ?.split(/;\s*/)
+    .find((cookie) => cookie.startsWith(`${PERSON_COOKIE}=`))
+    ?.slice(PERSON_COOKIE.length + 1);
+  return value === undefined
+    ? undefined
+    : personSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString()));
+}
+
+/** The claims of `person`'s ID token, apart from those every token has. */
+function claimsOf(person: z.output<typeof personSchema>) {
+  if (person.looksLike === 'google') {
     return {
-      sub: identity.subject,
-      email: identity.email,
-      email_verified: identity.emailVerified,
-      name: identity.name,
+      sub: person.subject,
+      email: person.email,
+      email_verified: person.emailVerified,
+      name: person.name,
     };
   }
   return {
-    sub: createHash('sha256')
-      .update(`${STAND_IN_CLIENT.id} ${identity.subject}`)
-      .digest('base64url'),
-    oid: identity.subject,
-    tid: identity.tenant,
+    sub: createHash('sha256').update(`${STAND_IN_CLIENT.id} ${person.subject}`).digest('base64url'),
+    oid: person.subject,
+    tid: person.tenant,
     ver: '2.0',
-    name: identity.name,
-    preferred_username: identity.email,
+    name: person.name,
+    preferred_username: person.email,
     // A registration with `removeUnverifiedEmailClaim` gets `email` only once it is verified,
     // and never an `email_verified`. JSON leaves an undefined claim out.
-    email: identity.emailVerified ? identity.email : undefined,
+    email: person.emailVerified ? person.email : undefined,
   };
 }
 
@@ -82,21 +103,21 @@ function claimsOf(identity: z.output<typeof identitySchema>) {
  * Google or Microsoft. It serves discovery, a JWKS, an `/authorize` that shows nothing and
  * redirects straight back with a code, and a `/token` that checks the code, the PKCE verifier
  * and `STAND_IN_CLIENT`'s credentials (`client_secret_post`) and returns an ID token signed
- * with a key made at start.
+ * with a key made at start. Every token has the one issuer, Microsoft-looking ones too.
  *
- * Each sign-in is `DEFAULT_IDENTITY` until `signInAs`, or a `PUT /identity` with an `Identity`
- * as JSON from another process, chooses who signs in from then on. Every sign-in takes the
- * identity chosen when its `/authorize` came, so sign-ins as different people must not overlap.
- * Listens on `port`, or on any free one by default.
+ * Each sign-in is `DEFAULT_PERSON` until `signInAs`, or a `PUT /person` with a `Person` as JSON
+ * from another process, chooses who signs in from then on. A browser with a `personCookie`
+ * signs in as that person instead. A sign-in takes whoever was chosen when its `/authorize`
+ * came. Listens on `port`, or on any free one by default.
  */
 export async function startOidcProvider(port = 0) {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const key = { ...(await exportJWK(publicKey)), kid: 'stand-in', alg: 'RS256', use: 'sig' };
-  let identity = identitySchema.parse(DEFAULT_IDENTITY);
+  let chosen = personSchema.parse(DEFAULT_PERSON);
   // An authorization code → what its `/authorize` asked for, until it is exchanged.
   const codes = new Map<
     string,
-    { identity: typeof identity; redirectUri: string; challenge: string; nonce: string | null }
+    { person: typeof chosen; redirectUri: string; challenge: string; nonce: string | null }
   >();
   let issuer = '';
 
@@ -116,7 +137,7 @@ export async function startOidcProvider(port = 0) {
           token_endpoint: `${issuer}/token`,
           jwks_uri: `${issuer}/jwks`,
           response_types_supported: ['code'],
-          subject_types_supported: ['public'],
+          subject_types_supported: ['public', 'pairwise'],
           id_token_signing_alg_values_supported: ['RS256'],
           scopes_supported: ['openid', 'email', 'profile'],
           token_endpoint_auth_methods_supported: ['client_secret_post'],
@@ -137,13 +158,19 @@ export async function startOidcProvider(port = 0) {
         ) {
           return response.writeHead(400).end('invalid_request');
         }
+        let person: typeof chosen;
+        try {
+          person = personOfCookie(request) ?? chosen;
+        } catch (error) {
+          return response.writeHead(400).end(`${PERSON_COOKIE}: ${String(error)}`);
+        }
         const code = randomBytes(16).toString('base64url');
-        codes.set(code, { identity, redirectUri, challenge, nonce: query.get('nonce') });
-        const back = new URL(redirectUri);
-        back.searchParams.set('code', code);
+        codes.set(code, { person, redirectUri, challenge, nonce: query.get('nonce') });
+        const callback = new URL(redirectUri);
+        callback.searchParams.set('code', code);
         const state = query.get('state');
-        if (state !== null) back.searchParams.set('state', state);
-        return response.writeHead(302, { location: back.href }).end();
+        if (state !== null) callback.searchParams.set('state', state);
+        return response.writeHead(302, { location: callback.href }).end();
       }
       case 'POST /token': {
         const form = new URLSearchParams(await text(request));
@@ -168,7 +195,7 @@ export async function startOidcProvider(port = 0) {
           return json(400, { error: 'invalid_grant' });
         }
         const idToken = await new SignJWT({
-          ...claimsOf(granted.identity),
+          ...claimsOf(granted.person),
           nonce: granted.nonce ?? undefined,
         })
           .setProtectedHeader({ alg: 'RS256', kid: key.kid, typ: 'JWT' })
@@ -185,9 +212,9 @@ export async function startOidcProvider(port = 0) {
           id_token: idToken,
         });
       }
-      case 'PUT /identity':
+      case 'PUT /person':
         try {
-          identity = identitySchema.parse(JSON.parse(await text(request)));
+          chosen = personSchema.parse(JSON.parse(await text(request)));
         } catch (error) {
           return response.writeHead(400).end(String(error));
         }
@@ -207,9 +234,8 @@ export async function startOidcProvider(port = 0) {
 
   return {
     issuer,
-    /** Chooses who signs in from now on. */
-    signInAs(next: Identity): void {
-      identity = identitySchema.parse(next);
+    signInAs(person: Person): void {
+      chosen = personSchema.parse(person);
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
@@ -219,8 +245,8 @@ export async function startOidcProvider(port = 0) {
 if (import.meta.main) {
   const { issuer } = await startOidcProvider(DEV_OIDC_PORT);
   console.log(
-    `Stand-in OIDC provider at ${issuer}, signing in as ${DEFAULT_IDENTITY.email}.\n` +
-      `Choose who signs in from now on: curl -X PUT ${issuer}/identity -H 'content-type: application/json' ` +
+    `Stand-in OIDC provider at ${issuer}, signing in as ${DEFAULT_PERSON.email}.\n` +
+      `Choose who signs in from now on: curl -X PUT ${issuer}/person -H 'content-type: application/json' ` +
       `-d '{"looksLike":"google","subject":"kasia","email":"kasia@example.com","emailVerified":true,"name":"Kasia"}'`,
   );
 }

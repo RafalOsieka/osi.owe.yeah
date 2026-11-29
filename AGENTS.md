@@ -65,7 +65,7 @@ All from the repo root:
 - `vp run build`
 - `vp run db:generate`: writes a SQL migration from `apps/web/server/db/schema` into `apps/migrator/migrations`. Needs no database.
 - `vp run db:migrate`: applies the migrations to `DATABASE_URL`.
-- `vp run dev:oidc`: the stand-in OIDC provider (`apps/web/test/e2e/harness/oidc-provider.ts`) on `http://127.0.0.1:5556`, so a local run signs in without Google or Microsoft. It signs in `DEFAULT_IDENTITY` until a `PUT /identity` chooses someone else; it prints an example.
+- `vp run dev:oidc`: the stand-in OIDC provider (`apps/web/test/e2e/harness/oidc-provider.ts`) on `http://127.0.0.1:5556`, for signing in locally without Google or Microsoft. It signs in `DEFAULT_PERSON` until a `PUT /person` chooses someone else; it prints an example.
 
 ## Testing
 

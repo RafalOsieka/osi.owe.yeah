@@ -3,6 +3,7 @@ import * as client from 'openid-client';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   MICROSOFT_PERSONAL_TENANT,
+  personCookie,
   STAND_IN_CLIENT,
   startOidcProvider,
 } from '../e2e/harness/oidc-provider';
@@ -22,9 +23,9 @@ const config = await client.discovery(
 /**
  * Signs in as the server under test will: an authorization request with PKCE, state and nonce,
  * the redirect back with a code, and the code exchanged for tokens that `openid-client` checks.
- * `verifier` stands in for the PKCE verifier sent with the code.
+ * `verifier` stands in for the PKCE verifier sent with the code, and `cookie` is the browser's.
  */
-async function signIn(verifier?: string) {
+async function signIn(verifier?: string, cookie?: string) {
   const codeVerifier = client.randomPKCECodeVerifier();
   const state = client.randomState();
   const nonce = client.randomNonce();
@@ -37,7 +38,10 @@ async function signIn(verifier?: string) {
     nonce,
   });
 
-  const redirect = await fetch(authorization, { redirect: 'manual' });
+  const redirect = await fetch(authorization, {
+    redirect: 'manual',
+    headers: cookie ? { cookie } : {},
+  });
   const callback = new URL(redirect.headers.get('location') ?? '');
   expect(`${callback.origin}${callback.pathname}`).toBe(redirectUri);
 
@@ -83,7 +87,7 @@ describe('the stand-in OIDC provider', () => {
 
   it('signs in whom it is told over HTTP, looking like a personal Microsoft account', async () => {
     const choose = (emailVerified: boolean) =>
-      fetch(`${provider.issuer}/identity`, {
+      fetch(`${provider.issuer}/person`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -112,5 +116,26 @@ describe('the stand-in OIDC provider', () => {
     // With `removeUnverifiedEmailClaim`, an unverified email is left out.
     expect(unverified).not.toHaveProperty('email');
     expect(unverified?.sub).toBe(verified?.sub);
+  });
+
+  it("signs a browser in as its cookie's person, whoever is chosen for everyone else", async () => {
+    provider.signInAs({
+      looksLike: 'google',
+      subject: 'alex',
+      email: 'alex@example.com',
+      emailVerified: true,
+      name: 'Alex',
+    });
+    const { name, value } = personCookie({
+      looksLike: 'google',
+      subject: 'ola',
+      email: 'ola@example.com',
+      emailVerified: false,
+      name: 'Ola',
+    });
+
+    const { tokens } = await signIn(undefined, `other=1; ${name}=${value}`);
+
+    expect(tokens.claims()).toMatchObject({ sub: 'ola', email_verified: false, name: 'Ola' });
   });
 });
