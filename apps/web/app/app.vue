@@ -22,6 +22,16 @@ useHead({
 });
 
 useAppUpdatePrompt();
+
+// A signed-out device sees the sign-in screen on every page but the privacy notice and the
+// terms, which can be read before signing in; the address stays, so signing in lands on the
+// page that was opened. Nothing shows while a device not known to be signed in asks.
+const OPEN_PATHS = new Set(['/privacy', '/terms']);
+const { status } = useSignIn();
+const route = useRoute();
+const shown = computed(() =>
+  OPEN_PATHS.has(route.path) || status.value === 'signedIn' ? 'page' : status.value,
+);
 </script>
 
 <template>
@@ -37,7 +47,8 @@ useAppUpdatePrompt();
         class="mx-auto flex min-h-dvh max-w-120 flex-col bg-canvas ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]"
       >
         <TestEnvironmentBanner />
-        <NuxtPage />
+        <NuxtPage v-if="shown === 'page'" />
+        <SignInScreen v-else-if="shown === 'signedOut'" />
       </div>
     </div>
   </UApp>

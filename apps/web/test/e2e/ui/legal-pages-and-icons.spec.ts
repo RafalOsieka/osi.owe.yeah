@@ -1,3 +1,4 @@
+import { SIGNED_OUT } from '../harness/signed-in';
 import { expect, test, tripLinkFor } from './fixtures';
 
 // Journeys of the privacy notice, the terms and the licenses, the app's icons, its language,
@@ -46,14 +47,21 @@ test('the tab, the home screen and the installed app all get the Owe Yeah icons'
   }
 });
 
-test('opening the app leaves no cookies, so it needs no consent banner', async ({
+test('the app sets no cookie but the session, so it needs no consent banner', async ({
   page,
   context,
+  browser,
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My Trips' })).toBeVisible();
+  expect((await context.cookies()).map(({ name }) => name)).toEqual(['owe-yeah-session']);
 
-  expect(await context.cookies()).toEqual([]);
+  const signedOut = await browser.newContext({ storageState: SIGNED_OUT });
+  const signedOutPage = await signedOut.newPage();
+  await signedOutPage.goto('/');
+  await expect(signedOutPage.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+  expect(await signedOut.cookies()).toEqual([]);
+  await signedOut.close();
 });
 
 test('a Polish browser gets the app in Polish, each time it opens it', async ({ browser }) => {
@@ -67,7 +75,7 @@ test('a Polish browser gets the app in Polish, each time it opens it', async ({ 
   await page.reload();
   await expect(myTrips).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
-  expect(await context.cookies()).toEqual([]);
+  expect((await context.cookies()).map(({ name }) => name)).toEqual(['owe-yeah-session']);
   await context.close();
 });
 

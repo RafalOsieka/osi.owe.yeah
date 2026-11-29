@@ -1,11 +1,15 @@
 // The app's screenshot set for design reviews (the council skill's design branch): seeds three
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 72
-// screens walked, 43 captured (12 of them in dark too), in three review groups: a (the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 74
+// screens walked, 45 captured (13 of them in dark too), in three review groups: a (signing in,
+// the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //
 //   pnpm --filter @osi/owe-yeah-screenshots capture <outDir> [baseUrl=http://localhost:3000]
+//
+// The phones sign in through the stand-in provider, so the app runs as in development, with
+// `vp run dev:oidc` and the stand-in's person on the Allowlist (AGENTS.md, Setup).
 //
 // Capture from a freshly started app: the dev server bundles icons only at startup, so an icon
 // added since renders blank. The e2e build regenerates `.nuxt` under a running dev server, so
@@ -46,6 +50,16 @@ type Shots = keyof typeof SHOTS;
 
 /** Every screen the walk passes, in review order within its group: [title, what it shows, shots]. */
 const SCREENS = {
+  'a00-sign-in': [
+    'Sign in',
+    "What a signed-out device shows on every page but the privacy notice and the terms: My Trips' welcome with Continue with Google.",
+    'both',
+  ],
+  'a00-sign-in-refused': [
+    'Sign in, refused',
+    "A sign-in with an email the Allowlist doesn't have: nothing was saved, another account can sign in, or write to be added.",
+    'light',
+  ],
   'a01-my-trips-empty': [
     'My Trips, first visit',
     'The welcome a device with no Trips gets: what the app does and New Trip.',
@@ -725,9 +739,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 
   /**
    * A fresh phone (the default), or a browser that blocks notifications (headless Chromium's
-   * own answer), or iPhone Safari.
+   * own answer), or iPhone Safari, each signed in through the stand-in provider of
+   * `vp run dev:oidc`; or a phone that never signed in.
    */
-  async function phone(kind: 'fresh' | 'blocked' | 'iphone' = 'fresh') {
+  async function phone(kind: 'fresh' | 'blocked' | 'iphone' | 'signedOut' = 'fresh') {
     const context = await browser.newContext({
       viewport: PHONE,
       deviceScaleFactor: 2,
@@ -751,6 +766,11 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
       navigator.share = async () => {};
     });
     const page = await context.newPage();
+    if (kind !== 'signedOut') {
+      await page.goto(base);
+      await page.getByRole('link', { name: 'Continue with Google' }).click();
+      await page.getByRole('link', { name: 'New Trip' }).first().waitFor();
+    }
     return { context, page, ...walk(context, page) };
   }
 
@@ -793,6 +813,20 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
       await hideDevtools();
     };
     return { go, capture, offline, online };
+  }
+
+  // Signing in, on a phone that never has: the screen, and the Allowlist's refusal as the
+  // server's callback returns it.
+  {
+    const { context, page, go, capture: snap } = await phone('signedOut');
+    await go(base);
+    await page.getByRole('link', { name: 'Continue with Google' }).waitFor();
+    await snap('a00-sign-in');
+    // Another path, so the app opens again, as it does when the callback returns.
+    await go(`${base}/trips/new#refused=notAllowed&email=kasia.nowak%40o2.pl`);
+    await page.getByText("This email can't create an Account yet").waitFor();
+    await snap('a00-sign-in-refused');
+    await context.close();
   }
 
   // First the phones that only look, before the walk below changes the Trip.

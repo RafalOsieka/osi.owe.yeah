@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { describe } from 'vitest';
 
@@ -90,4 +91,34 @@ export async function provisionEmptyDatabase(): Promise<string> {
   } finally {
     await sql.end({ timeout: 5 });
   }
+}
+
+/**
+ * Puts `email` on the Allowlist of the database at `databaseUrl` as the operator does: with
+ * `deploy/osieka-dev/requests/allow.sql`, run by `psql` in the container. Returns what `psql`
+ * said.
+ */
+export function allow(databaseUrl: string, email: string): string {
+  const database = new URL(databaseUrl).pathname.slice(1);
+  const script = readFileSync(
+    new URL('../../../../../deploy/osieka-dev/requests/allow.sql', import.meta.url),
+  );
+  return execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      CONTAINER_NAME,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      database,
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-v',
+      `email=${email}`,
+    ],
+    { input: script, encoding: 'utf8' },
+  ).trim();
 }

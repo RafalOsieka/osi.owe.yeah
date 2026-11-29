@@ -1,0 +1,106 @@
+import { signInRefusalSchema, type SignInRefusal } from '@osi/owe-yeah-domain';
+import { z } from 'zod';
+
+/**
+ * Whether this device is signed in: `checking` while a device that wasn't asks the server, so
+ * the app shows neither the sign-in screen nor a page yet.
+ */
+export type SignInStatus = 'signedIn' | 'signedOut' | 'checking';
+
+// The server's last answer, so the app opens signed in offline too. Only a hint for the
+// screens: the session itself is the HttpOnly cookie, which every request carries.
+const SIGNED_IN_KEY = 'owe-yeah:signed-in';
+// The page a sign-in started from, with the fragment of its address, which the server never
+// sees (a Trip link's token, ADR 0001): kept in this tab until the sign-in returns.
+const STARTED_FROM_KEY = 'owe-yeah:sign-in-from';
+const startedFromSchema = z.object({ path: z.string(), hash: z.string() });
+
+const status = ref<SignInStatus>('checking');
+const refusal = ref<SignInRefusal | null>(null);
+let checked = false;
+
+/** The refusal the sign-in callback put in the address's fragment, if it did. */
+function refusalIn(hash: string): SignInRefusal | null {
+  const parsed = signInRefusalSchema.safeParse(
+    Object.fromEntries(new URLSearchParams(hash.slice(1))),
+  );
+  return parsed.success ? parsed.data : null;
+}
+
+/** The page the sign-in that just returned started from, taken once. */
+function takeStartedFrom(): z.infer<typeof startedFromSchema> | null {
+  const kept = sessionStorage.getItem(STARTED_FROM_KEY);
+  sessionStorage.removeItem(STARTED_FROM_KEY);
+  try {
+    return startedFromSchema.parse(JSON.parse(kept ?? ''));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks the device once, on app open: takes a sign-in refusal from the address, and asks the
+ * server (`/api/me`) whether the device is signed in. Until it answers, the device is what it
+ * last heard, or `checking` the first time; offline, or without an answer, it stays what it
+ * last heard. Back from a sign-in, the address gets the fragment it started with again.
+ */
+async function check(): Promise<void> {
+  const router = useRouter();
+  const remembered = localStorage.getItem(SIGNED_IN_KEY) === 'true';
+  status.value = remembered ? 'signedIn' : navigator.onLine ? 'checking' : 'signedOut';
+
+  await router.isReady();
+  const opened = router.currentRoute.value;
+  refusal.value = refusalIn(opened.hash);
+  if (refusal.value) await router.replace({ path: opened.path, query: opened.query });
+
+  const response = await syncApi.raw('/api/me', { ignoreResponseError: true }).catch(() => null);
+  if (response?.status === 401) {
+    localStorage.removeItem(SIGNED_IN_KEY);
+    status.value = 'signedOut';
+    return;
+  }
+  if (!response?.ok) {
+    status.value = remembered ? 'signedIn' : 'signedOut';
+    return;
+  }
+  localStorage.setItem(SIGNED_IN_KEY, 'true');
+  const startedFrom = takeStartedFrom();
+  const current = router.currentRoute.value;
+  if (startedFrom?.path === current.path && !current.hash) {
+    await router.replace({ path: current.path, query: current.query, hash: startedFrom.hash });
+  }
+  status.value = 'signedIn';
+}
+
+/**
+ * Signing in, for the app's screens: whether the device is signed in (`SignInStatus`), why the
+ * last sign-in was refused, and where a provider's button starts one. The first call checks
+ * the device (`check`); the app makes it as it opens.
+ */
+export function useSignIn() {
+  if (!checked) {
+    checked = true;
+    void check();
+  }
+  const route = useRoute();
+  const router = useRouter();
+
+  return {
+    status: readonly(status),
+    refusal: readonly(refusal),
+
+    /** The address that starts a sign-in with `provider`, returning to the page shown now. */
+    startHref(provider: 'google'): string {
+      const returnTo = router.resolve({ path: route.path, query: route.query }).fullPath;
+      return `/auth/${provider}?${new URLSearchParams({ returnTo })}`;
+    },
+
+    /** Keeps the fragment of the page shown now for when the sign-in returns to it. */
+    keepFragment(): void {
+      if (!route.hash) return;
+      const startedFrom = { path: route.path, hash: route.hash };
+      sessionStorage.setItem(STARTED_FROM_KEY, JSON.stringify(startedFrom));
+    },
+  };
+}

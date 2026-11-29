@@ -3,8 +3,9 @@
 #
 # A template: CI fills in MIGRATOR_IMAGE and APP_IMAGE, pinned by digest, and commits the
 # result to the `deploy` branch. Every other variable stays as written and is a secret or
-# setting the host supplies; the README next to this file lists them. POSTGRES_PASSWORD and
-# TUNNEL_TOKEN are required: the stack refuses to start without them.
+# setting the host supplies; the README next to this file lists them. POSTGRES_PASSWORD,
+# TUNNEL_TOKEN, ORIGIN and the Google client are required: the stack refuses to start without
+# them.
 
 services:
   # A new Postgres major can't open the old one's volume: it needs a dump and restore.
@@ -74,6 +75,11 @@ services:
       NUXT_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # A test environment, whose data may be wiped, says so in a banner on every screen (#105).
       NUXT_TEST_ENVIRONMENT: ${TEST_ENVIRONMENT:-false}
+      # Signing in (ADR 0007): the public origin Google returns to, and Google's OAuth client.
+      # The app refuses to start without them.
+      NUXT_ORIGIN: ${ORIGIN:?ORIGIN is required}
+      NUXT_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      NUXT_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
     # Healthy once `/healthz` answers, which takes the database answering too. The image
     # holds only Node, so Node's own fetch asks.
     healthcheck:

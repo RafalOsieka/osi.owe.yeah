@@ -18,8 +18,10 @@ These files are built for one instance: Owe Yeah run by osieka.dev at `owe-yeah-
    - `VAPID_SUBJECT`: `mailto:owe-yeah@osieka.dev`.
    - `TUNNEL_TOKEN`: the tunnel's token.
    - `TEST_ENVIRONMENT=true` on test only, which turns on the test banner.
+   - `ORIGIN`: the environment's public origin, e.g. `https://owe-yeah-test.osieka.dev`. Sign-in providers return to it.
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the environment's own OAuth client in Google Cloud: a web application with the scopes `openid email profile` and the redirect URI `<ORIGIN>/auth/google/callback`.
 
-   The stack refuses to start without `POSTGRES_PASSWORD` or `TUNNEL_TOKEN`.
+   The stack refuses to start without `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `ORIGIN` or the Google client.
 
 3. **Packages**, once, before the first `publish`. The images build in this instance's operator details and aren't distributed, so both GHCR packages stay private. A package CI creates would take the repository's visibility, public from its first push, so create them by hand:
    1. Build both images from `main` and push them, tagged by its commit SHA, to `ghcr.io/rafalosieka/owe-yeah-migrator` and `ghcr.io/rafalosieka/owe-yeah` from your machine, logged in to `ghcr.io` with a classic token with `write:packages`. A package pushed this way starts private.
@@ -54,7 +56,15 @@ Only once the privacy notice and terms are live in the deployed build, `owe-yeah
 - **Is it down?** Cloudflare emails when the tunnel goes unhealthy. An app that crashes behind a healthy tunnel shows at the next deploy check.
 - **Logs:** the stack sets no log driver, so the containers use the host's default. It writes them to the host's journal, which forwards them to a central log store. The host's limits decide how long they are kept.
 - **Rollback:** fix forward. In an emergency, revert the latest commit on `deploy`; the stack picks it up at its next poll. If the older build breaks on the newer schema, [restore the dump](#restore-a-dump) made before the deploy that broke it, or wipe test's database volume and redeploy.
-- **Wiping test:** allowed at any time, as the test banner tells its users.
+- **Wiping test:** allowed at any time, as the test banner tells its users. Afterwards, put your own email on the Allowlist again (below).
+- **Letting someone in:** only emails on the Allowlist can create an Account; an Account that exists always signs in. [`requests/allow.sql`](requests/allow.sql) adds one, lowercased; running it again changes nothing. Add your own email first, after the database is created or wiped:
+
+  ```sh
+  docker exec -i <db container> psql -U postgres -d owe_yeah -v email=<email> < allow.sql
+  ```
+
+  To withdraw an entry no Account has used yet, run the `DELETE` in the script's header in `psql`. An entry stays once its Account exists: removing it would not stop that Account signing in.
+
 - **Pausing test:** [`pause-worker.js`](pause-worker.js) is a Cloudflare Worker that answers every request with a `503` page, in English and Polish, saying test is unavailable for now and giving `owe-yeah@osieka.dev`. Nothing reaches the tunnel while it runs, so it works with the host down too.
   - **Set up once:** in the Cloudflare dashboard, **Workers & Pages → Create → Worker**, start from Hello World, name it `owe-yeah-test-paused` and deploy. Then **Edit code**, replace it with the file's and deploy again. It runs on no route yet, so test is unaffected.
   - **Pause:** on the Worker, **Settings → Domains & Routes → Add → Route**, zone `osieka.dev`, route `owe-yeah-test.osieka.dev/*`. **Resume:** delete that route. Either takes effect within seconds.

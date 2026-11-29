@@ -1,6 +1,6 @@
 # osi.owe.yeah
 
-Owe Yeah is an offline-first, phone-first web app that tracks a travelling group's shared expenses and works out who owes whom. There are no accounts: the secret Trip link is the credential (ADR 0001). Devices keep whole Trips in IndexedDB and sync through the app's own protocol on top of PostgreSQL (ADR 0002).
+Owe Yeah is an offline-first, phone-first web app that tracks a travelling group's shared expenses and works out who owes whom. People sign in to an Account with Google (ADR 0007), and a Trip still opens through its secret Trip link (ADR 0001). Devices keep whole Trips in IndexedDB and sync through the app's own protocol on top of PostgreSQL (ADR 0002).
 
 The MVP (spec #19) is built and in use on the test instance, so changes extend a live app: devices already hold Trips and queued changes, and the database holds their data (see [Device store and sync schema](#device-store-and-sync-schema) and [Database](#database)). New features are planned as a spec or a wayfinder map in GitHub Issues. `ROADMAP.md` lists the ideas not yet picked up: when a map or spec postpones a topic, add it there, and move it when the topic is picked up or ships.
 
@@ -33,7 +33,7 @@ A pnpm workspace (`pnpm-workspace.yaml`). Package names are `@osi/owe-yeah-*`.
 - `packages/domain` (`@osi/owe-yeah-domain`): pure TypeScript domain rules, used by both the browser and the server. All money is exact fractions on `bigint` (`src/rational.ts`); nothing inside a Trip is rounded except a percent discount. No I/O, no framework imports.
 - `apps/web` (`@osi/owe-yeah-web`): the Nuxt app.
   - `app/`: pages, components, composables, `sync/` (device store, outbox, pull), `service-worker/`.
-  - `server/`: `api/` routes, `trip/` (store, sync, rates), `db/schema/` (Drizzle), `notifications/`, `utils/`.
+  - `server/`: `api/` routes, `routes/auth/` (signing in), `accounts/` (Accounts, sessions, the sign-in flow), `trip/` (store, sync, rates), `db/schema/` (Drizzle), `notifications/`, `utils/`.
   - `i18n/locales/{en,pl}.json`: the UI copy.
   - `test/{unit,nuxt,db,e2e}`: see [Testing](#testing).
 - `apps/migrator` (`@osi/owe-yeah-migrator`): applies the committed SQL in `apps/migrator/migrations` and exits.
@@ -50,8 +50,14 @@ vp install
 cp .env.example .env                       # DATABASE_URL for the dev database
 docker compose -f compose.dev.yml up -d    # PostgreSQL 18 on 127.0.0.1:5433
 vp run db:migrate
+# Lets the stand-in provider's default person (alex@example.com) create an Account.
+docker compose -f compose.dev.yml exec -T db psql -U postgres -d owe_yeah \
+  -v email=alex@example.com < deploy/osieka-dev/requests/allow.sql
+vp run dev:oidc                            # the stand-in sign-in provider; keep it running
 vp run dev                                 # http://localhost:3000
 ```
+
+In development the app signs in through the stand-in OIDC provider (`vp run dev:oidc`), never Google: `nuxt.config.ts` defaults to it.
 
 `vp` downloads the Node (26) and pnpm (12) versions pinned in `package.json` `devEngines`. Use `vp`/`pnpm`, never `npm` or `npx` (they trip the Node engine check). Run workspace scripts with `vp run <script>` from the root, or `pnpm --filter <package> run <script>`.
 

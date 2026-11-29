@@ -268,6 +268,10 @@ describeApi('Trip API', () => {
       // The stand-in push service is plain http on 127.0.0.1, no known push service.
       NUXT_NOTIFICATIONS_ANY_ENDPOINT: 'true',
       NUXT_COMMIT_SHA: commit,
+      // The server refuses to start without a sign-in provider; nothing here signs in.
+      NUXT_ORIGIN: 'http://127.0.0.1',
+      NUXT_GOOGLE_CLIENT_ID: 'unused',
+      NUXT_GOOGLE_CLIENT_SECRET: 'unused',
     },
     // The PWA is off under Vitest for the nuxt suite's sake; this suite builds the real one,
     // to check how its files are cached.

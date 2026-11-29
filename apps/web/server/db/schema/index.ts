@@ -1,3 +1,4 @@
+export * from './accounts';
 export * from './changes';
 export * from './expenses';
 export * from './notification-subscriptions';

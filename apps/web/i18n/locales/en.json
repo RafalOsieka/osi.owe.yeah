@@ -35,6 +35,23 @@
     "even": "{name} is even",
     "settledHeading": "Settled"
   },
+  "signIn": {
+    "help": "Add what everyone paid and see who owes whom. It works offline too.",
+    "continueWithGoogle": "Continue with Google",
+    "noPassword": "No password: sign in with an account you already have. Your Trips follow you to every device.",
+    "offline": "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
+    "anotherAccount": "Sign in with another account",
+    "notAllowed": {
+      "title": "This email can't create an Account yet",
+      "body": "Owe Yeah is open to a few people while it's being tested. You signed in as {email}, and nothing was saved.",
+      "contact": "To be added, write to {email}. {privacy}",
+      "privacy": "How we use your email"
+    },
+    "noVerifiedEmail": {
+      "title": "This account has no verified email",
+      "body": "Owe Yeah needs an email your account's provider has verified. Nothing was saved."
+    }
+  },
   "trip": {
     "create": {
       "title": "New Trip",

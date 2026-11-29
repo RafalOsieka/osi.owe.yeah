@@ -35,6 +35,23 @@
     "even": "{name}: na zero",
     "settledHeading": "Rozliczone"
   },
+  "signIn": {
+    "help": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
+    "continueWithGoogle": "Kontynuuj z Google",
+    "noPassword": "Bez hasła: użyj konta, które już masz. Twoje podróże są z tobą na każdym urządzeniu.",
+    "offline": "Do wejścia potrzebne jest połączenie. Potem Owe Yeah działa też offline.",
+    "anotherAccount": "Użyj innego konta",
+    "notAllowed": {
+      "title": "Z tym adresem nie można jeszcze założyć konta",
+      "body": "Owe Yeah jest otwarte dla kilku osób, dopóki trwają testy. Użyto adresu {email} i nic nie zostało zapisane.",
+      "contact": "Aby dołączyć, napisz na {email}. {privacy}",
+      "privacy": "Jak używamy twojego adresu"
+    },
+    "noVerifiedEmail": {
+      "title": "To konto nie ma potwierdzonego adresu e-mail",
+      "body": "Owe Yeah potrzebuje adresu e-mail potwierdzonego przez dostawcę konta. Nic nie zostało zapisane."
+    }
+  },
   "trip": {
     "create": {
       "title": "Nowa podróż",
