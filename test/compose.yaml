@@ -52,7 +52,7 @@ services:
 
   # Runs to completion before `app` starts; a failed dump or migration keeps the app down.
   migrate:
-    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:f1e931b98374be0dc504c7a2b8a74d6190b441937a7add340c3e4a6dd7716f85
+    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:d32efa537ee839672ef134354c90d1533a824d257807a96e052825ab56634a5b
     restart: 'no'
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
@@ -63,7 +63,7 @@ services:
         condition: service_completed_successfully
 
   app:
-    image: ghcr.io/rafalosieka/owe-yeah@sha256:640e9d6c7cbc278ccffbe61eeb4fbef037d92c13443dc5112673c41814d4098f
+    image: ghcr.io/rafalosieka/owe-yeah@sha256:6a57602fac569da54a36969b44c0bee9d40cfd437067cd4181edee7cf7c84499
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
