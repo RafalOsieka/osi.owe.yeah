@@ -28,12 +28,7 @@ class Subscriptions {
     if (this.offline) throw new Error('offline');
   }
 
-  async subscribe(
-    tripId: string,
-    _token: string,
-    _deviceId: string,
-    request: SubscriptionRequest,
-  ): Promise<void> {
+  async subscribe(tripId: string, _deviceId: string, request: SubscriptionRequest): Promise<void> {
     this.throwIfOffline();
     this.subscribeCalls++;
     this.byTrip.set(tripId, request);

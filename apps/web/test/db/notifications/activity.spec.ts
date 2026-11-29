@@ -13,6 +13,7 @@ import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
+import { createTripLinks } from '../../../server/trip/links';
 import { createRates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
 import { createTripSync, type Notifier, type TripSync } from '../../../server/trip/sync';
@@ -85,9 +86,16 @@ describeDb('Notifications', () => {
     registering = createSubscriptions(db(), { anyEndpoint: true });
   });
 
-  /** Pushes changes, then waits until every device they concern has been sent its Notification. */
+  /**
+   * Pushes changes under the Trip link, as the push route does, then waits until every device
+   * they concern has been sent its Notification.
+   */
   async function push(tripId: string, token: string, ...changes: SyncChange[]): Promise<void> {
-    expect(await sync.push(tripId, token, { changes })).not.toBe('invalidLink');
+    const envelope = { changes };
+    const trip = await createTripLinks(db()).openForPush(tripId, token, envelope);
+    if (trip === 'invalidLink' || trip === 'tooManyTrips')
+      throw new Error(`The push was refused: ${trip}`);
+    await sync.push(trip.id, envelope);
     await Promise.all(sending.splice(0));
   }
 

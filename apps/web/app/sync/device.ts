@@ -60,38 +60,41 @@ export class OfflineError extends Error {
 /**
  * How the device reaches the sync API. Every call rejects when no answer comes back (e.g. no
  * signal), `push` and `pull` with an `OfflineError`, and with another error for an answer they
- * can't take, such as a 5xx; `pull` answers `invalidLink` when the server refuses the token.
+ * can't take, such as a 5xx; `pull` answers `invalidLink` when the server refuses the Trip's
+ * credential. The credential is the transport's to add (`TripTokens`), so no call takes one.
  */
 export type Transport = {
-  push(tripId: string, token: string, request: PushRequest): Promise<PushResponse>;
-  pull(tripId: string, token: string, since?: number): Promise<PullResponse | 'invalidLink'>;
+  push(tripId: string, request: PushRequest): Promise<PushResponse>;
+  pull(tripId: string, since?: number): Promise<PullResponse | 'invalidLink'>;
   /**
    * The automatic rate of `from` in the Trip currency on a local `date`, ahead of the pull;
-   * also rejects when the server refuses the token.
+   * also rejects when the server refuses the credential.
    */
-  lookupRate(tripId: string, token: string, from: Currency, date: string): Promise<RateLookup>;
+  lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup>;
   /** An Expense's Revisions, newest first. */
-  revisions(tripId: string, token: string, expenseId: string): Promise<Revision[]>;
+  revisions(tripId: string, expenseId: string): Promise<Revision[]>;
   /** Registers, or replaces, the device's push subscription to a Trip. */
-  subscribe(
-    tripId: string,
-    token: string,
-    deviceId: string,
-    request: SubscriptionRequest,
-  ): Promise<void>;
+  subscribe(tripId: string, deviceId: string, request: SubscriptionRequest): Promise<void>;
   /**
    * Removes the device's push subscription to a Trip; also resolves when the server refuses
-   * the token, as then there is nothing to remove.
+   * the credential, as then there is nothing to remove.
    */
-  unsubscribe(tripId: string, token: string, deviceId: string): Promise<void>;
+  unsubscribe(tripId: string, deviceId: string): Promise<void>;
   /** Whom a Reminder can reach in the Trip, and the pairs reminded today. */
-  reminderStatus(tripId: string, token: string): Promise<ReminderStatus>;
+  reminderStatus(tripId: string): Promise<ReminderStatus>;
   /**
    * Sends a Reminder, never through the outbox, resolving to how the server answered. Rejects
    * on any other answer, such as a proxy's block or rate limit, as it does offline.
    */
-  remind(tripId: string, token: string, request: ReminderRequest): Promise<Reminded>;
+  remind(tripId: string, request: ReminderRequest): Promise<Reminded>;
 };
+
+/**
+ * The credential a transport adds to a call about a Trip: its Trip link's token (ADR 0001),
+ * the one a join is opening the Trip with, else the one kept with the Trip, else with the Trip
+ * forgotten here (`ForgottenTrip`); `undefined` when the device has none.
+ */
+export type TripTokens = (tripId: string) => Promise<string | undefined>;
 
 /**
  * How the server answered a Reminder: sent, or refused, as it doesn't suggest that
@@ -166,8 +169,22 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * and queued in the outbox, and then syncs its Trip by itself; `sync` pushes the outbox in
  * order and pulls the Trip. Changes of a Trip go through its handle, `trip(tripId)`. Reads go
  * through `read` and `readAll`: what a screen shows, the outbox on top of the pulled Trip.
+ * The device reaches the server through the transport `connect` makes, given the device's
+ * Trip tokens to send.
  */
-export function createDevice(db: DeviceDb, transport: Transport, deviceId: string) {
+export function createDevice(
+  db: DeviceDb,
+  connect: (tokens: TripTokens) => Transport,
+  deviceId: string,
+) {
+  // The token each Trip being joined is opened with, until its join has an answer.
+  const joining = new Map<string, string>();
+  const transport = connect(
+    async (tripId) =>
+      joining.get(tripId) ??
+      (await db.trips.get(tripId))?.token ??
+      (await db.forgotten.get(tripId))?.token,
+  );
   // The sync running for each Trip, and whether a change was made meanwhile.
   const running = new Map<string, Promise<void>>();
   const again = new Set<string>();
@@ -267,7 +284,11 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
     token: string,
   ): Promise<'joined' | 'known' | 'invalidLink' | 'unreachable'> {
     if ((await db.trips.get(tripId))?.token === token) return 'known';
-    const pulled = await transport.pull(tripId, token).catch(() => null);
+    joining.set(tripId, token);
+    const pulled = await transport
+      .pull(tripId)
+      .catch(() => null)
+      .finally(() => joining.delete(tripId));
     if (pulled === null) return 'unreachable';
     if (pulled === 'invalidLink' || !pulled.trip) return 'invalidLink';
     const { trip: serverTrip, rates } = pulled;
@@ -559,8 +580,8 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
 
       /** An Expense's Revisions from the server, newest first. Rejects without a connection. */
       async revisions(expenseId: string): Promise<Revision[]> {
-        const device = await tripOnDevice(tripId);
-        return transport.revisions(tripId, device.token, expenseId);
+        await tripOnDevice(tripId);
+        return transport.revisions(tripId, expenseId);
       },
 
       /**
@@ -570,8 +591,8 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
        * Rejects offline, and before the Trip reached the server.
        */
       async lookupRate(from: Currency, date: string): Promise<RateLookup> {
-        const device = await tripOnDevice(tripId);
-        const lookup = await transport.lookupRate(tripId, device.token, from, date);
+        await tripOnDevice(tripId);
+        const lookup = await transport.lookupRate(tripId, from, date);
         if (lookup.status !== 'found') return lookup;
         await db.transaction('rw', db.trips, async () => {
           const current = await db.trips.get(tripId);
@@ -583,8 +604,8 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
 
       /** Whom a Reminder can reach in the Trip, and who was reminded today. Rejects offline. */
       async reminderStatus(): Promise<ReminderStatus> {
-        const device = await tripOnDevice(tripId);
-        return transport.reminderStatus(tripId, device.token);
+        await tripOnDevice(tripId);
+        return transport.reminderStatus(tripId);
       },
 
       /**
@@ -595,7 +616,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
         const device = await tripOnDevice(tripId);
         const you = youIn(device);
         if (!you) return 'notSuggested';
-        return transport.remind(tripId, device.token, { from: you.id, to });
+        return transport.remind(tripId, { from: you.id, to });
       },
 
       /**
@@ -649,7 +670,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
     while (await pushRound(device)) {
       /* keep pushing */
     }
-    const pulled = await transport.pull(tripId, device.token, device.snapshot?.version);
+    const pulled = await transport.pull(tripId, device.snapshot?.version);
     if (pulled === 'invalidLink') return;
     const { trip: serverTrip } = pulled;
     const rates = cachedRates(device.rates, pulled.rates);
@@ -684,7 +705,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
    * again once a pull brought a newer version than it showed, so the answer shows that one.
    * Resolves to whether anything was accepted.
    */
-  async function pushRound({ id: tripId, token }: DeviceTrip): Promise<boolean> {
+  async function pushRound({ id: tripId }: DeviceTrip): Promise<boolean> {
     // Read again: a push round before this one may have taken its changes in.
     const serverTrip = (await db.trips.get(tripId))?.snapshot;
     const pulled = new Map(serverTrip?.expenses.map(({ id, version }) => [id, version]));
@@ -698,7 +719,7 @@ export function createDevice(db: DeviceDb, transport: Transport, deviceId: strin
       .slice(0, PUSH_LIMIT);
     if (ready.length === 0) return false;
 
-    const { results } = await transport.push(tripId, token, {
+    const { results } = await transport.push(tripId, {
       changes: ready.map(({ change }) => toSyncChange(change)),
     });
 

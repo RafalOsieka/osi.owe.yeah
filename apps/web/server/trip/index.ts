@@ -4,6 +4,7 @@ import { createNotifications } from '../notifications/activity';
 import type { VapidDetails } from '../notifications/delivery';
 import { createReminders } from '../notifications/reminders';
 import { createSubscriptions } from '../notifications/subscriptions';
+import { createTripLinks } from './links';
 import { createRates } from './rates';
 import { createTripStore } from './store';
 import { createTripSync } from './sync';
@@ -27,6 +28,8 @@ const vapid = lazy((): VapidDetails | null => {
   if (!vapidPublicKey || !vapidPrivateKey) return null;
   return { subject: vapidSubject, publicKey: vapidPublicKey, privateKey: vapidPrivateKey };
 });
+
+export const tripLinks = lazy(() => createTripLinks(getDb()));
 
 export const tripStore = lazy(() => createTripStore(getDb()));
 

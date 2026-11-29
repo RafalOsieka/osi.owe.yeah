@@ -24,7 +24,7 @@ const ania = participant('Ania');
 const trip = newTrip('Croatia 2026', [kasia, ania]);
 
 function setUp() {
-  return createDevice(new DeviceDb(uuidv7()), unreachable, uuidv7());
+  return createDevice(new DeviceDb(uuidv7()), () => unreachable, uuidv7());
 }
 
 describe('the device', () => {

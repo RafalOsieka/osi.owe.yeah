@@ -198,20 +198,4 @@ describeDb('Trip store', () => {
     ]);
     expect(await store.revisions(other.id, expenseId)).toEqual([]);
   });
-
-  it('finds a Trip by its link, with its version', async () => {
-    const { trip, token } = await storedTrip();
-
-    expect(await createTripStore(db()).tripByLink(trip.id, token)).toEqual({ ...trip, version: 1 });
-  });
-
-  it('gives nothing for a wrong token, an unknown Trip or an id that is no Trip id', async () => {
-    const { trip } = await storedTrip();
-    const { token: otherToken } = await storedTrip();
-    const store = createTripStore(db());
-
-    expect(await store.tripByLink(trip.id, otherToken)).toBeNull();
-    expect(await store.tripByLink(uuidv7(), otherToken)).toBeNull();
-    expect(await store.tripByLink('not-a-trip', otherToken)).toBeNull();
-  });
 });

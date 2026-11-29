@@ -5,10 +5,7 @@ import {
   expensesReferencing,
   restoredBy,
   syncChangeSchema,
-  tripChangeSchema,
   tripCurrencyLocked,
-  tripIdSchema,
-  tripTokenSchema,
   type ChangeResult,
   type ExpenseChange,
   type ParticipantChange,
@@ -23,7 +20,6 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, participants, revisions, trips } from '../db/schema';
-import { hashTripToken } from '../utils/trip-token';
 import type { Rates } from './rates';
 import { createTripStore, tripPeople, type WholeTrip } from './store';
 
@@ -37,18 +33,9 @@ export type Notifier = {
 };
 
 /**
- * What the sync answers a request without a valid Trip link. It doesn't say whether the Trip
- * exists, except to a push that creates one, which is refused when the id is taken. That is
- * left as it is: Trip ids are UUIDv7s, and guessing one is infeasible.
- */
-export type InvalidLink = 'invalidLink';
-
-/** What the sync answers a push that would create a Trip, when the creation isn't allowed. */
-export type TooManyTrips = 'tooManyTrips';
-
-/**
  * The server side of the sync (ADR 0002), mirroring the device's `Transport`: the push and the
- * whole-Trip pull, each for a Trip id and its Trip link's token (ADR 0001). Writes go to `db`;
+ * whole-Trip pull, each for a Trip the request's credential was found to open (the guard,
+ * `server/utils/trip-access.ts`), which a push has created if it needed to. Writes go to `db`;
  * Trips are read through a Trip store on `db`, or on a transaction of it where a read must be
  * consistent, and converted at `rates`; `notifier` hears of the Expense changes each push
  * applies.
@@ -242,64 +229,21 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     };
   }
 
-  /**
-   * Creates the Trip `tripId` under `token`, unless a Trip with that id (or token) exists
-   * already: how a Trip created on a device, maybe offline, reaches the server. Whether the
-   * push may then use the Trip is still for its Trip link to say. `mayCreate` is asked only
-   * when the Trip is missing. Answers why the push is refused, if it is: a token too weak to be
-   * a Trip link, or a creation `mayCreate` refused.
-   */
-  async function createTripIfMissing(
-    tripId: string,
-    token: string,
-    details: TripChange['trip'],
-    mayCreate: () => boolean,
-  ): Promise<InvalidLink | TooManyTrips | null> {
-    const id = tripIdSchema.safeParse(tripId);
-    if (!id.success) return null;
-    const [existing] = await db.select({ id: trips.id }).from(trips).where(eq(trips.id, id.data));
-    if (existing) return null;
-    const strong = tripTokenSchema.safeParse(token);
-    if (!strong.success) return 'invalidLink';
-    if (!mayCreate()) return 'tooManyTrips';
-    await db
-      .insert(trips)
-      .values({ id: id.data, ...details, tokenHash: hashTripToken(strong.data) })
-      .onConflictDoNothing();
-    return null;
-  }
-
   return {
     /**
-     * The sync push: applies a device's outbox changes in order and answers with a result per
-     * change. A push carrying a Trip change creates the Trip if the server doesn't have it
-     * yet and `mayCreate` allows it; a creation it refuses refuses the whole push. Trip
-     * details and Participants are last-write-wins, except that a Participant an Expense
-     * references is never removed. A new Trip currency rewrites no Expense (ADR 0003).
+     * The sync push: applies a device's outbox changes to the Trip in order and answers with
+     * a result per change. Trip details and Participants are last-write-wins, except that a
+     * Participant an Expense references is never removed. A new Trip currency rewrites no
+     * Expense (ADR 0003).
      * An Expense change carries the Expense's full new state and the version it was based on;
      * it is accepted only if it follows the Trip's rules and that version is still current,
      * and then kept as a Revision. It brings back any removed Participant it references.
      * Deletes and restores are Expense changes like edits. A change applied before is
      * answered as the first time and not applied again. Once it has answered, the notifier
-     * hears of the Expense changes this push applied. The Trip link is checked before any
-     * change is applied (only a creation's Trip details are read before it); a change that
-     * isn't `syncChangeSchema` is refused as `malformed`.
+     * hears of the Expense changes this push applied. A change that isn't `syncChangeSchema`
+     * is refused as `malformed`.
      */
-    async push(
-      tripId: string,
-      token: string,
-      { changes: pushed }: PushEnvelope,
-      mayCreate: () => boolean = () => true,
-    ): Promise<PushResponse | InvalidLink | TooManyTrips> {
-      const creation = pushed
-        .map((change) => tripChangeSchema.safeParse(change).data)
-        .find((change) => change !== undefined);
-      const refused =
-        creation && (await createTripIfMissing(tripId, token, creation.trip, mayCreate));
-      if (refused) return refused;
-      const trip = await store.tripByLink(tripId, token);
-      if (!trip) return 'invalidLink';
-
+    async push(tripId: string, { changes: pushed }: PushEnvelope): Promise<PushResponse> {
       const results: ChangeResult[] = [];
       const applied: AppliedExpenseChange[] = [];
       for (const unread of pushed) {
@@ -308,14 +252,14 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
           results.push({ changeId: unread.id, status: 'rejected', problems: ['malformed'] });
           continue;
         }
-        const { result, fresh } = await applyOnce(change, trip.id);
+        const { result, fresh } = await applyOnce(change, tripId);
         results.push(result);
         if (fresh && change.kind === 'expense' && result.status === 'accepted' && result.version) {
           applied.push({ change, version: result.version });
         }
       }
       // Fire-and-forget: the device doesn't wait for anyone to be notified.
-      if (applied.length > 0) void notifier.notifyAffected(trip.id, applied);
+      if (applied.length > 0) void notifier.notifyAffected(tripId, applied);
       return { results };
     },
 
@@ -329,16 +273,13 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * applied changes and never inside one: e.g. never with an Expense whose new Participant it
      * doesn't show.
      */
-    async pull(tripId: string, token: string, since?: number): Promise<PullResponse | InvalidLink> {
-      const trip = await db.transaction(
-        async (tx) => {
-          const snapshot = createTripStore(tx);
-          const linked = await snapshot.tripByLink(tripId, token);
-          return linked && (await snapshot.readTrip(linked.id));
-        },
-        { isolationLevel: 'repeatable read', accessMode: 'read only' },
-      );
-      if (!trip) return 'invalidLink';
+    async pull(tripId: string, since?: number): Promise<PullResponse> {
+      const trip = await db.transaction(async (tx) => createTripStore(tx).readTrip(tripId), {
+        isolationLevel: 'repeatable read',
+        accessMode: 'read only',
+      });
+      // As in `lockTrip`: only a pull racing the operator's deletion of the Trip fails here.
+      if (!trip) throw new Error(`Trip ${tripId} is gone`);
       return {
         trip: since === trip.version ? null : serverTripOf(trip),
         rates: await rates.forTrip(trip),
@@ -357,7 +298,7 @@ export type TripSync = ReturnType<typeof createTripSync>;
 async function lockTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
   await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
   const trip = await createTripStore(tx).readTrip(tripId);
-  // The Trip link was checked before. Only the operator deletes a Trip (the erasure steps in
+  // The guard found the Trip before. Only the operator deletes a Trip (the erasure steps in
   // deploy/osieka-dev), so a push that races that fails here.
   if (!trip) throw new Error(`Trip ${tripId} is gone`);
   return trip;
