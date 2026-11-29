@@ -95,7 +95,7 @@ export function createAccounts(db: Database) {
           .select({ issuer: accounts.issuer })
           .from(accounts)
           .where(eq(accounts.email, identity.email));
-        // Gone already only if it let go of the email in between: a retry then signs in.
+        // Gone only if it let go of the email in between: rare, and signing in again works.
         if (!holder) throw error;
         return { emailTakenBy: holder.issuer };
       }

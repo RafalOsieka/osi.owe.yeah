@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
           {{ $t('signIn.rateLimited') }}
         </AttentionNote>
         <ProviderButton
-          v-if="refused?.refused === 'emailTaken'"
+          v-if="refused?.refused === 'emailTaken' && providers.includes(refused.provider)"
           :provider="refused.provider"
           :disabled="!online"
         />

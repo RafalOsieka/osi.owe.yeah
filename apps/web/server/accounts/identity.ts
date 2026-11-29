@@ -39,7 +39,7 @@ const microsoftKey = z.object({ tid: z.string().min(1), oid: z.string().min(1) }
 const microsoftClaims = z.object({ email: z.string().min(1), name: z.string().optional() });
 
 /** `email` lowercased, and the name, or the email's local part without one. */
-function identity(issuer: string, subject: string, email: string, name: string | undefined) {
+function verified(issuer: string, subject: string, email: string, name: string | undefined) {
   const lowercased = email.toLowerCase();
   const fallback = lowercased.split('@')[0] || lowercased;
   return { issuer, subject, email: lowercased, name: name || fallback };
@@ -58,13 +58,13 @@ export function verifiedIdentity(
   if (provider === 'google') {
     const parsed = googleClaims.safeParse(claims);
     if (!parsed.success) return 'noVerifiedEmail';
-    return identity(claims.iss, claims.sub, parsed.data.email, parsed.data.name);
+    return verified(claims.iss, claims.sub, parsed.data.email, parsed.data.name);
   }
   const { tid, oid } = microsoftKey.parse(claims);
   if (tid !== MICROSOFT_PERSONAL_TENANT) return 'workAccount';
   const parsed = microsoftClaims.safeParse(claims);
   if (!parsed.success) return 'noVerifiedEmail';
-  return identity(microsoftIssuer(tid), oid, parsed.data.email, parsed.data.name);
+  return verified(microsoftIssuer(tid), oid, parsed.data.email, parsed.data.name);
 }
 
 /**

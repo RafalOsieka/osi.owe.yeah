@@ -3,7 +3,7 @@ import type { Provider } from '@osi/owe-yeah-domain';
 
 // "Continue with Google" or "Continue with Microsoft", with the provider's mark in its own
 // colours: a full-page link that starts a sign-in returning to the page shown now, kept with
-// its fragment (`useSignIn`). Disabled while `disabled`, e.g. offline.
+// its fragment (`useSignIn`).
 const { provider, disabled = false } = defineProps<{ provider: Provider; disabled?: boolean }>();
 const { startHref, keepFragment } = useSignIn();
 </script>

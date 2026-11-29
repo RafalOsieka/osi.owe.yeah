@@ -123,8 +123,8 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
     /**
      * Completes a sign-in at its callback, whose query is `search`: exchanges the code and
      * validates the ID token against what `pending` kept. The verified identity it names, or why
-     * it names none (`verifiedIdentity`). Throws for a sign-in that failed or was cancelled at the provider,
-     * or that doesn't match `pending`.
+     * it names none (`verifiedIdentity`). Throws for a sign-in that failed or was cancelled at
+     * the provider, or that doesn't match `pending`.
      */
     async complete(
       provider: Provider,

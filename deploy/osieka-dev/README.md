@@ -22,7 +22,7 @@ These files are built for one instance: Owe Yeah run by osieka.dev at `owe-yeah-
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the environment's own OAuth client in Google Cloud: a web application with the scopes `openid email profile` and the redirect URI `<ORIGIN>/auth/google/callback`.
    - `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`: the environment's own app registration in Microsoft Entra, for **personal Microsoft accounts only** (`signInAudience: PersonalMicrosoftAccount`), with a Web redirect URI `<ORIGIN>/auth/microsoft/callback` and a client secret. Set `removeUnverifiedEmailClaim: true` in its `authenticationBehaviors` (Microsoft Graph), so the ID token carries an email only once Microsoft has verified it: the app takes the `email` claim as verified. A client secret expires (at most two years), so note its expiry and replace it before then.
 
-   The stack refuses to start without `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `ORIGIN`, the Google client or the Microsoft registration.
+   The stack refuses to start without `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `ORIGIN` or the Google client. Without the Microsoft registration, the sign-in screen offers only Google.
 
 3. **Packages**, once, before the first `publish`. The images build in this instance's operator details and aren't distributed, so both GHCR packages stay private. A package CI creates would take the repository's visibility, public from its first push, so create them by hand:
    1. Build both images from `main` and push them, tagged by its commit SHA, to `ghcr.io/rafalosieka/owe-yeah-migrator` and `ghcr.io/rafalosieka/owe-yeah` from your machine, logged in to `ghcr.io` with a classic token with `write:packages`. A package pushed this way starts private.

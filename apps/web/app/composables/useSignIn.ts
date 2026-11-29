@@ -1,4 +1,5 @@
 import {
+  PROVIDERS,
   providersResponseSchema,
   signInRefusalSchema,
   type Provider,
@@ -27,13 +28,16 @@ const refusal = ref<SignInRefusal | null>(null);
 const providers = ref<readonly Provider[]>([]);
 let checked = false;
 
-/** The providers the server offered when last asked, or none before it ever answered. */
-function rememberedProviders(): Provider[] {
+/**
+ * The providers the server offered when last asked, or every one before it ever answered, so
+ * the sign-in screen has buttons while it asks, and offline.
+ */
+function rememberedProviders(): readonly Provider[] {
   try {
     return providersResponseSchema.parse(JSON.parse(localStorage.getItem(PROVIDERS_KEY) ?? ''))
       .providers;
   } catch {
-    return [];
+    return PROVIDERS;
   }
 }
 
