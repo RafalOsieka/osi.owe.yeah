@@ -1,5 +1,5 @@
 import { runMigrations } from '@osi/owe-yeah-migrator';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll } from 'vitest';
 import { createAccounts } from '../../server/accounts/accounts';
@@ -76,4 +76,19 @@ export async function join(db: Database, accountId: string, participantId: strin
     .update(participants)
     .set({ accountId, joinedAt: new Date() })
     .where(eq(participants.id, participantId));
+}
+
+/**
+ * Takes the Account `accountId` out of the Trip `tripId`, as removal will: its Participant
+ * stays, as one without an Account.
+ */
+export async function removeFromTrip(
+  db: Database,
+  accountId: string,
+  tripId: string,
+): Promise<void> {
+  await db
+    .update(participants)
+    .set({ accountId: null, role: null, joinedAt: null })
+    .where(and(eq(participants.tripId, tripId), eq(participants.accountId, accountId)));
 }

@@ -36,6 +36,7 @@ export function createHttpTransport(): Transport {
         })
         .catch(offline);
       if (response.status === 401) throw new SignedOutError();
+      if (response.status === 404) return 'notInTrip';
       if (!response.ok) throw new Error(`Push failed with ${response.status}`);
       return pushResponseSchema.parse(response._data);
     },

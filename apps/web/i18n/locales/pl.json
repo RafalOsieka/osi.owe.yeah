@@ -585,7 +585,8 @@
     "unnamedParticipantChangeRefused": "Twoja zmiana uczestnika nie została zapisana: serwer nie mógł jej odczytać.",
     "tooManyParticipants": "Uczestnik {name} nie został dodany: podróż ma już 100 uczestników, najwięcej, ile może mieć.",
     "quoted": "„{title}”",
-    "showExpense": "Pokaż wydatek"
+    "showExpense": "Pokaż wydatek",
+    "noLongerInTrip": "Nie należysz już do podróży {name}. | Nie należysz już do podróży {name}. Nie zapisano 1 zmiany zrobionej na tym telefonie. | Nie należysz już do podróży {name}. Niezapisane zmiany zrobione na tym telefonie: {count}."
   },
   "notifications": {
     "title": "Powiadomienia",

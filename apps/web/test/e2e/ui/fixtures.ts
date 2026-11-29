@@ -7,19 +7,21 @@ import {
   type Page,
 } from '@playwright/test';
 import { createDatabaseClient } from '../../../server/db/client';
-import { join, signedInAccount } from '../../db/database';
+import { join, removeFromTrip, signedInAccount } from '../../db/database';
 import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
 import { DEFAULT_DATABASE_URL, allow } from '../harness/postgres';
 import { startPushService } from '../harness/push-service';
 import { SIGNED_OUT } from '../harness/signed-in';
 import { change, creation, newTrip, participant, plainExpense } from '../harness/trip-builders';
 
-/** Another person's Account, and what joins it to a Trip (`test`'s `accounts`). */
+/** Another person's Account, and what joins it to a Trip or takes it out (`test`'s `accounts`). */
 type TestAccounts = {
   /** A new Account called `name`, signed in: its id, and the cookie its device sends. */
   signedIn(name: string): Promise<{ accountId: string; cookie: string }>;
   /** Makes the Account `accountId` the Participant `participantId` of its Trip. */
   join(accountId: string, participantId: string): Promise<void>;
+  /** Takes the Account `accountId` out of the Trip `tripId`, keeping its Participant. */
+  removeFromTrip(accountId: string, tripId: string): Promise<void>;
 };
 
 /** Where the stand-in OIDC provider of the ui suite serves. */
@@ -50,8 +52,8 @@ declare global {
  * reads what the server sent each device.
  *
  * `accounts` reaches the servers' database for what no screen does yet: another person's
- * Account, signed in on a device of its own without a browser, and joining a Trip, as an
- * Invitation will.
+ * Account, signed in on a device of its own without a browser, joining a Trip, as an
+ * Invitation will, and taking an Account out of one, as removal will.
  */
 export const test = base.extend<
   { failOnCspViolation: undefined; shareSheet: undefined },
@@ -103,6 +105,7 @@ export const test = base.extend<
           return { accountId, cookie: `owe-yeah-session=${session}` };
         },
         join: (accountId, participantId) => join(db, accountId, participantId),
+        removeFromTrip: (accountId, tripId) => removeFromTrip(db, accountId, tripId),
       });
       await sql.end({ timeout: 5 });
     },

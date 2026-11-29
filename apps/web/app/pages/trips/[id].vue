@@ -22,6 +22,11 @@ const trip = computed(() => view.value?.trip);
 const onDevice = known !== undefined || fetched === 'fetched';
 const notInTrip = fetched === 'notInTrip';
 const nothingToShow = computed(() => !onDevice || view.value?.trip === null);
+// A Trip that leaves the device while open, as the Account is no longer in it, returns to My
+// Trips, where a Notice says so.
+watch(view, (now, before) => {
+  if (before && !now) void navigateTo('/', { replace: true });
+});
 
 provideOpenTrip({
   ...handle,

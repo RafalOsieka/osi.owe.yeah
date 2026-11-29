@@ -585,7 +585,8 @@
     "unnamedParticipantChangeRefused": "Your change to a Participant wasn't saved: the server couldn't read it.",
     "tooManyParticipants": "{name} wasn't added: the Trip already has 100 Participants, the most it can have.",
     "quoted": "“{title}”",
-    "showExpense": "Show Expense"
+    "showExpense": "Show Expense",
+    "noLongerInTrip": "You're no longer in {name}. | You're no longer in {name}. 1 change made on this phone wasn't saved. | You're no longer in {name}. {count} changes made on this phone weren't saved."
   },
   "notifications": {
     "title": "Notifications",

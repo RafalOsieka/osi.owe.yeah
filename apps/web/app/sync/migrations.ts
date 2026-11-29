@@ -135,12 +135,19 @@ export const toV7 = {
  */
 export const toV8 = { clears: ['trips', 'outbox', 'forgotten'] } satisfies Migration;
 
+/** v8 → v9: the Notices on My Trips, which belong to the device rather than to a Trip. */
+export const toV9 = {
+  trip: (trip) => trip,
+  entry: (entry) => entry,
+  tables: { notices: 'id' },
+} satisfies Migration;
+
 /**
  * The chain, oldest first: link `i` takes the store to version `i + 2`. A link is never
  * changed or removed once released, as a device may come back after any number of releases
  * (ADR 0002); a new schema appends one.
  */
-export const migrations: readonly Migration[] = [toV2, toV3, toV4, toV5, toV6, toV7, toV8];
+export const migrations: readonly Migration[] = [toV2, toV3, toV4, toV5, toV6, toV7, toV8, toV9];
 
 /** The kinds of Notice there were at v5, to drop those of older versions of the store. */
 const noticeKinds = new Set<string>([
