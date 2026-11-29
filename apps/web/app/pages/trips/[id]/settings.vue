@@ -28,7 +28,9 @@ const { t } = useI18n();
 const { support } = usePushNotifications();
 // PROTOTYPE (Accounts map, people screen): the variant from `?variant=`, and the stand-in roles.
 const route = useRoute();
-const variant = computed(() => (['A', 'B', 'C'].includes(String(route.query.variant)) ? String(route.query.variant) : 'A'));
+// The people screen picked variant B; `?variant=` now picks the sign-in prototype's.
+const variant = computed(() => 'B');
+const { isReadOnly } = useAccountPrototype();
 const prototype = usePersonActions();
 const leaveAction = computed(() =>
   prototype.me.value ? prototype.actionsFor(prototype.me.value).find(({ id }) => id === 'leave') : null,
@@ -117,7 +119,7 @@ const action =
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('trip.details.title') }}</span>
             <span class="block text-sm text-muted wrap-anywhere">
-              {{ $t('trip.details.row', { name: trip.name, currency: trip.currency }) }} · Only Admins change it
+              {{ $t('trip.details.row', { name: trip.name, currency: trip.currency }) }}<template v-if="!isReadOnly"> · Only Admins change it</template>
             </span>
           </span>
         </div>
@@ -128,7 +130,8 @@ const action =
       </div>
     </section>
 
-    <section aria-labelledby="device-heading" class="mt-7">
+    <!-- PROTOTYPE: read-only through an Invitation, nothing is kept on this device. -->
+    <section v-if="!isReadOnly" aria-labelledby="device-heading" class="mt-7">
       <h2 id="device-heading" class="section-heading">
         {{ $t('trip.settings.onThisDevice') }}
       </h2>
@@ -175,7 +178,6 @@ const action =
 
     <LegalLinks class="mt-8" />
     <PrototypeSheets />
-    <PrototypeSwitcher />
 
     <UDrawer
       v-model:open="adding"

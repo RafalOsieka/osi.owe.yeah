@@ -121,11 +121,13 @@ const notSynced = computed((): AlertProps | null => {
 });
 
 useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 </script>
 
 <template>
   <NuxtLayout name="form" :title="expense?.title ?? ''" :parent="tripPage" title-hidden>
-    <template v-if="expense" #actions>
+    <template v-if="expense && !isReadOnly" #actions>
       <UButton
         :color="conflict ? 'neutral' : 'primary'"
         :variant="conflict ? 'ghost' : 'soft'"
@@ -160,6 +162,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </NuxtLink>
         <button
+          v-if="!isReadOnly"
           type="button"
           class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-3 text-start text-error transition-colors hover:bg-error/5"
           @click="remove"

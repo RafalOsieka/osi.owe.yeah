@@ -20,7 +20,31 @@ const modes = [
   { mode: 'dark', icon: 'i-lucide-moon' },
 ] as const;
 
+// PROTOTYPE (Accounts map, signing in): where the Account sits. A, on top of this menu with
+// Sign out; B, an avatar here that opens the Account page; C, a card on My Trips (this menu
+// keeps the color mode). An expired session in B also shows a strip under the header.
+const { state: account } = useAccountPrototype();
+const signedIn = computed(() => account.auth !== 'signedOut');
+const initial = computed(() => account.account.name[0] ?? '?');
+
 const menu = computed<DropdownMenuItem[]>(() => [
+  ...(signedIn.value && account.variant === 'A'
+    ? [
+        { type: 'label' as const, label: account.account.name },
+        {
+          label: account.account.email,
+          icon: 'i-lucide-user-round',
+          disabled: true,
+        },
+        {
+          label: account.auth === 'expired' ? 'Sign in again' : 'Sign out',
+          icon: account.auth === 'expired' ? 'i-lucide-log-in' : 'i-lucide-log-out',
+          onSelect: () =>
+            account.auth === 'expired' ? (account.signInSheet = true) : (account.signOutSheet = true),
+        },
+        { type: 'separator' as const },
+      ]
+    : []),
   { type: 'label', label: t('colorMode.title') },
   ...modes.map(({ mode, icon }) => ({
     type: 'checkbox' as const,
@@ -53,7 +77,24 @@ const menu = computed<DropdownMenuItem[]>(() => [
       </NuxtLink>
       <!-- Kept off the screen's edge by the same gutter as the content: 48 px rows in the text
            colour under a smaller, muted section label. -->
+      <UButton
+        v-if="signedIn && account.variant === 'B'"
+        to="/prototype-account"
+        color="neutral"
+        variant="ghost"
+        class="rounded-full p-1"
+        aria-label="Your Account"
+      >
+        <span class="relative grid size-8 place-items-center rounded-full bg-primary/12 text-sm font-semibold text-primary">
+          {{ initial }}
+          <span
+            v-if="account.auth === 'expired'"
+            class="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-warning ring-2 ring-(--ui-bg)"
+          />
+        </span>
+      </UButton>
       <UDropdownMenu
+        v-else
         :items="menu"
         :content="{ align: 'end', collisionPadding: 16 }"
         :ui="{
@@ -71,6 +112,7 @@ const menu = computed<DropdownMenuItem[]>(() => [
         />
       </UDropdownMenu>
     </div>
+    <PrototypeExpiredStrip v-if="account.auth === 'expired' && account.variant === 'B'" />
   </header>
   <main
     class="flex flex-1 flex-col px-4 pt-2"

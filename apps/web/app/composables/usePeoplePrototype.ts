@@ -1,5 +1,6 @@
 import type { Participant } from '@osi/owe-yeah-domain';
 import { v7 as uuidv7 } from 'uuid';
+import { accountPrototypeState } from './useAccountPrototype';
 
 // PROTOTYPE, throw away (Accounts map: "How does managing a Trip's people look on a phone?").
 // Stand-in Accounts, roles and Invitations over the open Trip's real Participants, kept in
@@ -66,7 +67,15 @@ function seed(participants: readonly Participant[], youId: string | null, viewer
   state.extra = [];
   state.removed.clear();
   const others = participants.filter(({ id }) => id !== youId);
-  if (youId) state.stubs.set(youId, { account: true, role: viewer, invitation: null });
+  // Read-only through an Invitation, "you" is its Participant, still without an Account.
+  const invitation = accountPrototypeState.invitation;
+  if (youId && accountPrototypeState.readOnly && invitation) {
+    state.stubs.set(youId, {
+      account: false,
+      role: null,
+      invitation: { email: invitation.email, link: null },
+    });
+  } else if (youId) state.stubs.set(youId, { account: true, role: viewer, invitation: null });
   others.forEach((participant, index) => {
     const email = `${participant.name.toLocaleLowerCase().replace(/\s+/g, '.')}@gmail.com`;
     const stub: Stub =
@@ -88,7 +97,7 @@ export function usePeoplePrototype() {
   const { trip, claim } = useOpenTrip();
   const toast = useToast();
 
-  const key = computed(() => `${trip.value.id}:${claim.value?.id ?? ''}:${state.viewer}`);
+  const key = computed(() => `${trip.value.id}:${claim.value?.id ?? ''}:${state.viewer}:${accountPrototypeState.readOnly}`);
   watch(
     key,
     (now) => {

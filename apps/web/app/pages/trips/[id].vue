@@ -26,7 +26,16 @@ if (known) void handle.open();
 
 const view = useLiveQuery(() => device.read(tripId));
 const trip = computed(() => view.value?.trip);
-const claim = computed(() => view.value?.claim ?? null);
+// PROTOTYPE (Accounts map, signing in): read-only through an Invitation, or after joining
+// with it, "you" is the Invitation's Participant; the read-only view needs a connection.
+const prototype = useAccountPrototype();
+const claim = computed(() => {
+  const { state } = prototype;
+  if (state.readOnly && state.invitation?.tripId === tripId) return state.invitation.participant;
+  if (state.joinedAs?.tripId === tripId) return state.joinedAs.participant;
+  return view.value?.claim ?? null;
+});
+const readOnlyOffline = computed(() => prototype.isReadOnly.value && !prototype.online.value);
 // Nothing to show: the Trip isn't on the device and its link doesn't work, or couldn't be
 // tried (e.g. no signal); or it is, but has never been pulled.
 const onDevice = known !== undefined || joined === 'joined' || joined === 'known';
@@ -58,7 +67,7 @@ onMounted(async () => {
   if (linkToken) await router.replace({ path: route.path, query: route.query });
   // Asked the first time this device opens the Trip; after "Just looking" only on request.
   // Opened after the URL change: an open sheet cancels navigation.
-  if (!known && claim.value === null) whoAreYouOpen.value = true;
+  if (!known && claim.value === null && !prototype.isReadOnly.value) whoAreYouOpen.value = true;
   watch(
     () => view.value?.notices.find(({ kind }) => kind === 'claimRemoved'),
     (notice) => {
@@ -128,7 +137,14 @@ useHead({ title: () => trip.value?.name ?? t('trip.invalidLink') });
 <template>
   <!-- Passes the app column on, so a layout in here fills the screen's height like elsewhere. -->
   <div class="flex flex-1 flex-col">
-    <template v-if="trip">
+    <NuxtLayout v-if="readOnlyOffline" name="default">
+      <UEmpty
+        icon="i-lucide-wifi-off"
+        title="Seeing this Trip needs a connection"
+        description="Read-only access isn't kept on this phone. Connect to the internet and it opens again."
+      />
+    </NuxtLayout>
+    <template v-else-if="trip">
       <NuxtPage />
       <WhoAreYou
         v-model:open="whoAreYouOpen"
@@ -143,11 +159,13 @@ useHead({ title: () => trip.value?.name ?? t('trip.invalidLink') });
       <InviteSheet v-model:open="inviteOpen" :trip-name="trip.name" :link="tripLink" />
     </template>
     <NuxtLayout v-else-if="nothingToShow" name="default">
+      <!-- PROTOTYPE: signed in, a Trip you aren't in (or an old Trip link) lands here. -->
       <UEmpty
         v-if="invalidLink"
-        icon="i-lucide-link-2-off"
-        :title="$t('trip.invalidLink')"
-        :description="$t('trip.invalidLinkHelp')"
+        icon="i-lucide-lock"
+        title="You're not in this Trip"
+        description="Ask an Admin of the Trip for an Invitation."
+        :actions="[{ label: 'My Trips', to: '/', color: 'neutral', variant: 'outline' }]"
       />
       <UEmpty v-else icon="i-lucide-cloud-off" :title="$t('trip.loadFailed')" />
     </NuxtLayout>

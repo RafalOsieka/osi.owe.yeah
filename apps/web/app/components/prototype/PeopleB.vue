@@ -15,7 +15,7 @@ const base = computed(() => `/trips/${trip.value.id}/prototype-people`);
     <h2 id="people-heading" class="section-heading">People</h2>
     <div class="card divide-y divide-default overflow-hidden">
       <NuxtLink
-        :to="{ path: base, query: { variant: 'B' } }"
+        :to="{ path: base, query: {} }"
         class="flex min-h-14 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-elevated/60 active:bg-elevated"
       >
         <span class="flex shrink-0">
@@ -45,7 +45,7 @@ const base = computed(() => `/trips/${trip.value.id}/prototype-people`);
       </NuxtLink>
       <NuxtLink
         v-if="isAdmin"
-        :to="online ? { path: `${base}/invite`, query: { variant: 'B' } } : ''"
+        :to="online ? { path: `${base}/invite`, query: {} } : ''"
         class="flex min-h-12 items-center justify-center gap-2 px-3 font-medium text-primary transition-colors hover:bg-elevated/60"
         :class="{ 'pointer-events-none text-dimmed': !online }"
       >

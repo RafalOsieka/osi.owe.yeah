@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 // PROTOTYPE, throw away. Variant B's People page: who has an Account (Owner, Admins, then
 // everyone else) and who doesn't, each with their Invitation for Admins; a Participant without
 // an Account and without an Invitation has Invite on their row. Invite and Add Participant
@@ -17,12 +19,12 @@ const row =
 </script>
 
 <template>
-  <NuxtLayout name="form" title="People" :parent="`/trips/${trip.id}/settings?variant=B`">
+  <NuxtLayout name="form" title="People" :parent="`/trips/${trip.id}/settings`">
     <section>
       <h2 class="section-heading">With an Account</h2>
       <ul class="card divide-y divide-default overflow-hidden">
         <li v-for="person in withAccount" :key="person.participant.id" class="flex">
-          <NuxtLink :to="{ path: `${base}/${person.participant.id}`, query: { variant: 'B' } }" :class="row">
+          <NuxtLink :to="{ path: `${base}/${person.participant.id}`, query: {} }" :class="row">
             <ParticipantAvatar :participant="person.participant" size="md" />
             <span class="min-w-0 flex-1 wrap-anywhere text-highlighted">
               {{ person.participant.name }}
@@ -43,7 +45,7 @@ const row =
       <h2 class="section-heading">Without an Account</h2>
       <ul class="card divide-y divide-default overflow-hidden">
         <li v-for="person in without" :key="person.participant.id" class="flex items-center">
-          <NuxtLink :to="{ path: `${base}/${person.participant.id}`, query: { variant: 'B' } }" :class="row">
+          <NuxtLink :to="{ path: `${base}/${person.participant.id}`, query: {} }" :class="row">
             <ParticipantAvatar :participant="person.participant" size="md" />
             <span class="min-w-0 flex-1">
               <span class="block wrap-anywhere text-highlighted">{{ person.participant.name }}</span>
@@ -57,7 +59,7 @@ const row =
           </NuxtLink>
           <UButton
             v-if="isAdmin && online && !person.invitation"
-            :to="{ path: `${base}/invite`, query: { variant: 'B', for: person.participant.id } }"
+            :to="{ path: `${base}/invite`, query: { for: person.participant.id } }"
             variant="soft"
             size="md"
             icon="i-lucide-send"
@@ -86,9 +88,8 @@ const row =
       </template>
     </UDrawer>
     <PrototypeSheets />
-    <PrototypeSwitcher />
 
-    <template #action>
+    <template v-if="!isReadOnly" #action>
       <div class="flex gap-2">
         <UButton
           :variant="isAdmin ? 'soft' : 'solid'"
@@ -104,7 +105,7 @@ const row =
           icon="i-lucide-send"
           label="Invite"
           :disabled="!online"
-          :to="{ path: `${base}/invite`, query: { variant: 'B' } }"
+          :to="{ path: `${base}/invite`, query: {} }"
           class="flex-1 justify-center"
         />
       </div>

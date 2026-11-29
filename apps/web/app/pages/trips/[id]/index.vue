@@ -22,6 +22,8 @@ watch(
 );
 
 const canAdd = computed(() => trip.value.participants.length > 0);
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
 </script>
 
@@ -49,6 +51,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
       </p>
       <p class="mt-2 max-w-72 text-balance text-muted">{{ $t('expense.emptyHelp') }}</p>
       <UButton
+        v-if="!isReadOnly"
         icon="i-lucide-plus"
         :label="$t('expense.add')"
         :disabled="!canAdd"
@@ -57,6 +60,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         class="mt-8 px-6"
       />
       <UButton
+        v-if="!isReadOnly"
         icon="i-lucide-share-2"
         :label="$t('invite.action')"
         color="neutral"
@@ -67,7 +71,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
     </div>
 
     <!-- While the list is empty, the empty state offers the button instead. -->
-    <template v-if="trip.expenses.length > 0" #action>
+    <template v-if="trip.expenses.length > 0 && !isReadOnly" #action>
       <UButton
         icon="i-lucide-plus"
         :label="$t('expense.addShort')"

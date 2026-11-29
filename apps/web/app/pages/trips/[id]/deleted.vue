@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 import { expenseShares } from '@osi/owe-yeah-domain';
 import { toExpense, type LocalExpense } from '~/sync/local-trip';
 
@@ -97,6 +99,7 @@ useHead({ title: () => t('deleted.title') });
               {{ row.deleted }}
             </span>
             <UButton
+              v-if="!isReadOnly"
               variant="soft"
               :label="$t('deleted.restore')"
               :aria-label="$t('deleted.restoreTitle', { title: row.expense.title })"

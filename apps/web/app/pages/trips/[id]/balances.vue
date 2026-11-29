@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 import {
   balances,
   isSettled,
@@ -152,7 +154,7 @@ const settleNote = computed(() => {
               :claim-id="claim?.id"
               :highlight="highlight"
             >
-              <template v-if="remindable.size > 0" #action="{ suggestion }">
+              <template v-if="remindable.size > 0 && !isReadOnly" #action="{ suggestion }">
                 <RemindButton
                   :by="remindable.get(suggestion.payerId)?.by ?? 'checking'"
                   :debtor="remindable.get(suggestion.payerId)?.debtor ?? '?'"
@@ -203,6 +205,7 @@ const settleNote = computed(() => {
     </section>
 
     <UButton
+      v-if="!isReadOnly"
       :to="`/trips/${trip.id}/repayments/new`"
       icon="i-lucide-plus"
       :label="$t('balances.recordOne')"

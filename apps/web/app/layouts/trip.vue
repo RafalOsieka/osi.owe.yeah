@@ -19,6 +19,23 @@ const syncStatus = computed(() =>
     : t('sync.unsynced', unsynced.value),
 );
 
+// PROTOTYPE (Accounts map, signing in): how the read-only view says so and offers to join
+// (A, a card on top of each tab; B, a bar above the tabs; C, a chip and Join in the header),
+// and how an expired session says to sign in again (A, an amber note on top; B, a strip under
+// the header; C, only in the sync status, which every variant marks amber while expired).
+const prototype = useAccountPrototype();
+const { state: account, isReadOnly } = prototype;
+const variant = computed(() => account.variant);
+const expired = computed(() => account.auth === 'expired');
+const signInAgain = () => (account.signInSheet = true);
+// Variant C opens the read-only Trip with its Join sheet, once.
+onMounted(() => {
+  if (variant.value === 'C' && isReadOnly.value && !account.joinSheetShown) {
+    account.joinSheetShown = true;
+    account.signInSheet = true;
+  }
+});
+
 const tabs = computed(() => {
   const base = `/trips/${trip.value.id}`;
   return [
@@ -35,28 +52,45 @@ const tabs = computed(() => {
   >
     <div class="flex h-14 items-center gap-1 px-2">
       <UButton
+        v-if="!isReadOnly || variant === 'A'"
         icon="i-lucide-chevron-left"
         color="neutral"
         variant="ghost"
         :aria-label="$t('trip.backToMyTrips')"
-        @click="back('/')"
+        @click="isReadOnly ? navigateTo(`/prototype-invitations/${trip.id}`) : back('/')"
       />
+      <span v-else class="w-2" />
       <div class="min-w-0 flex-1 leading-tight">
         <h1 class="truncate text-base font-semibold text-highlighted">{{ trip.name }}</h1>
         <button
           type="button"
           class="block max-w-full cursor-pointer truncate text-[0.8125rem] text-muted hover:text-default"
-          @click="askWhoYouAre"
+          @click="isReadOnly ? undefined : askWhoYouAre()"
         >
-          {{
+          <template v-if="isReadOnly && variant === 'C'">
+            <span class="me-1 inline-flex items-center gap-1 rounded-full bg-elevated px-1.5 font-medium text-default">
+              <UIcon name="i-lucide-eye" class="size-3.5" />Read-only
+            </span>
+            as {{ claim?.name }} · {{ trip.currency }}
+          </template>
+          <template v-else>{{
             $t('trip.subtitle', {
               who: claim ? $t('claim.youAre', { name: claim.name }) : $t('claim.title'),
               currency: trip.currency,
             })
-          }}
+          }}</template>
         </button>
       </div>
       <UButton
+        v-if="isReadOnly && variant === 'C' && account.invitation?.email"
+        size="md"
+        icon="i-lucide-log-in"
+        label="Join"
+        class="me-1"
+        @click="signInAgain"
+      />
+      <UButton
+        v-if="!isReadOnly"
         color="neutral"
         variant="ghost"
         :aria-label="syncStatus"
@@ -66,26 +100,35 @@ const tabs = computed(() => {
       >
         <span class="relative">
           <UIcon
-            :name="needsSync ? 'i-lucide-cloud' : 'i-lucide-cloud-check'"
-            class="block size-5 text-muted"
+            :name="expired ? 'i-lucide-cloud-alert' : needsSync ? 'i-lucide-cloud' : 'i-lucide-cloud-check'"
+            class="block size-5"
+            :class="expired ? 'text-warning' : 'text-muted'"
           />
           <span
-            v-if="needsSync"
+            v-if="needsSync || (expired)"
             class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-warning"
           />
         </span>
       </UButton>
-      <UButton
-        icon="i-lucide-share-2"
-        color="neutral"
-        variant="ghost"
-        :aria-label="$t('invite.action')"
-        @click="invite"
-      />
+<!-- PROTOTYPE: the share icon goes, as the people screen decided. -->
     </div>
     <!-- The sync status opens in the header itself and pushes the page down, so it never
          sits over the list. -->
-    <div v-if="syncOpen" id="sync-status" class="flex gap-3 border-t border-default px-4 py-3">
+    <div
+      v-if="syncOpen && expired"
+      id="sync-status"
+      class="flex gap-3 border-t border-default px-4 py-3"
+    >
+      <UIcon name="i-lucide-cloud-alert" class="mt-0.5 size-5 shrink-0 text-warning" />
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold text-highlighted">Not syncing: you're signed out</p>
+        <p class="mt-0.5 text-sm text-muted">
+          <template v-if="account.unsent > 0">Your {{ account.unsent }} changes stay on this phone. </template>Sign in again to sync.
+        </p>
+        <UButton label="Sign in again" icon="i-lucide-log-in" class="mt-2.5" @click="signInAgain" />
+      </div>
+    </div>
+    <div v-else-if="syncOpen" id="sync-status" class="flex gap-3 border-t border-default px-4 py-3">
       <span class="relative mt-0.5 shrink-0">
         <UIcon
           :name="needsSync ? 'i-lucide-cloud' : 'i-lucide-cloud-check'"
@@ -101,6 +144,7 @@ const tabs = computed(() => {
         </p>
       </div>
     </div>
+    <PrototypeExpiredStrip v-if="expired && variant === 'B'" />
   </header>
   <div
     v-if="pulled > 0 || refreshing"
@@ -118,6 +162,8 @@ const tabs = computed(() => {
   </div>
   <!-- At the end, the last card stops 1rem above the floating action (4rem tabs + 1rem + 3rem). -->
   <main class="px-4 pt-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
+    <PrototypeExpiredNote v-if="expired && variant === 'A'" class="mb-4" />
+    <PrototypeReadOnlyCard v-if="isReadOnly && variant === 'A'" class="mb-4" />
     <TripNotices />
     <slot />
   </main>
@@ -128,6 +174,19 @@ const tabs = computed(() => {
     <div class="pointer-events-auto">
       <slot name="action" />
     </div>
+  </div>
+  <div
+    v-if="isReadOnly && variant === 'B'"
+    class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-120 items-center gap-3 border-t border-default bg-default px-4 py-2.5"
+  >
+    <UIcon name="i-lucide-eye" class="size-5 shrink-0 text-muted" />
+    <p class="min-w-0 flex-1 text-sm leading-snug">
+      <span class="block font-medium text-highlighted">Read-only, as {{ claim?.name }}</span>
+      <span class="block text-muted">
+        {{ account.invitation?.email ? 'Join to add and edit' : 'This link only shows the Trip' }}
+      </span>
+    </p>
+    <UButton v-if="account.invitation?.email" label="Sign in to join" @click="signInAgain" />
   </div>
   <nav
     :aria-label="$t('trip.tabs')"

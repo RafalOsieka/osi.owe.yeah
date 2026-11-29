@@ -22,6 +22,21 @@ useHead({
 });
 
 useAppUpdatePrompt();
+
+// PROTOTYPE (Accounts map, signing in): a signed-out device sees the sign-in screen on every
+// page but the privacy notice, the terms, an Invitation and the Trip it opened read-only; a
+// refused sign-in shows the Allowlist's refusal in its place. The URL stays, so signing in
+// lands on the page that was opened.
+const prototype = useAccountPrototype();
+const route = useRoute();
+const gated = computed(() => {
+  const { state } = prototype;
+  if (state.refused) return true;
+  if (state.auth !== 'signedOut') return false;
+  const path = route.path;
+  if (path === '/privacy' || path === '/terms' || path.startsWith('/prototype-invitations')) return false;
+  return !(state.readOnly && state.invitation && path.startsWith(`/trips/${state.invitation.tripId}`));
+});
 </script>
 
 <template>
@@ -37,7 +52,10 @@ useAppUpdatePrompt();
         class="mx-auto flex min-h-dvh max-w-120 flex-col bg-canvas ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]"
       >
         <TestEnvironmentBanner />
-        <NuxtPage />
+        <PrototypeSignIn v-if="gated" />
+        <NuxtPage v-else />
+        <PrototypeAccountSheets />
+        <PrototypeAccountBar />
       </div>
     </div>
   </UApp>

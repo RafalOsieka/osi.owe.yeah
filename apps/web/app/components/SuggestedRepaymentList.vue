@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 import { roundMoney, type Participant, type SuggestedRepayment } from '@osi/owe-yeah-domain';
 import type { VNode } from 'vue';
 
@@ -108,6 +110,7 @@ watch(
       </span>
       <slot name="action" :suggestion="row.suggestion" />
       <UButton
+        v-if="!isReadOnly"
         :to="row.record"
         :variant="row.yours ? 'solid' : 'soft'"
         :label="$t('balances.record')"

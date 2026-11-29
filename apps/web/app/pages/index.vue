@@ -9,9 +9,9 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 // the install nudge; below, the privacy notice and the terms. A first visit gets a welcome
 // saying what the app does, with "New Trip".
 const { t, locale } = useI18n();
-// PROTOTYPE (Accounts map, people screen): pending Invitations, per `?variant=`.
-const route = useRoute();
-const variant = computed(() => String(route.query.variant ?? 'A'));
+// PROTOTYPE (Accounts map): pending Invitations as the people screen picked (B), and the
+// signed-in Account per the sign-in prototype's variant.
+const prototype = useAccountPrototype();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
 
@@ -89,8 +89,9 @@ useHead({ title: () => t('myTrips.title') });
 <template>
   <NuxtLayout name="default" :title="rows.length > 0 ? $t('myTrips.title') : null">
     <h1 v-if="rows.length === 0" class="sr-only">{{ $t('myTrips.title') }}</h1>
-    <PrototypePendingInvitations :variant="variant" />
-    <PrototypeSwitcher />
+    <PrototypeExpiredNote v-if="prototype.state.auth === 'expired' && prototype.state.variant === 'A'" class="mb-4" />
+    <PrototypeNoLongerIn />
+    <PrototypePendingInvitations variant="B" />
     <!-- Once there are Trips to keep safe: a first visit gets "New Trip" alone. -->
     <template v-if="rows.length > 0">
       <InstallNudge class="mb-3" />
@@ -186,7 +187,8 @@ useHead({ title: () => t('myTrips.title') });
         class="mt-8 px-6"
       />
     </div>
-    <LegalLinks class="mt-auto pt-10" />
+    <PrototypeAccountCard v-if="prototype.state.variant === 'C'" class="mt-auto pt-10" />
+    <LegalLinks :class="prototype.state.variant === 'C' ? 'pt-4' : 'mt-auto pt-10'" />
 
     <template v-if="rows.length > 0" #action>
       <UButton

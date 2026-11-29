@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// PROTOTYPE (Accounts map): read-only through an Invitation hides every edit control.
+const { isReadOnly } = useAccountPrototype();
 import type { PersonAction } from '~/composables/usePeoplePrototype';
 
 // PROTOTYPE, throw away. Variant B's page for one person: who they are, their name, their
@@ -28,7 +30,7 @@ function act(action: PersonAction): void {
   if (action.form) {
     router.push({
       path: `${base.value}/invite`,
-      query: { variant: 'B', for: person.value.participant.id, ...(action.form === 'email' && { email: '1' }) },
+      query: { for: person.value.participant.id, ...(action.form === 'email' && { email: '1' }) },
     });
     return;
   }
@@ -54,7 +56,7 @@ const row =
   <NuxtLayout
     name="form"
     :title="person?.participant.name ?? 'Participant'"
-    :parent="`${base}?variant=B`"
+    :parent="`${base}`"
     title-hidden
   >
     <template v-if="person">
@@ -70,7 +72,7 @@ const row =
         </p>
       </div>
 
-      <div class="card p-4">
+      <div v-if="!isReadOnly" class="card p-4">
         <ParticipantNameForm
           :key="person.participant.id"
           :name="person.participant.name"
@@ -155,7 +157,7 @@ const row =
         </div>
       </section>
 
-      <div v-if="dangerActions.length > 0" class="card mt-7 divide-y divide-default overflow-hidden">
+      <div v-if="dangerActions.length > 0 && !isReadOnly" class="card mt-7 divide-y divide-default overflow-hidden">
         <button
           v-for="item in dangerActions"
           :key="item.id"
@@ -169,11 +171,10 @@ const row =
           <UIcon v-else name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
       </div>
-      <p v-if="!person.account && statusOf(person) && !isAdmin" class="mt-3 px-4 text-sm text-muted">
+      <p v-if="!person.account && statusOf(person) && !isAdmin && !isReadOnly" class="mt-3 px-4 text-sm text-muted">
         An Admin can invite {{ person.participant.name }} to join with an Account.
       </p>
     </template>
     <PrototypeSheets />
-    <PrototypeSwitcher />
   </NuxtLayout>
 </template>
