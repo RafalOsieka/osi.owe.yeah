@@ -18,7 +18,8 @@ const SIGN_IN_MAX_AGE_S = 10 * 60;
 
 /**
  * A cookie's name and attributes: HttpOnly, `Secure` and `__Host-` prefixed, so no other host
- * of the domain can set it; neither over the plain http of the ui suite (`insecureCookies`).
+ * of the domain can set it; neither over plain http, in development and the ui suite
+ * (`insecureCookies`).
  * `sameSite`: `strict` for the session, so no other site's request carries it (with the CSRF
  * check, `server/middleware/csrf.ts`); `lax` for a sign-in, as the provider's redirect back is
  * a navigation from another site.
@@ -29,11 +30,18 @@ function cookie(name: string, sameSite: 'strict' | 'lax') {
   return { name: secure ? `__Host-${name}` : name, options };
 }
 
-/** Gives the device a new session's cookie, which lasts as long as the session. */
-export function setSessionCookie(event: RequestEvent, { token, expiresAt }: NewSession): void {
+/** Gives the device a session's cookie, which lasts as long as the session. */
+function setSessionCookie(event: RequestEvent, { token, expiresAt }: NewSession): void {
   const { name, options } = cookie(SESSION_COOKIE, 'strict');
   const maxAge = Math.round((expiresAt.getTime() - Date.now()) / 1000);
   setCookie(event, name, token, { ...options, maxAge });
+}
+
+/** Signs the device in with a new session, ending the one its cookie named before, if any. */
+export async function startSession(event: RequestEvent, session: NewSession): Promise<void> {
+  const previous = getCookie(event, cookie(SESSION_COOKIE, 'strict').name);
+  if (previous) await accounts().signOut(previous);
+  setSessionCookie(event, session);
 }
 
 /**

@@ -54,7 +54,10 @@ async function check(): Promise<void> {
   refusal.value = refusalIn(opened.hash);
   if (refusal.value) await router.replace({ path: opened.path, query: opened.query });
 
-  const response = await syncApi.raw('/api/me', { ignoreResponseError: true }).catch(() => null);
+  // A connection that hangs counts as none, so a first open isn't blank for minutes.
+  const response = await syncApi
+    .raw('/api/me', { ignoreResponseError: true, timeout: 10_000 })
+    .catch(() => null);
   if (response?.status === 401) {
     localStorage.removeItem(SIGNED_IN_KEY);
     status.value = 'signedOut';

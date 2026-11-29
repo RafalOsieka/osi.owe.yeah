@@ -1,10 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
+import { z } from 'zod';
 import type { Database } from '../db/client';
 import { accounts, allowlist, sessions } from '../db/schema';
 import type { VerifiedIdentity } from './identity';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// What the database throws for an Account whose email another Account has.
+const emailTakenError = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint_name: z.literal('accounts_email_unique'),
+  }),
+});
 
 /** How long a session lasts unused: it slides for as long as it is used (ADR 0007). */
 export const SESSION_LIFETIME_MS = 180 * DAY_MS;
@@ -29,43 +38,59 @@ export type Session = { accountId: string; expiresAt: Date; slid: boolean };
  * a sign-in comes to it as a verified identity.
  */
 export function createAccounts(db: Database) {
+  /** `signIn`'s transaction, which throws on a unique constraint it violates. */
+  function signInOnce(identity: VerifiedIdentity): Promise<NewSession | 'notAllowed'> {
+    const { issuer, subject, email, name } = identity;
+    const now = new Date();
+    return db.transaction(async (tx) => {
+      const [existing] = await tx
+        .update(accounts)
+        .set({ email, name, lastSignedInAt: now })
+        .where(and(eq(accounts.issuer, issuer), eq(accounts.subject, subject)))
+        .returning({ id: accounts.id });
+      let accountId = existing?.id;
+      if (!accountId) {
+        const [allowed] = await tx.select().from(allowlist).where(eq(allowlist.email, email));
+        if (!allowed) return 'notAllowed';
+        // A first sign-in of the same person on another device at once may have created it.
+        const [created] = await tx
+          .insert(accounts)
+          .values({ issuer, subject, email, name, createdAt: now, lastSignedInAt: now })
+          .onConflictDoUpdate({
+            target: [accounts.issuer, accounts.subject],
+            set: { email, name, lastSignedInAt: now },
+          })
+          .returning({ id: accounts.id });
+        // SAFETY: an insert that updates on conflict returns its row or throws.
+        accountId = created!.id;
+      }
+      const token = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
+      await tx.insert(sessions).values({
+        tokenHash: hashSessionToken(token),
+        accountId,
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt,
+      });
+      return { token, expiresAt };
+    });
+  }
+
   return {
     /**
      * Completes a sign-in: the identity's Account, its email and name refreshed, or a new one
-     * when the Allowlist has its email, and a new session for it. `notAllowed` stores nothing:
-     * no Account and no session.
+     * when the Allowlist has its email, and a new session for it. Refused, it stores nothing,
+     * no Account and no session: `notAllowed`, or `emailTaken` when another Account has the
+     * email (ADR 0007: sign-ins are never joined by email).
      */
-    async signIn(identity: VerifiedIdentity): Promise<NewSession | 'notAllowed'> {
-      const { issuer, subject, email, name } = identity;
-      const now = new Date();
-      return db.transaction(async (tx) => {
-        const [existing] = await tx
-          .update(accounts)
-          .set({ email, name, lastSignedInAt: now })
-          .where(and(eq(accounts.issuer, issuer), eq(accounts.subject, subject)))
-          .returning({ id: accounts.id });
-        let accountId = existing?.id;
-        if (!accountId) {
-          const [allowed] = await tx.select().from(allowlist).where(eq(allowlist.email, email));
-          if (!allowed) return 'notAllowed';
-          const [created] = await tx
-            .insert(accounts)
-            .values({ issuer, subject, email, name, createdAt: now, lastSignedInAt: now })
-            .returning({ id: accounts.id });
-          // SAFETY: an insert without a conflict clause returns its row or throws.
-          accountId = created!.id;
-        }
-        const token = randomBytes(32).toString('base64url');
-        const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
-        await tx.insert(sessions).values({
-          tokenHash: hashSessionToken(token),
-          accountId,
-          createdAt: now,
-          lastSeenAt: now,
-          expiresAt,
-        });
-        return { token, expiresAt };
-      });
+    async signIn(identity: VerifiedIdentity): Promise<NewSession | 'notAllowed' | 'emailTaken'> {
+      try {
+        return await signInOnce(identity);
+      } catch (error) {
+        if (emailTakenError.safeParse(error).success) return 'emailTaken';
+        throw error;
+      }
     },
 
     /**

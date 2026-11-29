@@ -12,7 +12,7 @@ async function signInAs(context: BrowserContext, person: Person): Promise<void> 
   await context.addCookies([{ ...personCookie(person), url: `http://127.0.0.1:${UI_OIDC_PORT}` }]);
 }
 
-test('a Trip link opened signed out shows the sign-in screen, and signing in lands on the Trip', async ({
+test('a Trip link opened signed out shows the sign-in screen, and signing in lands on the Trip @webkit', async ({
   page,
   request,
 }) => {
@@ -43,7 +43,7 @@ test('a Trip link opened signed out shows the sign-in screen, and signing in lan
   await expect(page.getByRole('link', { name: 'New Trip' })).toBeVisible();
 });
 
-test('offline, signing in is disabled and says it needs a connection', async ({
+test('offline, signing in is disabled and says it needs a connection @webkit', async ({
   page,
   context,
 }) => {

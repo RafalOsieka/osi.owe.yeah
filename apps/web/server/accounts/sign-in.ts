@@ -36,7 +36,10 @@ export function returnPath(value: string): string {
   if (!value.startsWith('/')) return '/';
   const base = 'http://app.invalid';
   const url = new URL(value, base);
-  return url.origin === base ? `${url.pathname}${url.search}` : '/';
+  // Dot segments resolve after the origin is taken: `/.//evil.example` keeps it, yet comes
+  // back as `//evil.example`, another site's address.
+  if (url.origin !== base || url.pathname.startsWith('//')) return '/';
+  return `${url.pathname}${url.search}`;
 }
 
 /**
@@ -83,8 +86,9 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
     },
 
     /**
-     * Starts a sign-in with `provider`: the provider's address to send the browser to, and
-     * what the callback needs to check it, which the browser keeps meanwhile.
+     * Starts a sign-in with `provider` that returns to `returnTo`, a path of the app
+     * (`returnPath`): the provider's address to send the browser to, and what the callback
+     * needs to check it, which the browser keeps meanwhile.
      */
     async start(
       provider: Provider,
@@ -95,7 +99,7 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
         state: client.randomState(),
         nonce: client.randomNonce(),
         verifier: client.randomPKCECodeVerifier(),
-        returnTo: returnPath(returnTo),
+        returnTo,
       };
       const url = client.buildAuthorizationUrl(config, {
         redirect_uri: redirectUri(provider),

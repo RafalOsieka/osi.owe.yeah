@@ -42,10 +42,10 @@ const SIGN_IN_COOKIE = '__Host-owe-yeah-sign-in';
 
 /**
  * A browser's sign-in from its start to its callback, starting with `query` and the callback
- * reached with the stand-in's answer changed by `tamper`: the start's response, and the
- * callback's.
+ * reached with the stand-in's answer changed by `tamper`, on a browser with the `session`
+ * cookie if given: the start's response, and the callback's.
  */
-async function signIn(query = '', tamper = (callback: URL) => callback) {
+async function signIn(query = '', tamper = (callback: URL) => callback, session?: string) {
   const start = await fetch(`/auth/google${query}`, { redirect: 'manual' });
   const signInCookie = setCookieOf(start, SIGN_IN_COOKIE);
   const authorize = await globalThis.fetch(start.headers.get('location') ?? '', {
@@ -54,7 +54,9 @@ async function signIn(query = '', tamper = (callback: URL) => callback) {
   const callback = tamper(new URL(authorize.headers.get('location') ?? ''));
   const back = await fetch(`${callback.pathname}${callback.search}`, {
     redirect: 'manual',
-    headers: signInCookie ? { cookie: sentBack(signInCookie) } : {},
+    headers: {
+      cookie: [signInCookie && sentBack(signInCookie), session].filter(Boolean).join('; '),
+    },
   });
   return { start, signInCookie, callback, back };
 }
@@ -194,6 +196,15 @@ describeApi('Signing in', () => {
   it('says who is signed in only with a live session', async () => {
     expect((await me()).status).toBe(401);
     expect((await me(`${SESSION_COOKIE}=not-a-session`)).status).toBe(401);
+  });
+
+  it('signing in again on a device ends the session it had', async () => {
+    const before = await sessionCookie();
+
+    const { back } = await signIn('', undefined, before);
+
+    expect((await me(before)).status).toBe(401);
+    expect((await me(sentBack(setCookieOf(back, SESSION_COOKIE)!))).status).toBe(200);
   });
 
   it('signs out: ends the session and deletes its cookie', async () => {

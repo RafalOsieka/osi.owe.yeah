@@ -31,7 +31,9 @@ describeDb('Accounts', () => {
   /** Signs in, expecting the sign-in to be let in, and returns its session's token. */
   async function signedIn(identity: VerifiedIdentity): Promise<string> {
     const signIn = await createAccounts(db()).signIn(identity);
-    if (signIn === 'notAllowed') throw new Error(`${identity.email} was not let in`);
+    if (signIn === 'notAllowed' || signIn === 'emailTaken') {
+      throw new Error(`${identity.email} was refused: ${signIn}`);
+    }
     return signIn.token;
   }
 
@@ -80,6 +82,21 @@ describeDb('Accounts', () => {
       email: 'ola.kowalska@gmail.com',
       name: 'Ola Kowalska',
     });
+  });
+
+  it('refuses a sign-in whose email another Account has, storing nothing, and never joins them', async () => {
+    const ewa = { ...kasia, subject: 'ewa', email: 'ewa@gmail.com', name: 'Ewa' };
+    await allow(ewa.email);
+    const accountsOf = createAccounts(db());
+    const first = await accountsOf.session(await signedIn(ewa));
+    const sessionsBefore = await db().$count(sessions);
+
+    // The address went to someone else, who signs in under another subject.
+    const other = { ...ewa, subject: 'ewa-again', name: 'Ewa Nowak' };
+    expect(await accountsOf.signIn(other)).toBe('emailTaken');
+
+    expect(await db().$count(sessions)).toBe(sessionsBefore);
+    expect(await accountsOf.account(first!.accountId)).toMatchObject({ name: 'Ewa' });
   });
 
   it('keeps a session per sign-in, and signing out ends only its own', async () => {
