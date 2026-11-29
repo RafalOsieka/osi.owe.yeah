@@ -75,11 +75,13 @@ services:
       NUXT_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # A test environment, whose data may be wiped, says so in a banner on every screen (#105).
       NUXT_TEST_ENVIRONMENT: ${TEST_ENVIRONMENT:-false}
-      # Signing in (ADR 0007): the public origin Google returns to, and Google's OAuth client.
-      # The app refuses to start without them.
+      # Signing in (ADR 0007): the public origin the providers return to, Google's OAuth client
+      # and Microsoft's app registration. The stack refuses to start without them.
       NUXT_ORIGIN: ${ORIGIN:?ORIGIN is required}
       NUXT_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
       NUXT_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
+      NUXT_MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:?MICROSOFT_CLIENT_ID is required}
+      NUXT_MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:?MICROSOFT_CLIENT_SECRET is required}
     # Healthy once `/healthz` answers, which takes the database answering too. The image
     # holds only Node, so Node's own fetch asks.
     healthcheck:

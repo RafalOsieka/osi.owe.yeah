@@ -9,6 +9,10 @@ const describeDb = describeWithDocker();
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** The issuer of personal Microsoft accounts, as an Account keeps it. */
+const microsoftIssuer =
+  'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0';
+
 /** Kasia, signing in with Google. */
 const kasia: VerifiedIdentity = {
   issuer: 'https://accounts.google.com',
@@ -31,8 +35,8 @@ describeDb('Accounts', () => {
   /** Signs in, expecting the sign-in to be let in, and returns its session's token. */
   async function signedIn(identity: VerifiedIdentity): Promise<string> {
     const signIn = await createAccounts(db()).signIn(identity);
-    if (signIn === 'notAllowed' || signIn === 'emailTaken') {
-      throw new Error(`${identity.email} was refused: ${signIn}`);
+    if (signIn === 'notAllowed' || 'emailTakenBy' in signIn) {
+      throw new Error(`${identity.email} was refused: ${JSON.stringify(signIn)}`);
     }
     return signIn.token;
   }
@@ -84,19 +88,48 @@ describeDb('Accounts', () => {
     });
   });
 
-  it('refuses a sign-in whose email another Account has, storing nothing, and never joins them', async () => {
+  it('refuses a sign-in whose email another Account has, naming its issuer, storing nothing, and never joins them', async () => {
     const ewa = { ...kasia, subject: 'ewa', email: 'ewa@gmail.com', name: 'Ewa' };
     await allow(ewa.email);
     const accountsOf = createAccounts(db());
     const first = await accountsOf.session(await signedIn(ewa));
+    const stored = async () => ({
+      accounts: await db().$count(accounts),
+      sessions: await db().$count(sessions),
+    });
+    const before = await stored();
+
+    // The same address, signing in with Microsoft.
+    const other = { ...ewa, issuer: microsoftIssuer, subject: 'ewa-oid', name: 'Ewa Nowak' };
+    expect(await accountsOf.signIn(other)).toEqual({ emailTakenBy: kasia.issuer });
+
+    expect(await stored()).toEqual(before);
+    expect(await accountsOf.account(first!.accountId)).toMatchObject({ name: 'Ewa' });
+  });
+
+  it("refuses an existing Account's sign-in whose refreshed email another Account has, keeping it as it was", async () => {
+    const zosia = { ...kasia, subject: 'zosia', email: 'zosia@gmail.com', name: 'Zosia' };
+    const zosiaAtMicrosoft = {
+      issuer: microsoftIssuer,
+      subject: 'zosia-oid',
+      email: 'zosia@outlook.com',
+      name: 'Zosia',
+    };
+    await allow(zosia.email, zosiaAtMicrosoft.email);
+    const accountsOf = createAccounts(db());
+    await signedIn(zosia);
+    const atMicrosoft = await accountsOf.session(await signedIn(zosiaAtMicrosoft));
     const sessionsBefore = await db().$count(sessions);
 
-    // The address went to someone else, who signs in under another subject.
-    const other = { ...ewa, subject: 'ewa-again', name: 'Ewa Nowak' };
-    expect(await accountsOf.signIn(other)).toBe('emailTaken');
+    // Microsoft now says her email is the one her Google Account has.
+    const refreshed = { ...zosiaAtMicrosoft, email: zosia.email, name: 'Zosia Nowak' };
+    expect(await accountsOf.signIn(refreshed)).toEqual({ emailTakenBy: kasia.issuer });
 
     expect(await db().$count(sessions)).toBe(sessionsBefore);
-    expect(await accountsOf.account(first!.accountId)).toMatchObject({ name: 'Ewa' });
+    expect(await accountsOf.account(atMicrosoft!.accountId)).toMatchObject({
+      email: 'zosia@outlook.com',
+      name: 'Zosia',
+    });
   });
 
   it('keeps a session per sign-in, and signing out ends only its own', async () => {

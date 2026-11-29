@@ -1,6 +1,6 @@
 # osi.owe.yeah
 
-Owe Yeah is an offline-first, phone-first web app that tracks a travelling group's shared expenses and works out who owes whom. People sign in to an Account with Google (ADR 0007), and a Trip still opens through its secret Trip link (ADR 0001). Devices keep whole Trips in IndexedDB and sync through the app's own protocol on top of PostgreSQL (ADR 0002).
+Owe Yeah is an offline-first, phone-first web app that tracks a travelling group's shared expenses and works out who owes whom. People sign in to an Account with Google or a personal Microsoft account (ADR 0007), and a Trip still opens through its secret Trip link (ADR 0001). Devices keep whole Trips in IndexedDB and sync through the app's own protocol on top of PostgreSQL (ADR 0002).
 
 The MVP (spec #19) is built and in use on the test instance, so changes extend a live app: devices already hold Trips and queued changes, and the database holds their data (see [Device store and sync schema](#device-store-and-sync-schema) and [Database](#database)). New features are planned as a spec or a wayfinder map in GitHub Issues. `ROADMAP.md` lists the ideas not yet picked up: when a map or spec postpones a topic, add it there, and move it when the topic is picked up or ships.
 
@@ -57,7 +57,7 @@ vp run dev:oidc                            # the stand-in sign-in provider; keep
 vp run dev                                 # http://localhost:3000
 ```
 
-In development the app signs in through the stand-in OIDC provider (`vp run dev:oidc`), never Google: `nuxt.config.ts` defaults to it.
+In development the app signs in through the stand-in OIDC provider (`vp run dev:oidc`), never Google or Microsoft: `nuxt.config.ts` points both at it.
 
 `vp` downloads the Node (26) and pnpm (12) versions pinned in `package.json` `devEngines`. Use `vp`/`pnpm`, never `npm` or `npx` (they trip the Node engine check). Run workspace scripts with `vp run <script>` from the root, or `pnpm --filter <package> run <script>`.
 

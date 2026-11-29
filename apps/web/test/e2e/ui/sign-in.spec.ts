@@ -1,5 +1,5 @@
 import type { BrowserContext } from '@playwright/test';
-import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
 import { SIGNED_OUT } from '../harness/signed-in';
 import { expect, test, tripLinkFor } from './fixtures';
 
@@ -28,6 +28,7 @@ test('a Trip link opened signed out shows the sign-in screen, and signing in lan
     'No password: sign in with an account you already have. Your Trips follow you to every device.',
   );
   await expect(page).toHaveURL(link);
+  await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeVisible();
   await main.getByRole('link', { name: 'Continue with Google' }).click();
 
   // Back on the Trip, joined by its link's token, which the address then loses.
@@ -52,14 +53,17 @@ test('offline, signing in is disabled and says it needs a connection @webkit', a
   await context.setOffline(true);
   await page.reload();
 
-  const button = page.getByRole('button', { name: 'Continue with Google' });
-  await expect(button).toBeDisabled();
+  for (const name of ['Continue with Google', 'Continue with Microsoft']) {
+    await expect(page.getByRole('button', { name })).toBeDisabled();
+  }
   await expect(page.getByRole('note')).toHaveText(
     "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
   );
 
   await context.setOffline(false);
-  await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeEnabled();
+  for (const name of ['Continue with Google', 'Continue with Microsoft']) {
+    await expect(page.getByRole('link', { name })).toBeEnabled();
+  }
   await expect(page.getByRole('note')).toBeHidden();
 });
 
@@ -99,8 +103,50 @@ test("an email not on the Allowlist can't create an Account, and another account
 
   // The default person is on the Allowlist.
   await context.clearCookies({ domain: '127.0.0.1' });
-  await main.getByRole('link', { name: 'Sign in with another account' }).click();
+  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await main.getByRole('link', { name: 'Continue with Google' }).click();
   await expect(page.getByLabel('Trip name')).toBeVisible();
+});
+
+test('a sign-in whose email another Account has names the provider to sign in with instead', async ({
+  page,
+  context,
+}) => {
+  // The default person's email, which their Google Account has, at Microsoft.
+  await signInAs(context, { ...DEFAULT_PERSON, looksLike: 'microsoft', subject: 'alex-oid' });
+  await page.goto('/trips/new');
+
+  await page.getByRole('link', { name: 'Continue with Microsoft' }).click();
+
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: 'This email already has an Account' }),
+  ).toBeVisible();
+  await expect(main).toContainText(
+    'alex@example.com already signs in with Google. Sign in with Google instead.',
+  );
+  await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeHidden();
+  await expect(page).toHaveURL('/trips/new');
+  expect(await context.cookies('http://localhost:3100')).toEqual([]);
+
+  await context.clearCookies({ domain: '127.0.0.1' });
+  await main.getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(page.getByLabel('Trip name')).toBeVisible();
+});
+
+test('a sign-in the rate limiter stopped lands back on the sign-in screen, saying so', async ({
+  page,
+}) => {
+  // As the server's error handler returns it: the limiter is off in this suite.
+  await page.goto('/trips/new#refused=rateLimited');
+
+  const main = page.getByRole('main');
+  await expect(main.getByRole('note')).toHaveText(
+    'Too many sign-ins from this network. Try again in a few minutes.',
+  );
+  await expect(main.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeVisible();
+  await expect(page).toHaveURL('/trips/new');
 });
 
 test('the privacy notice and the terms open without signing in', async ({ page }) => {

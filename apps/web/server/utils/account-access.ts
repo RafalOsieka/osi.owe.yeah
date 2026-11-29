@@ -1,7 +1,9 @@
+import type { SignInRefusal } from '@osi/owe-yeah-domain';
 import {
   createError,
   deleteCookie,
   getCookie,
+  sendRedirect,
   setCookie,
   useRuntimeConfig,
   type RequestEvent,
@@ -82,4 +84,12 @@ export function takePendingSignIn(event: RequestEvent): PendingSignIn | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Sends the browser back to `returnTo`, a path of the app, saying why its sign-in was refused
+ * in the fragment, which reaches no server log.
+ */
+export function refuseSignIn(event: RequestEvent, returnTo: string, refusal: SignInRefusal) {
+  return sendRedirect(event, `${returnTo}#${new URLSearchParams(refusal)}`, 302);
 }

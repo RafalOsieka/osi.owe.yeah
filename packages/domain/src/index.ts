@@ -151,5 +151,5 @@ export type {
 } from './push.ts';
 export { environmentResponseSchema } from './environment.ts';
 export type { EnvironmentResponse } from './environment.ts';
-export { signInRefusalSchema } from './sign-in.ts';
-export type { SignInRefusal } from './sign-in.ts';
+export { PROVIDERS, providersResponseSchema, signInRefusalSchema } from './sign-in.ts';
+export type { Provider, ProvidersResponse, SignInRefusal } from './sign-in.ts';

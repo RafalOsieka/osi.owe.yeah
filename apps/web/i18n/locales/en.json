@@ -37,9 +37,10 @@
   },
   "signIn": {
     "help": "Add what everyone paid and see who owes whom. It works offline too.",
-    "continueWithGoogle": "Continue with Google",
+    "continueWith": "Continue with {provider}",
     "noPassword": "No password: sign in with an account you already have. Your Trips follow you to every device.",
     "offline": "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
+    "rateLimited": "Too many sign-ins from this network. Try again in a few minutes.",
     "anotherAccount": "Sign in with another account",
     "notAllowed": {
       "title": "This email can't create an Account yet",
@@ -47,9 +48,17 @@
       "contact": "To be added, write to {email}. {privacy}",
       "privacy": "How we use your email"
     },
+    "emailTaken": {
+      "title": "This email already has an Account",
+      "body": "{email} already signs in with {provider}. Sign in with {provider} instead."
+    },
     "noVerifiedEmail": {
       "title": "This account has no verified email",
       "body": "Owe Yeah needs an email your account's provider has verified. Nothing was saved."
+    },
+    "workAccount": {
+      "title": "Work and school accounts can't sign in yet",
+      "body": "Owe Yeah takes personal Microsoft accounts, such as outlook.com or hotmail.com, for now. Nothing was saved."
     }
   },
   "trip": {

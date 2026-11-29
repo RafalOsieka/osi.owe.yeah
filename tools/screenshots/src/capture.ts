@@ -52,12 +52,22 @@ type Shots = keyof typeof SHOTS;
 const SCREENS = {
   'a00-sign-in': [
     'Sign in',
-    "What a signed-out device shows on every page but the privacy notice and the terms: My Trips' welcome with Continue with Google.",
+    "What a signed-out device shows on every page but the privacy notice and the terms: My Trips' welcome with a button per provider.",
     'both',
   ],
   'a00-sign-in-refused': [
     'Sign in, refused',
     "A sign-in with an email the Allowlist doesn't have: nothing was saved, another account can sign in, or write to be added.",
+    'light',
+  ],
+  'a00-sign-in-email-taken': [
+    'Sign in, email taken',
+    'A sign-in whose email another Account has: it names the provider that Account signs in with.',
+    'light',
+  ],
+  'a00-sign-in-rate-limited': [
+    'Sign in, rate limited',
+    'A sign-in the rate limiter stopped: the sign-in screen, under a note to try again later.',
     'light',
   ],
   'a01-my-trips-empty': [
@@ -826,6 +836,12 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await go(`${base}/trips/new#refused=notAllowed&email=kasia.nowak%40o2.pl`);
     await page.getByText("This email can't create an Account yet").waitFor();
     await snap('a00-sign-in-refused');
+    await go(`${base}/trips#refused=emailTaken&email=kasia.nowak%40gmail.com&provider=google`);
+    await page.getByText('This email already has an Account').waitFor();
+    await snap('a00-sign-in-email-taken');
+    await go(`${base}/trips/new?again#refused=rateLimited`);
+    await page.getByText('Too many sign-ins from this network').waitFor();
+    await snap('a00-sign-in-rate-limited');
     await context.close();
   }
 

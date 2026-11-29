@@ -37,9 +37,10 @@
   },
   "signIn": {
     "help": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
-    "continueWithGoogle": "Kontynuuj z Google",
+    "continueWith": "Kontynuuj z {provider}",
     "noPassword": "Bez hasła: użyj konta, które już masz. Twoje podróże są z tobą na każdym urządzeniu.",
     "offline": "Do wejścia potrzebne jest połączenie. Potem Owe Yeah działa też offline.",
+    "rateLimited": "Zbyt wiele prób z tej sieci. Spróbuj ponownie za kilka minut.",
     "anotherAccount": "Użyj innego konta",
     "notAllowed": {
       "title": "Z tym adresem nie można jeszcze założyć konta",
@@ -47,9 +48,17 @@
       "contact": "Aby dołączyć, napisz na {email}. {privacy}",
       "privacy": "Jak używamy twojego adresu"
     },
+    "emailTaken": {
+      "title": "Ten adres ma już konto",
+      "body": "Adres {email} służy już do wejścia przez {provider}. Wejdź przez {provider}."
+    },
     "noVerifiedEmail": {
       "title": "To konto nie ma potwierdzonego adresu e-mail",
       "body": "Owe Yeah potrzebuje adresu e-mail potwierdzonego przez dostawcę konta. Nic nie zostało zapisane."
+    },
+    "workAccount": {
+      "title": "Konta służbowe i szkolne nie mogą jeszcze wejść",
+      "body": "Na razie Owe Yeah przyjmuje osobiste konta Microsoft, np. outlook.com lub hotmail.com. Nic nie zostało zapisane."
     }
   },
   "trip": {

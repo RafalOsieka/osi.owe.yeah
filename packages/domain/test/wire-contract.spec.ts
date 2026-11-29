@@ -9,6 +9,7 @@ import {
   pullResponseSchema,
   pushEnvelopeSchema,
   pushKeyResponseSchema,
+  providersResponseSchema,
   pushResponseSchema,
   rateLookupSchema,
   rateQuerySchema,
@@ -67,6 +68,7 @@ describe('the wire contract', () => {
         reminderRefusal: reminderRefusalSchema,
         vapidKey: pushKeyResponseSchema,
         environment: environmentResponseSchema,
+        providers: providersResponseSchema,
         webPush: pushMessageSchema,
       }),
     }).toMatchSnapshot();

@@ -1,6 +1,7 @@
+import { PROVIDERS, type Provider } from '@osi/owe-yeah-domain';
 import * as client from 'openid-client';
 import { z } from 'zod';
-import { PROVIDERS, verifiedIdentity, type Provider, type VerifiedIdentity } from './identity';
+import { verifiedIdentity, type IdentityRefusal, type VerifiedIdentity } from './identity';
 
 /** A provider's registration of this app: its OAuth client, and its issuer's address. */
 export type ProviderSettings = { clientId: string; clientSecret: string; issuer: string };
@@ -52,7 +53,9 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
     (provider) => providers[provider].clientId && providers[provider].clientSecret,
   );
   if (configured.length === 0) {
-    throw new Error('No sign-in provider is configured: set NUXT_GOOGLE_CLIENT_ID and its secret');
+    throw new Error(
+      'No sign-in provider is configured: set NUXT_GOOGLE_CLIENT_ID or NUXT_MICROSOFT_CLIENT_ID, and its secret',
+    );
   }
   if (!URL.canParse(origin) || new URL(origin).origin !== origin) {
     throw new Error(`NUXT_ORIGIN must be the app's public origin, e.g. https://example.com`);
@@ -80,6 +83,9 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
   const redirectUri = (provider: Provider) => `${origin}/auth/${provider}/callback`;
 
   return {
+    /** The providers this server offers: those configured with a client id and secret. */
+    providers: configured,
+
     /** Whether `name` is a provider this server offers. */
     offers(name: string | undefined): name is Provider {
       return configured.some((provider) => provider === name);
@@ -116,15 +122,15 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
 
     /**
      * Completes a sign-in at its callback, whose query is `search`: exchanges the code and
-     * validates the ID token against what `pending` kept. The verified identity it names, or
-     * `noVerifiedEmail`. Throws for a sign-in that failed or was cancelled at the provider,
+     * validates the ID token against what `pending` kept. The verified identity it names, or why
+     * it names none (`verifiedIdentity`). Throws for a sign-in that failed or was cancelled at the provider,
      * or that doesn't match `pending`.
      */
     async complete(
       provider: Provider,
       search: string,
       pending: PendingSignIn,
-    ): Promise<VerifiedIdentity | 'noVerifiedEmail'> {
+    ): Promise<VerifiedIdentity | IdentityRefusal> {
       const config = await configuration(provider);
       const tokens = await client.authorizationCodeGrant(
         config,

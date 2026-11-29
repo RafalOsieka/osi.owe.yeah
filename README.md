@@ -16,14 +16,14 @@
 
 </div>
 
-Owe Yeah is a phone-first web app for a group of people travelling together. Everyone records what they paid and who it was for, and the app works out each person's Balance and the fewest Repayments that settle the Trip. People sign in with their Google account, whoever has a Trip link can join that Trip, and the app keeps working offline.
+Owe Yeah is a phone-first web app for a group of people travelling together. Everyone records what they paid and who it was for, and the app works out each person's Balance and the fewest Repayments that settle the Trip. People sign in with their Google or personal Microsoft account, whoever has a Trip link can join that Trip, and the app keeps working offline.
 
 > [!NOTE]
 > The MVP is complete: everything in the [MVP spec](https://github.com/RafalOsieka/osi.owe.yeah/issues/19) is built and runs on the test instance at [owe-yeah-test.osieka.dev](https://owe-yeah-test.osieka.dev). It is a test environment, so its data can be wiped at any time. New features build on it from here.
 
 ## Features
 
-- **No password.** People sign in with their Google account, and only emails on the Allowlist can create an Account while the app is being tested. A Trip is shared by its secret link or QR code. Each person picks which Participant they are on their device.
+- **No password.** People sign in with their Google or personal Microsoft account, and only emails on the Allowlist can create an Account while the app is being tested. A Trip is shared by its secret link or QR code. Each person picks which Participant they are on their device.
 - **Expenses your way.** Enter a single amount, or itemise a Receipt line by line, split Even, by Units or by exact Amounts, with discounts, Deposits and Deposit refunds.
 - **Several payers.** Contributions such as a cash tip sit next to the Main payer, and money received comes in as Income.
 - **Any currency.** Foreign Expenses convert to the Trip currency at the day's rate, looked up automatically, or at a Manual rate you type in.
@@ -57,7 +57,7 @@ vp run db:migrate                          # apply the committed migrations
 # let the stand-in sign-in provider's person (alex@example.com) create an Account
 docker compose -f compose.dev.yml exec -T db psql -U postgres -d owe_yeah \
   -v email=alex@example.com < deploy/osieka-dev/requests/allow.sql
-vp run dev:oidc                            # stand-in for Google, keep it running
+vp run dev:oidc                            # stand-in for Google and Microsoft, keep it running
 vp run dev                                 # web app on http://localhost:3000
 ```
 
@@ -108,7 +108,7 @@ docker build --target runtime  -t owe-yeah .
 docker build --target migrator -t owe-yeah-migrator .
 ```
 
-The app needs its public origin and a Google OAuth client (`NUXT_ORIGIN`, `NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`; the redirect URI is `<origin>/auth/google/callback`), and refuses to start without them. `nuxt.config.ts` lists every setting.
+The app needs its public origin (`NUXT_ORIGIN`) and at least one sign-in provider, and refuses to start without them: a Google OAuth client (`NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`; the redirect URI is `<origin>/auth/google/callback`) or a Microsoft app registration for personal accounts (`NUXT_MICROSOFT_CLIENT_ID`, `NUXT_MICROSOFT_CLIENT_SECRET`; `<origin>/auth/microsoft/callback`). The sign-in screen offers each one configured. `nuxt.config.ts` lists every setting.
 
 The osieka.dev instance runs both from GHCR behind Cloudflare Tunnel, pinned by digest on a `deploy` branch that the host polls ([ADR 0005](docs/adr/0005-environments-pull-digest-pinned-images-from-git.md)). [`deploy/osieka-dev/`](deploy/osieka-dev/README.md) holds its compose file and how it is set up and operated. To run your own instance, copy and adapt it.
 

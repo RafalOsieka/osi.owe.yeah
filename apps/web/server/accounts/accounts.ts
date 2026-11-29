@@ -81,15 +81,23 @@ export function createAccounts(db: Database) {
     /**
      * Completes a sign-in: the identity's Account, its email and name refreshed, or a new one
      * when the Allowlist has its email, and a new session for it. Refused, it stores nothing,
-     * no Account and no session: `notAllowed`, or `emailTaken` when another Account has the
-     * email (ADR 0007: sign-ins are never joined by email).
+     * no Account and no session: `notAllowed`, or `emailTakenBy` the issuer of another Account
+     * that has the email, new or refreshed (ADR 0007: sign-ins are never joined by email).
      */
-    async signIn(identity: VerifiedIdentity): Promise<NewSession | 'notAllowed' | 'emailTaken'> {
+    async signIn(
+      identity: VerifiedIdentity,
+    ): Promise<NewSession | 'notAllowed' | { emailTakenBy: string }> {
       try {
         return await signInOnce(identity);
       } catch (error) {
-        if (emailTakenError.safeParse(error).success) return 'emailTaken';
-        throw error;
+        if (!emailTakenError.safeParse(error).success) throw error;
+        const [holder] = await db
+          .select({ issuer: accounts.issuer })
+          .from(accounts)
+          .where(eq(accounts.email, identity.email));
+        // Gone already only if it let go of the email in between: a retry then signs in.
+        if (!holder) throw error;
+        return { emailTakenBy: holder.issuer };
       }
     },
 
