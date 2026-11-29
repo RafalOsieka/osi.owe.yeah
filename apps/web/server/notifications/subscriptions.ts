@@ -1,24 +1,47 @@
 import type { SubscriptionRequest } from '@osi/owe-yeah-domain';
-import { and, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, ne, or, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { notificationSubscriptions, trips } from '../db/schema';
+import { notificationSubscriptions, participants, sessions, trips } from '../db/schema';
 import { isKnownPushService } from './push-services';
 
-// How many devices' subscriptions a Trip keeps at most, so a Notification reaches a bounded
+// How many sessions' subscriptions a Trip keeps at most, so a Notification reaches a bounded
 // number of push services.
 const SUBSCRIPTION_LIMIT = 200;
 
-/** A device's subscription to Notifications in one Trip, as the server keeps it. */
-export type NotificationSubscription = typeof notificationSubscriptions.$inferSelect;
+/**
+ * The subscriptions `where` picks, each with the Participant it reaches: the one its session's
+ * Account is in its Trip. One whose Account is no longer in the Trip reaches no one.
+ */
+function subscribed(db: Database, where: SQL | undefined) {
+  return db
+    .select({ ...getTableColumns(notificationSubscriptions), participantId: participants.id })
+    .from(notificationSubscriptions)
+    .innerJoin(sessions, eq(sessions.id, notificationSubscriptions.sessionId))
+    .innerJoin(
+      participants,
+      and(
+        eq(participants.tripId, notificationSubscriptions.tripId),
+        eq(participants.accountId, sessions.accountId),
+      ),
+    )
+    .where(where);
+}
+
+/**
+ * A session's subscription to Notifications in one Trip, as the server keeps it, with the
+ * Participant it reaches.
+ */
+export type NotificationSubscription = Awaited<ReturnType<typeof subscribed>>[number];
 
 /**
  * How a registration went: `registered`, refused as `unknownPushService` (its endpoint is no
- * known push service) or as `tripFull` (the Trip has `SUBSCRIPTION_LIMIT` other devices').
+ * known push service) or as `tripFull` (the Trip has `SUBSCRIPTION_LIMIT` other sessions').
  */
 export type Registration = 'registered' | 'unknownPushService' | 'tripFull';
 
 /**
  * Notification subscriptions (#41), kept in `db`: the only reader and writer of their table.
+ * Each is a session's, so a device writes only its own, and it goes when the session ends.
  * Unless `anyEndpoint` (in tests only), the server takes and sends to known push services
  * only (`isKnownPushService`).
  */
@@ -33,87 +56,75 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     sendsTo,
 
     /**
-     * Registers a device's subscription to the Trip's Notifications for `participantId`, the
-     * Participant of the Account that registers it, replacing the one it had. A refused
+     * Registers the session's subscription to the Trip's Notifications, replacing the one it
+     * had. The session's Account must be in the Trip, as the route's guard checks. A refused
      * endpoint logs its host, so a push service missing from the list shows up. The Trip is
-     * locked while its other devices' subscriptions are counted, so devices registering at
+     * locked while its other sessions' subscriptions are counted, so devices registering at
      * once can't pass the limit together.
      */
     async register(
       tripId: string,
-      deviceId: string,
-      participantId: string,
+      sessionId: string,
       { endpoint, keys }: SubscriptionRequest,
     ): Promise<Registration> {
       if (!sendsTo(endpoint)) {
         console.warn(`A push endpoint at an unknown host was refused: ${new URL(endpoint).host}`);
         return 'unknownPushService';
       }
-      const subscription = { endpoint, p256dh: keys.p256dh, auth: keys.auth, participantId };
+      const subscription = { endpoint, p256dh: keys.p256dh, auth: keys.auth };
       return db.transaction(async (tx) => {
         await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
         const others = await tx.$count(
           notificationSubscriptions,
           and(
             eq(notificationSubscriptions.tripId, tripId),
-            ne(notificationSubscriptions.deviceId, deviceId),
+            ne(notificationSubscriptions.sessionId, sessionId),
           ),
         );
         if (others >= SUBSCRIPTION_LIMIT) return 'tripFull';
         await tx
           .insert(notificationSubscriptions)
-          .values({ tripId, deviceId, ...subscription })
+          .values({ tripId, sessionId, ...subscription })
           .onConflictDoUpdate({
-            target: [notificationSubscriptions.tripId, notificationSubscriptions.deviceId],
+            target: [notificationSubscriptions.tripId, notificationSubscriptions.sessionId],
             set: subscription,
           });
         return 'registered';
       });
     },
 
-    /** Removes a device's subscription to the Trip's Notifications, if it has one. */
-    async remove(tripId: string, deviceId: string): Promise<void> {
+    /** Removes the session's subscription to the Trip's Notifications, if it has one. */
+    async remove(tripId: string, sessionId: string): Promise<void> {
       await db
         .delete(notificationSubscriptions)
         .where(
           and(
             eq(notificationSubscriptions.tripId, tripId),
-            eq(notificationSubscriptions.deviceId, deviceId),
+            eq(notificationSubscriptions.sessionId, sessionId),
           ),
         );
     },
 
-    /** The Trip's subscriptions. */
+    /** The Trip's subscriptions that reach a Participant. */
     async ofTrip(tripId: string): Promise<NotificationSubscription[]> {
-      return db
-        .select()
-        .from(notificationSubscriptions)
-        .where(eq(notificationSubscriptions.tripId, tripId));
+      return subscribed(db, eq(notificationSubscriptions.tripId, tripId));
     },
 
-    /** The Trip's subscriptions for `participantId`. */
+    /** The Trip's subscriptions that reach `participantId`: every session of its Account's. */
     async ofParticipant(
       tripId: string,
       participantId: string,
     ): Promise<NotificationSubscription[]> {
-      return db
-        .select()
-        .from(notificationSubscriptions)
-        .where(
-          and(
-            eq(notificationSubscriptions.tripId, tripId),
-            eq(notificationSubscriptions.participantId, participantId),
-          ),
-        );
+      return subscribed(
+        db,
+        and(eq(notificationSubscriptions.tripId, tripId), eq(participants.id, participantId)),
+      );
     },
 
-    /** The Participants of the Trip some subscription is for, each once. */
+    /** The Participants of the Trip some subscription reaches, each once. */
     async reachable(tripId: string): Promise<string[]> {
-      const reached = await db
-        .selectDistinct({ participantId: notificationSubscriptions.participantId })
-        .from(notificationSubscriptions)
-        .where(eq(notificationSubscriptions.tripId, tripId));
-      return reached.map(({ participantId }) => participantId);
+      const reached = await subscribed(db, eq(notificationSubscriptions.tripId, tripId));
+      return [...new Set(reached.map(({ participantId }) => participantId))];
     },
 
     /**
@@ -129,10 +140,10 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     }): Promise<void> {
       const pruned = [
         ...(gone.length > 0 ? [inArray(notificationSubscriptions.endpoint, [...gone])] : []),
-        ...unencryptable.map(({ tripId, deviceId, p256dh, auth }) =>
+        ...unencryptable.map(({ tripId, sessionId, p256dh, auth }) =>
           and(
             eq(notificationSubscriptions.tripId, tripId),
-            eq(notificationSubscriptions.deviceId, deviceId),
+            eq(notificationSubscriptions.sessionId, sessionId),
             eq(notificationSubscriptions.p256dh, p256dh),
             eq(notificationSubscriptions.auth, auth),
           ),

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../db/client';
 import { accounts, allowlist, sessions } from '../db/schema';
@@ -27,10 +27,11 @@ function hashSessionToken(token: string): string {
 export type NewSession = { token: string; expiresAt: Date };
 
 /**
- * A session a token names: its Account, when it expires, and whether this lookup slid it,
- * so the device's cookie is to be written again with the new expiry.
+ * A session a token names: its id, which names what the session holds (its Notification
+ * subscriptions), its Account, when it expires, and whether this lookup slid it, so the
+ * device's cookie is to be written again with the new expiry.
  */
-export type Session = { accountId: string; expiresAt: Date; slid: boolean };
+export type Session = { id: string; accountId: string; expiresAt: Date; slid: boolean };
 
 /**
  * Accounts and their sessions, kept in `db`: the only reader and writer of their tables, and
@@ -114,15 +115,13 @@ export function createAccounts(db: Database) {
         .from(sessions)
         .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
       if (!found) return null;
+      const { id, accountId } = found;
       if (now.getTime() - found.lastSeenAt.getTime() < DAY_MS) {
-        return { accountId: found.accountId, expiresAt: found.expiresAt, slid: false };
+        return { id, accountId, expiresAt: found.expiresAt, slid: false };
       }
       const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
-      await db
-        .update(sessions)
-        .set({ lastSeenAt: now, expiresAt })
-        .where(eq(sessions.id, found.id));
-      return { accountId: found.accountId, expiresAt, slid: true };
+      await db.update(sessions).set({ lastSeenAt: now, expiresAt }).where(eq(sessions.id, id));
+      return { id, accountId, expiresAt, slid: true };
     },
 
     /** The Account as its owner sees it, or `null` when it is gone. */
@@ -134,9 +133,17 @@ export function createAccounts(db: Database) {
       return found ?? null;
     },
 
-    /** Ends the session `token` names, if there is one. */
+    /** Ends the session `token` names, if there is one, and with it its subscriptions. */
     async signOut(token: string): Promise<void> {
       await db.delete(sessions).where(eq(sessions.tokenHash, hashSessionToken(token)));
+    },
+
+    /**
+     * Deletes the sessions that have expired, and with them their subscriptions: run once a
+     * day (`server/plugins/session-purge.ts`), so none outlives its expiry by more than a day.
+     */
+    async purgeExpiredSessions(): Promise<void> {
+      await db.delete(sessions).where(lte(sessions.expiresAt, new Date()));
     },
   };
 }

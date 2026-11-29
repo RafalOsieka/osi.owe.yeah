@@ -34,13 +34,13 @@ SELECT jsonb_pretty(jsonb_build_object(
   ),
   'notification_subscriptions', (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'device_id', s.device_id,
-      'participant_id', s.participant_id,
+      'account_id', se.account_id,
       'push_service', substring(s.endpoint FROM '^https://[^/]+'),
       'created_at', s.created_at,
       'updated_at', s.updated_at
     ) ORDER BY s.created_at), '[]')
-    FROM notification_subscriptions s WHERE s.trip_id = trip.id
+    FROM notification_subscriptions s JOIN sessions se ON se.id = s.session_id
+    WHERE s.trip_id = trip.id
   )
 ))
 FROM trip;

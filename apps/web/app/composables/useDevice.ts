@@ -51,14 +51,14 @@ export function createHttpTransport(): Transport {
       const response = await syncApi(`/api/trips/${tripId}/expenses/${expenseId}/revisions`);
       return revisionsResponseSchema.parse(response).revisions;
     },
-    async subscribe(tripId, deviceId, subscription) {
-      await syncApi(`/api/trips/${tripId}/subscriptions/${deviceId}`, {
+    async subscribe(tripId, subscription) {
+      await syncApi(`/api/trips/${tripId}/subscription`, {
         method: 'PUT',
         body: subscription,
       });
     },
-    async unsubscribe(tripId, deviceId) {
-      const response = await syncApi.raw(`/api/trips/${tripId}/subscriptions/${deviceId}`, {
+    async unsubscribe(tripId) {
+      const response = await syncApi.raw(`/api/trips/${tripId}/subscription`, {
         method: 'DELETE',
         ignoreResponseError: true,
       });
@@ -86,21 +86,14 @@ export function createHttpTransport(): Transport {
   };
 }
 
-const DEVICE_ID_KEY = 'owe-yeah:device-id';
-
-/** This device's opaque id, made once, which names its push subscriptions. */
-function deviceId(): string {
-  const known = localStorage.getItem(DEVICE_ID_KEY);
-  if (known) return known;
-  const created = crypto.randomUUID();
-  localStorage.setItem(DEVICE_ID_KEY, created);
-  return created;
-}
-
 let device: Device | undefined;
 
 /** The device's Trips, outbox and sync, shared by the whole app (see `createDevice`). */
 export function useDevice(): Device {
-  device ??= createDevice(new DeviceDb(), createHttpTransport(), deviceId());
+  if (!device) {
+    // The random device id that named push subscriptions before they were the session's.
+    localStorage.removeItem('owe-yeah:device-id');
+    device = createDevice(new DeviceDb(), createHttpTransport());
+  }
   return device;
 }

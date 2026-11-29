@@ -69,13 +69,13 @@ export type Transport = {
   lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup>;
   /** An Expense's Revisions, newest first. */
   revisions(tripId: string, expenseId: string): Promise<Revision[]>;
-  /** Registers, or replaces, the device's push subscription to a Trip. */
-  subscribe(tripId: string, deviceId: string, subscription: BrowserSubscription): Promise<void>;
+  /** Registers, or replaces, the session's push subscription to a Trip. */
+  subscribe(tripId: string, subscription: BrowserSubscription): Promise<void>;
   /**
-   * Removes the device's push subscription to a Trip; also resolves when the Account is not in
-   * the Trip, as then there is nothing to remove.
+   * Removes the session's push subscription to a Trip; also resolves when the Account is not
+   * in the Trip, as then there is nothing to remove.
    */
-  unsubscribe(tripId: string, deviceId: string): Promise<void>;
+  unsubscribe(tripId: string): Promise<void>;
   /** Whom a Reminder can reach in the Trip, and the pairs reminded today. */
   reminderStatus(tripId: string): Promise<ReminderStatus>;
   /**
@@ -149,16 +149,16 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * and queued in the outbox, and then syncs its Trip by itself; `sync` pushes the outbox in
  * order and pulls the Trip. Changes of a Trip go through its handle, `trip(tripId)`. Reads go
  * through `read` and `readAll`: what a screen shows, the outbox on top of the pulled Trip.
- * The device reaches the server through `transport`, as the signed-in Account; `deviceId`
- * names its push subscriptions.
+ * The device reaches the server through `transport`, as the signed-in Account, whose session
+ * holds its push subscriptions.
  */
-export function createDevice(db: DeviceDb, transport: Transport, deviceId: string) {
+export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
   const running = new Map<string, Promise<void>>();
   const again = new Set<string>();
   // Why each Trip's last sync failed, until one gets through; reactive, for the Trip header.
   const failures = shallowReactive(new Map<string, SyncFailure>());
-  const notifications = createNotifications(db, transport, deviceId);
+  const notifications = createNotifications(db, transport);
 
   async function entriesOf(tripId: string): Promise<OutboxEntry[]> {
     return db.outbox.where('tripId').equals(tripId).sortBy('seq');

@@ -25,7 +25,7 @@ class Subscriptions {
     if (this.offline) throw new Error('offline');
   }
 
-  async subscribe(tripId: string, _deviceId: string, request: SubscriptionRequest): Promise<void> {
+  async subscribe(tripId: string, request: SubscriptionRequest): Promise<void> {
     this.throwIfOffline();
     this.subscribeCalls++;
     this.byTrip.set(tripId, request);
@@ -56,7 +56,7 @@ async function setUp() {
     notifications: NOTIFICATIONS_OFF,
     acceptedVersions: {},
   });
-  return { db, server, tripId, notifications: createNotifications(db, server, uuidv7()) };
+  return { db, server, tripId, notifications: createNotifications(db, server) };
 }
 
 describe("the device's Notification subscriptions", () => {

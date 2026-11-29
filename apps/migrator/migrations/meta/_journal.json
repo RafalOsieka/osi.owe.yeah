@@ -29,6 +29,20 @@
       "when": 1795990812456,
       "tag": "0003_trip_access_by_account",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795991572091,
+      "tag": "0004_subscriptions_by_session",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795991578511,
+      "tag": "0005_subscriptions_keyed_by_session",
+      "breakpoints": true
     }
   ]
 }

@@ -206,7 +206,7 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
     baseURL: new URL(page.url()).origin,
     extraHTTPHeaders: { ...headers, cookie: anias.cookie },
   });
-  const subscribed = await aniasDevice.put(`/api/trips/${tripId}/subscriptions/${aniasPhone}`, {
+  const subscribed = await aniasDevice.put(`/api/trips/${tripId}/subscription`, {
     data: pushService.subscription(aniasPhone),
   });
   expect(subscribed.ok()).toBe(true);

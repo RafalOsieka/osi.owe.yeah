@@ -47,16 +47,18 @@ export async function startSession(event: RequestEvent, session: NewSession): Pr
 }
 
 /**
- * The guard of every route for a signed-in Account: the Account the session cookie names,
- * refused with 401 without a live session. A session it slides gets its cookie again, with the
- * new expiry.
+ * The guard of every route for a signed-in Account: the session the cookie names and its
+ * Account, refused with 401 without a live session. A session it slides gets its cookie again,
+ * with the new expiry.
  */
-export async function requireAccount(event: RequestEvent): Promise<{ accountId: string }> {
+export async function requireAccount(
+  event: RequestEvent,
+): Promise<{ accountId: string; sessionId: string }> {
   const token = getCookie(event, cookie(SESSION_COOKIE, 'strict').name);
   const session = token ? await accounts().session(token) : null;
   if (!token || !session) throw createError({ status: 401, statusText: 'Not signed in' });
   if (session.slid) setSessionCookie(event, { token, expiresAt: session.expiresAt });
-  return { accountId: session.accountId };
+  return { accountId: session.accountId, sessionId: session.id };
 }
 
 /** Signs the device out: ends the session its cookie names, if any, and deletes the cookie. */
