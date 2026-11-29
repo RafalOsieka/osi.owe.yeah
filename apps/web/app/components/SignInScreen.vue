@@ -8,17 +8,7 @@
 const { refusal, providers, dismissRefusal } = useSignIn();
 const refused = computed(() => (refusal.value?.refused === 'rateLimited' ? null : refusal.value));
 
-const online = ref(navigator.onLine);
-const goneOnline = () => (online.value = true);
-const goneOffline = () => (online.value = false);
-onMounted(() => {
-  window.addEventListener('online', goneOnline);
-  window.addEventListener('offline', goneOffline);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener('online', goneOnline);
-  window.removeEventListener('offline', goneOffline);
-});
+const online = useOnline();
 </script>
 
 <template>

@@ -14,7 +14,12 @@ import {
   type SubscriptionRequest,
 } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
-import { OfflineError, type Reminded, type Transport } from '../../../app/sync/device';
+import {
+  OfflineError,
+  SignedOutError,
+  type Reminded,
+  type Transport,
+} from '../../../app/sync/device';
 import type { Accounts, Session } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
 import type { TripMembers } from '../../../server/trip/members';
@@ -46,7 +51,7 @@ export type Server = {
  * `Transport`, behind a network the test controls. As over HTTP, each call carries the
  * device's `session`, which the test can end or switch to another Account's, and the server
  * finds the Account's Trip and its Participant there before any other module sees the call: a
- * call without a live session is refused as a 401 is, and one about a Trip the Account isn't in
+ * call without a live session (none, an ended or an expired one) is refused as a 401 is, and one about a Trip the Account isn't in
  * as the 404 is. While `offline` nothing gets through; a lost response reaches the server, but
  * its answer never comes back. Calls outside the sync protocol reach the server module behind
  * them too (rate lookups, push subscriptions), or are stubs until they get a module of their
@@ -76,10 +81,10 @@ export class Connection implements Transport {
     public session: string | null,
   ) {}
 
-  /** The session, as the server's guard finds it; throws as a 401 would. */
+  /** The session, as the server's guard finds it; throws as for a 401. */
   private async liveSession(): Promise<Session> {
     const session = this.session && (await this.server.accounts.session(this.session));
-    if (!session) throw new Error('Not signed in');
+    if (!session) throw new SignedOutError();
     return session;
   }
 

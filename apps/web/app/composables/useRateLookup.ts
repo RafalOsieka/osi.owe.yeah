@@ -22,17 +22,7 @@ export function useRateLookup(
 ): Readonly<Ref<RateLookupStatus>> {
   const { trip, lookupRate } = useOpenTrip();
 
-  const online = ref(navigator.onLine);
-  const goneOnline = () => (online.value = true);
-  const goneOffline = () => (online.value = false);
-  onMounted(() => {
-    window.addEventListener('online', goneOnline);
-    window.addEventListener('offline', goneOffline);
-  });
-  onBeforeUnmount(() => {
-    window.removeEventListener('online', goneOnline);
-    window.removeEventListener('offline', goneOffline);
-  });
+  const online = useOnline();
 
   // The rate to look up; `null` when none is needed or the device has it fixed already.
   const wanted = computed(() => {

@@ -461,6 +461,15 @@
     "releaseToRefresh": "Release to sync",
     "conflictShown": "Below is your change, not synced yet."
   },
+  "expired": {
+    "strip": "Not syncing | Not syncing · 1 change waits | Not syncing · {count} changes wait",
+    "signInAgain": "Sign in again",
+    "status": "Not syncing: you're signed out",
+    "statusHelp": "Sign in again to sync. | Your change stays on this phone. Sign in again to sync. | Your {count} changes stay on this phone. Sign in again to sync.",
+    "sheetTitle": "Sign in again to sync",
+    "sheetBody": "Use the account you signed in with before. | Use the account you signed in with before. Your unsent change stays on this phone and sends once you're back. | Use the account you signed in with before. Your {count} unsent changes stay on this phone and send once you're back.",
+    "notNow": "Not now"
+  },
   "conflict": {
     "title": "Conflict",
     "help": "You and someone else changed this Expense before it synced. Pick whose change to keep; what differs is highlighted.",

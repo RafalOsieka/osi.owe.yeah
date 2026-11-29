@@ -14,7 +14,7 @@ import { DeviceDb } from '../../../app/sync/db';
 import { createDevice, OfflineError } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
 import { createAccounts } from '../../../server/accounts/accounts';
-import { changes } from '../../../server/db/schema';
+import { changes, sessions } from '../../../server/db/schema';
 import {
   createSubscriptions,
   type Subscriptions,
@@ -124,13 +124,21 @@ describeDb('the device, syncing with the real Trip sync', () => {
    */
   async function setUp({ offline = false } = {}) {
     const made = croatia2026();
-    const { accountId: account, session } = await signedInAccount(db(), 'Kasia');
+    const { accountId: account, session, sessionId } = await signedInAccount(db(), 'Kasia');
     const kasias = newDevice(session);
     kasias.connection.offline = offline;
     await kasias.device.createTrip(detailsOf(made.trip), made.kasia, [made.ania, made.ola]);
     const croatia = kasias.device.trip(made.trip.id);
     await croatia.sync();
-    return { ...kasias, ...made, account, session, croatia };
+    return { ...kasias, ...made, account, session, sessionId, croatia };
+  }
+
+  /** Lets the session `sessionId` expire, as 180 days without a sync do. */
+  async function expire(sessionId: string): Promise<void> {
+    await db()
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.id, sessionId));
   }
 
   /** Another window of `kasias`' device: the same device store, with a sync of its own. */
@@ -1107,5 +1115,50 @@ describeDb('the device, syncing with the real Trip sync', () => {
       ...browserSubscription,
       participantId: kasia.id,
     });
+  });
+
+  it('keeps its Trips and queued changes when its session expires mid-outbox, and sends them once, once signed in again', async () => {
+    const set = await setUp();
+    const { device, deviceDb, croatia, connection, trip, kasia, ania, account, sessionId } = set;
+    // Saved offline, then edited: two changes of one Expense, which go one push each.
+    connection.offline = true;
+    const lidl = plainExpense(kasia, [kasia, ania]);
+    await croatia.saveExpense(lidl, null);
+    const [asRead] = (await device.read(trip.id))!.trip!.expenses;
+    await croatia.saveExpense({ ...lidl, title: 'Konzum' }, asRead!);
+    connection.offline = false;
+
+    // The first change reaches the server, but its answer is lost, and the session expires.
+    connection.losePushResponses = 1;
+    await croatia.sync();
+    await expire(sessionId);
+    await croatia.sync();
+
+    expect(device.signedOut.value).toBe(true);
+    expect(await device.read(trip.id)).toMatchObject({
+      unsynced: 2,
+      trip: { expenses: [{ title: 'Konzum' }] },
+    });
+
+    // Editing still queues, while sync waits: nothing more reaches the server.
+    const pushed = connection.pushes.length;
+    const marek = participant('Marek');
+    await croatia.addParticipant(marek);
+    await croatia.sync();
+    expect(connection.pushes).toHaveLength(pushed);
+    expect((await device.read(trip.id))?.unsynced).toBe(3);
+
+    // Signing in again with the same Account reloads the app: a new run of it.
+    connection.session = (await signedInAgain(db(), account)).session;
+    const again = createDevice(deviceDb, connection);
+    await again.trip(trip.id).sync();
+
+    expect(again.signedOut.value).toBe(false);
+    expect((await again.read(trip.id))?.unsynced).toBe(0);
+    expect(await revisionsOf(trip, lidl)).toEqual([
+      { version: 2, title: 'Konzum', deleted: false },
+      { version: 1, title: 'Lidl Rovinj', deleted: false },
+    ]);
+    expect((await onServer(trip, account)).participants).toContainEqual(marek);
   });
 });

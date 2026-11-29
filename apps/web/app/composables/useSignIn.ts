@@ -10,13 +10,16 @@ import {
 import { z } from 'zod';
 
 /**
- * Whether this device is signed in: `checking` while a device that wasn't asks the server, so
+ * Whether this device is signed in: `expired` once the server refused the session of a device
+ * that was signed in (it expired, or the device lost it), which keeps its Trips and queued
+ * changes until signing in again; `checking` while a device that wasn't asks the server, so
  * the app shows neither the sign-in screen nor a page yet.
  */
-export type SignInStatus = 'signedIn' | 'signedOut' | 'checking';
+export type SignInStatus = 'signedIn' | 'expired' | 'signedOut' | 'checking';
 
-// The server's last answer, so the app opens signed in offline too. Only a hint for the
-// screens: the session itself is the HttpOnly cookie, which every request carries.
+// The server's last answer, so the app opens signed in, or expired, offline too: `true` or
+// `expired`. Only a hint for the screens: the session itself is the HttpOnly cookie, which
+// every request carries.
 const SIGNED_IN_KEY = 'owe-yeah:signed-in';
 // The page a sign-in started from, with the fragment of its address, which the server never
 // sees: kept in this tab until the sign-in returns.
@@ -52,6 +55,19 @@ async function askProviders(): Promise<void> {
   localStorage.setItem(PROVIDERS_KEY, JSON.stringify(answer));
 }
 
+/** Whether the device was signed in, or expired, as the server last said. */
+function rememberedStatus(): 'signedIn' | 'expired' | null {
+  const remembered = localStorage.getItem(SIGNED_IN_KEY);
+  if (remembered === 'true') return 'signedIn';
+  return remembered === 'expired' ? 'expired' : null;
+}
+
+/** Notes that the server refused the session of a device that was signed in. */
+function expire(): void {
+  localStorage.setItem(SIGNED_IN_KEY, 'expired');
+  status.value = 'expired';
+}
+
 /** The refusal the sign-in callback put in the address's fragment, if it did. */
 function refusalIn(hash: string): SignInRefusal | null {
   const parsed = signInRefusalSchema.safeParse(
@@ -75,16 +91,20 @@ function takeStartedFrom(): z.infer<typeof startedFromSchema> | null {
  * Checks the device once, on app open: takes a sign-in refusal from the address, and asks the
  * server (`/api/me`) whether the device is signed in, and which providers it offers. Until it
  * answers, the device is what it last heard, or `checking` the first time; offline, or without
- * an answer, it stays what it last heard. Back from a sign-in, the address gets the fragment
- * it started with again.
+ * an answer, it stays what it last heard. A device that was signed in and is refused now is
+ * `expired`, as it is once the device's sync is refused later on. Back from a sign-in, the
+ * address gets the fragment it started with again.
  */
 async function check(): Promise<void> {
   const router = useRouter();
   providers.value = rememberedProviders();
   // Offline, or a server that can't answer: the remembered providers stand.
   void askProviders().catch(() => {});
-  const remembered = localStorage.getItem(SIGNED_IN_KEY) === 'true';
-  status.value = remembered ? 'signedIn' : navigator.onLine ? 'checking' : 'signedOut';
+  const remembered = rememberedStatus();
+  status.value = remembered ?? (navigator.onLine ? 'checking' : 'signedOut');
+  watch(useDevice().signedOut, (signedOut) => {
+    if (signedOut && status.value === 'signedIn') expire();
+  });
 
   await router.isReady();
   const opened = router.currentRoute.value;
@@ -96,12 +116,13 @@ async function check(): Promise<void> {
     .raw('/api/me', { ignoreResponseError: true, timeout: 10_000 })
     .catch(() => null);
   if (response?.status === 401) {
+    if (remembered) return expire();
     localStorage.removeItem(SIGNED_IN_KEY);
     status.value = 'signedOut';
     return;
   }
   if (!response?.ok) {
-    status.value = remembered ? 'signedIn' : 'signedOut';
+    status.value = remembered ?? 'signedOut';
     return;
   }
   localStorage.setItem(SIGNED_IN_KEY, 'true');

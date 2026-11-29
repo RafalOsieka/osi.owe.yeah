@@ -7,7 +7,13 @@ import {
   revisionsResponseSchema,
 } from '@osi/owe-yeah-domain';
 import { DeviceDb } from '~/sync/db';
-import { createDevice, OfflineError, type Device, type Transport } from '~/sync/device';
+import {
+  createDevice,
+  OfflineError,
+  SignedOutError,
+  type Device,
+  type Transport,
+} from '~/sync/device';
 
 /** Rejects with an `OfflineError`: the fetch itself failed, as no answer came back. */
 function offline(): never {
@@ -29,6 +35,7 @@ export function createHttpTransport(): Transport {
           ignoreResponseError: true,
         })
         .catch(offline);
+      if (response.status === 401) throw new SignedOutError();
       if (!response.ok) throw new Error(`Push failed with ${response.status}`);
       return pushResponseSchema.parse(response._data);
     },
@@ -39,6 +46,7 @@ export function createHttpTransport(): Transport {
           ignoreResponseError: true,
         })
         .catch(offline);
+      if (response.status === 401) throw new SignedOutError();
       if (response.status === 404) return 'notInTrip';
       if (!response.ok) throw new Error(`Pull failed with ${response.status}`);
       return pullResponseSchema.parse(response._data);
