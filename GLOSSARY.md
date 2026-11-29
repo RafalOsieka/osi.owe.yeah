@@ -17,7 +17,7 @@ _Polish avoid_: Wyjazd, grupa, wydarzenie
 **Participant**:
 A person taking part in a Trip who can pay for Expenses or share their cost, whether or not they use the app. A Participant has at most one Account; a Participant without an Account (_Uczestnik bez konta_) is someone others enter Expenses for. Names need not be unique within a Trip. Anyone in the Trip can correct a Participant's name, and the last change wins.
 _Polish_: Uczestnik
-_Avoid_: Member, user, friend; for one without an Account: guest, placeholder, ghost
+_Avoid_: Member, user, friend; for one without an Account: guest, viewer, placeholder, ghost
 _Polish avoid_: Członek, użytkownik, znajomy, gość
 
 **Account**:
@@ -41,7 +41,7 @@ _Polish avoid_: Kod
 **Invitation**:
 A link an Admin creates for one Participant without an Account. Signing in with the email it names joins the Trip as that Participant; without an Account, it shows the Trip read-only as them.
 _Polish_: Zaproszenie
-_Avoid_: Invite link, guest link, invite code
+_Avoid_: Invite link, guest link, guest access, invite code
 _Polish avoid_: Kod zaproszenia
 
 **Admin**:
