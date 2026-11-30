@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp run --filter @osi/owe-yeah-web dev",
+    "dev:oidc": "vp run --filter @osi/owe-yeah-web dev:oidc",
     "build": "vp run --filter @osi/owe-yeah-web build",
     "preview": "vp run --filter @osi/owe-yeah-web preview",
     "type-check": "vp run --log grouped --filter \"./packages/*\" --filter \"./apps/*\" --filter \"./tools/screenshots\" type-check && tsc -p docker/tsconfig.json",
