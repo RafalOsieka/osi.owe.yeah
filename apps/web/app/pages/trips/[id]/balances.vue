@@ -12,24 +12,25 @@ import { z } from 'zod';
 
 // The Balances tab: your balance, with your own Suggested Repayments ("To settle") on its
 // card, then everyone's balance as diverging bars, headed by what the Trip spent, the other
-// Suggested Repayments (all of them without a Claim), and a quiet Record a Repayment for one
-// nobody suggested. "To settle" says first when to record what you pay (or, for what you're
-// owed, how Remind reaches whom it can't notify), and leaves out the amount when it is the one
-// in the headline. Once the Trip is Settled, "All settled" replaces the balance and the
-// suggestions, and everyone's row keeps only the name and the zero. Balances are worked out exactly and rounded with the largest remainder
-// method, as settling up uses them, in the Trip currency.
+// Suggested Repayments (all of them while it isn't known who you are), and a quiet Record a
+// Repayment for one nobody suggested. "To settle" says first when to record what you pay (or,
+// for what you're owed, how Remind reaches whom it can't notify), and leaves out the amount
+// when it is the one in the headline. Once the Trip is Settled, "All settled" replaces the
+// balance and the suggestions, and everyone's row keeps only the name and the zero. Balances
+// are worked out exactly and rounded with the largest remainder method, as settling up uses
+// them, in the Trip currency.
 // The footer warns how many Expenses use a Provisional rate, so balances may still move a
 // little (settling up stays allowed), and how many are left out without any rate. Tapping a
 // bar opens where that Participant's Share of spending comes from, with what they paid, the
 // Repayments they made and received, and their balance.
-// On the claimed Participant's suggestions as creditor, Remind reminds the debtor (#42); the
+// On your suggestions as creditor, Remind reminds the debtor (#42); the
 // line above them says once whom it can only remind by a message they send themselves.
 // Opened from a Reminder, `?payer=<id>&recipient=<id>` marks the suggestion it was about,
 // Record one tap away, until the tab is opened again: the address loses it at once.
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
-const { trip, claim } = useOpenTrip();
+const { trip, you } = useOpenTrip();
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -57,7 +58,7 @@ watch(
 const everyone = computed(() => balances(trip.value));
 const settled = computed(() => isSettled(trip.value));
 const mine = computed(
-  () => everyone.value.find(({ participantId }) => participantId === claim.value?.id) ?? null,
+  () => everyone.value.find(({ participantId }) => participantId === you.value?.id) ?? null,
 );
 const total = computed(() => spendingTotal(trip.value));
 const rates = computed(() => rateSummary(trip.value));
@@ -79,18 +80,17 @@ function openBreakdown(participantId: string): void {
 
 const suggestions = computed(() => {
   const all = suggestedRepayments(everyone.value);
-  const claimId = claim.value?.id;
   const own = ({ payerId, recipientId }: (typeof all)[number]) =>
-    payerId === claimId || recipientId === claimId;
+    payerId === you.value?.id || recipientId === you.value?.id;
   return { own: all.filter(own), others: all.filter((suggestion) => !own(suggestion)) };
 });
 
-// The claimed Participant's debtors, Remind on their suggestions: how it reminds each.
+// Your debtors, Remind on their suggestions: how it reminds each.
 const remindable = computed(
   () =>
     new Map(
       suggestions.value.own
-        .filter(({ recipientId }) => recipientId === claim.value?.id)
+        .filter(({ recipientId }) => recipientId === you.value?.id)
         .map(({ payerId }) => {
           const debtor = trip.value.participants.find(({ id }) => id === payerId)?.name ?? '?';
           return [payerId, { by: reminders.by(payerId), debtor }];
@@ -114,7 +114,7 @@ const reminderNote = computed(() => {
 // The line opening "To settle": when to record what you pay, or how Remind reaches whom it
 // can't notify.
 const settleNote = computed(() => {
-  const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === claim.value?.id);
+  const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === you.value?.id);
   // Record beside money coming in needs no cue; Remind's way of reminding does.
   return creditor ? reminderNote.value : t('balances.recordWhenPaid');
 });
@@ -149,7 +149,7 @@ const settleNote = computed(() => {
               :participants="trip.participants"
               :trip-id="trip.id"
               :currency="trip.currency"
-              :claim-id="claim?.id"
+              :you="you?.id"
               :highlight="highlight"
             >
               <template v-if="remindable.size > 0" #action="{ suggestion }">
@@ -181,7 +181,7 @@ const settleNote = computed(() => {
         :balances="everyone"
         :participants="trip.participants"
         :currency="trip.currency"
-        :claim-id="claim?.id"
+        :you="you?.id"
         :bars="!settled"
         @select="openBreakdown"
       />
@@ -189,7 +189,7 @@ const settleNote = computed(() => {
 
     <section v-if="!settled && suggestions.others.length > 0" aria-labelledby="suggestions-heading">
       <h2 id="suggestions-heading" class="section-heading mt-7">
-        {{ claim ? $t('balances.otherSuggestions') : $t('balances.suggestions') }}
+        {{ you ? $t('balances.otherSuggestions') : $t('balances.suggestions') }}
       </h2>
       <SuggestedRepaymentList
         class="card overflow-hidden"
@@ -197,7 +197,7 @@ const settleNote = computed(() => {
         :participants="trip.participants"
         :trip-id="trip.id"
         :currency="trip.currency"
-        :claim-id="claim?.id"
+        :you="you?.id"
         :highlight="highlight"
       />
     </section>
@@ -232,7 +232,7 @@ const settleNote = computed(() => {
       :participant="opened.participant"
       :breakdown="opened.breakdown"
       :currency="trip.currency"
-      :claim-id="claim?.id"
+      :you="you?.id"
       :balance="opened.balance"
     />
   </NuxtLayout>

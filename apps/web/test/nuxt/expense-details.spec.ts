@@ -17,7 +17,7 @@ const openTrip = withOpenTrip({
     participants: [kasia, marta],
     removedParticipants: [ewa],
   })),
-  claim: ref(kasia),
+  you: ref(kasia),
   everyone: ref([kasia, marta, ewa]),
 });
 

@@ -6,7 +6,7 @@
 // what sync has to tell (`TripNotices`) above the tab, the tab bar at the bottom and an
 // optional `#action` floating just above it. Pulling a tab down syncs the Trip. Only for pages
 // under `pages/trips/[id].vue`, which provides the open Trip.
-const { trip, claim, unsynced, lastFailure, sync, askWhoYouAre, invite } = useOpenTrip();
+const { trip, you, unsynced, lastFailure, sync, askWhoYouAre, invite } = useOpenTrip();
 const { t } = useI18n();
 const back = useBack();
 const { pulled, ready, refreshing } = usePullToRefresh(sync);
@@ -50,7 +50,7 @@ const tabs = computed(() => {
         >
           {{
             $t('trip.subtitle', {
-              who: claim ? $t('claim.youAre', { name: claim.name }) : $t('claim.title'),
+              who: you ? $t('claim.youAre', { name: you.name }) : $t('claim.title'),
               currency: trip.currency,
             })
           }}

@@ -75,7 +75,7 @@ describe('the reasons an Expense draft gives', () => {
     const draft = newExpenseDraft(trip, {
       now: new Date(),
       zone: 'Europe/Zagreb',
-      claimId: null,
+      you: null,
       lastCurrency: null,
     });
     const drafts: SplitDraft[] = [

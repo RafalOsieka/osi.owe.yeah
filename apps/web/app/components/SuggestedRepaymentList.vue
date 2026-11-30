@@ -3,20 +3,19 @@ import { roundMoney, type Participant, type SuggestedRepayment } from '@osi/owe-
 import type { VNode } from 'vue';
 
 // Suggested Repayments, one compact row each wherever they show: the avatars, who pays whom
-// with an arrow ("Kasia → Marta"; "You → Kasia" and "Marek → you" from the claimed
-// Participant's side, with the other's avatar) over the amount, then the `action` slot (an icon
-// button, e.g. Remind) and Record, which opens the Repayment form filled with it. Record is
-// solid only on what the claimed Participant pays, their own to-do, and tinted otherwise. With
-// `amountShown` off, where the amount is already the headline just above, it is read out but
-// not shown. The suggestion `highlight` names (`payerId→recipientId`, as `suggestionKey`
-// writes it), e.g. the one a tapped Reminder is about, is marked and scrolled to. Bare rows:
-// the caller puts them on a card.
+// with an arrow ("Kasia → Marta"; "You → Kasia" and "Marek → you" from your side, with the
+// other's avatar) over the amount, then the `action` slot (an icon button, e.g. Remind) and
+// Record, which opens the Repayment form filled with it. Record is solid only on what you pay,
+// your own to-do, and tinted otherwise. With `amountShown` off, where the amount is already
+// the headline just above, it is read out but not shown. The suggestion `highlight` names
+// (`payerId→recipientId`, as `suggestionKey` writes it), e.g. the one a tapped Reminder is
+// about, is marked and scrolled to. Bare rows: the caller puts them on a card.
 const {
   suggestions,
   participants,
   tripId,
   currency,
-  claimId = null,
+  you = null,
   highlight = null,
   amountShown = true,
 } = defineProps<{
@@ -24,7 +23,7 @@ const {
   participants: readonly Participant[];
   tripId: string;
   currency: string;
-  claimId?: string | null;
+  you?: string | null;
   highlight?: string | null;
   amountShown?: boolean;
 }>();
@@ -38,10 +37,10 @@ const rows = computed(() => {
     const { payerId, recipientId, amount } = suggestion;
     const payer = byId.get(payerId);
     const recipient = byId.get(recipientId);
-    const own = payerId === claimId || recipientId === claimId;
+    const own = payerId === you || recipientId === you;
     let text: string;
-    if (payerId === claimId) text = t('balances.youPay', { name: recipient?.name ?? '?' });
-    else if (recipientId === claimId) text = t('balances.paysYou', { name: payer?.name ?? '?' });
+    if (payerId === you) text = t('balances.youPay', { name: recipient?.name ?? '?' });
+    else if (recipientId === you) text = t('balances.paysYou', { name: payer?.name ?? '?' });
     else {
       text = t('balances.pays', { payer: payer?.name ?? '?', recipient: recipient?.name ?? '?' });
     }
@@ -49,9 +48,9 @@ const rows = computed(() => {
     return {
       suggestion,
       key: suggestionKey(suggestion),
-      yours: payerId === claimId,
+      yours: payerId === you,
       // The other side of one's own suggestion; both sides otherwise.
-      avatars: own ? [payerId === claimId ? recipient : payer] : [payer, recipient],
+      avatars: own ? [payerId === you ? recipient : payer] : [payer, recipient],
       text,
       money,
       record: {

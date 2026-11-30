@@ -9,7 +9,7 @@ import { toExpense, type LocalExpense } from '~/sync/local-trip';
 // Conflict; one in Conflict opens the Conflict screen, and one not synced yet is marked.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, claim, everyone, saveExpense } = useOpenTrip();
+const { trip, you, everyone, saveExpense } = useOpenTrip();
 const { t, locale } = useI18n();
 const toast = useToast();
 
@@ -27,7 +27,7 @@ const rows = computed(() => {
   };
   return trip.value.deletedExpenses.toSorted(newestFirst).map((expense) => {
     const { edited, unsynced } = expense;
-    const author = whoMadeIt(edited?.by, claim.value, everyone.value);
+    const author = whoMadeIt(edited?.by, you.value, everyone.value);
     const when = formatEditedAt(edited?.at, now, locale.value, words);
     return {
       expense,

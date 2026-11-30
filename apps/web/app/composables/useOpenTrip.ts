@@ -14,8 +14,8 @@ import type { AvatarColor } from '~/utils/avatar';
 export interface OpenTrip extends Omit<TripHandle, 'claim' | 'forget'> {
   /** The Trip as this device shows it, its changes not synced yet included. */
   trip: Readonly<Ref<LocalTrip>>;
-  /** The Participant this device says it is in the Trip, if it has said. */
-  claim: Readonly<Ref<Participant | null>>;
+  /** You in the Trip, under your Participant's current name; `null` while it isn't known. */
+  you: Readonly<Ref<Participant | null>>;
   /** The currency of the Expense last saved on this device, which a new one starts in. */
   lastCurrency: Readonly<Ref<Currency | null>>;
   /** How many of this device's changes to the Trip the server has not accepted yet. */

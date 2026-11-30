@@ -337,8 +337,8 @@ export type DraftStart = {
   now: Date;
   /** The device's time zone. */
   zone: string;
-  /** Who this device is in the Trip, if anyone. */
-  claimId: string | null;
+  /** Your Participant's id in the Trip; `null` while it isn't known who you are. */
+  you: string | null;
 };
 
 function startBase(
@@ -361,7 +361,7 @@ const knownId = (
 
 /**
  * A new plain Expense: in the currency of the Expense saved last on this device, or else the
- * Trip currency; paid by the Claim, or else the first Participant; for everyone; now.
+ * Trip currency; paid by you, or else the first Participant; for everyone; now.
  */
 export function newExpenseDraft(
   trip: Pick<TripWithParticipants, 'currency' | 'participants'>,
@@ -372,7 +372,7 @@ export function newExpenseDraft(
     kind: 'split',
     title: '',
     currency: start.lastCurrency ?? trip.currency,
-    mainPayerId: knownId(trip, start.claimId) ?? trip.participants[0]?.id ?? '',
+    mainPayerId: knownId(trip, start.you) ?? trip.participants[0]?.id ?? '',
     received: false,
     participantIds: trip.participants.map(({ id }) => id),
     lineItems: null,
@@ -386,7 +386,7 @@ export type RepaymentSuggestion = { payerId?: string; recipientId?: string; amou
 
 /**
  * A new Repayment in the Trip currency, now, with an empty note; it may start from a Suggested
- * Repayment (`suggested`), any part of which may be missing. Who paid defaults to the Claim.
+ * Repayment (`suggested`), any part of which may be missing. Who paid defaults to you.
  */
 export function newRepaymentDraft(
   trip: Pick<TripWithParticipants, 'currency' | 'participants'>,
@@ -403,7 +403,7 @@ export function newRepaymentDraft(
     defaultTitle: start.defaultTitle,
     currency: trip.currency,
     amount: suggested?.amount ?? '',
-    mainPayerId: knownId(trip, suggested?.payerId) ?? knownId(trip, start.claimId) ?? '',
+    mainPayerId: knownId(trip, suggested?.payerId) ?? knownId(trip, start.you) ?? '',
     recipientId: knownId(trip, suggested?.recipientId) ?? '',
   };
 }

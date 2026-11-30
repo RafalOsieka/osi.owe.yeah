@@ -14,7 +14,7 @@ import type { FormError } from '@nuxt/ui';
 // (`tripCurrencyLocked`): the field is disabled and says why. Save waits for a change.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, claim, everyone, saveTripDetails } = useOpenTrip();
+const { trip, you, everyone, saveTripDetails } = useOpenTrip();
 const { t, locale } = useI18n();
 const back = useBack();
 const currencies = useCurrencyItems(TRIP_CURRENCIES);
@@ -26,12 +26,12 @@ const changed = computed(
   () => state.name.trim() !== trip.value.name || state.currency !== trip.value.currency,
 );
 
-// "Last changed by Kasia · 2 hours ago" ("by you" for this device's Claim), by the server's
+// "Last changed by Kasia · 2 hours ago" ("by you" when it was you), by the server's
 // clock once it has the change.
 const lastChanged = computed(() => {
   const { edited } = trip.value;
   if (!edited) return null;
-  const author = whoMadeIt(edited.by, claim.value, everyone.value);
+  const author = whoMadeIt(edited.by, you.value, everyone.value);
   const when = formatEditedAt(edited.at, new Date(), locale.value, {
     justNow: t('history.justNow'),
     notSyncedYet: t('history.notSyncedYet'),

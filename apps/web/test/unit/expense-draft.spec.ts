@@ -222,7 +222,7 @@ describe('an Expense made a draft reads back as the same Expense', () => {
 const start = {
   now: new Date('2026-07-14T21:30:00Z'),
   zone: 'Europe/Zagreb',
-  claimId: kasia,
+  you: kasia,
   lastCurrency: null,
 };
 
@@ -257,7 +257,7 @@ function receipt(...lines: Partial<DraftLineItem>[]): SplitDraft {
 }
 
 describe('a new draft', () => {
-  it('is an Expense now, in the zone of the device, paid by the Claim for everyone', () => {
+  it('is an Expense now, in the zone of the device, paid by you for everyone', () => {
     const { expense } = readDraft(plain(), trip);
 
     expect(expense).toMatchObject({
@@ -272,8 +272,8 @@ describe('a new draft', () => {
     expect(newExpenseDraft(trip, { ...start, lastCurrency: 'HUF' }).currency).toBe('HUF');
   });
 
-  it('is paid by the first Participant when the device has no Claim', () => {
-    expect(newExpenseDraft(trip, { ...start, claimId: null }).mainPayerId).toBe(kasia);
+  it("is paid by the first Participant when it isn't known who you are", () => {
+    expect(newExpenseDraft(trip, { ...start, you: null }).mainPayerId).toBe(kasia);
     expect(newExpenseDraft({ ...trip, participants: [] }, start).mainPayerId).toBe('');
   });
 

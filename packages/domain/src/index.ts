@@ -19,7 +19,7 @@ export type {
   StoredExpense,
   TripPeople,
 } from './server-trip.ts';
-export { claimView, expenseShares, lineItemShares, receiptShares, spread } from './shares.ts';
+export { expenseShares, lineItemShares, receiptShares, spread, yourView } from './shares.ts';
 export { BREAKDOWN_PARTS, shareBreakdown, shareBreakdowns } from './breakdown.ts';
 export type { BreakdownPart, ShareBreakdown } from './breakdown.ts';
 export { parsePercent } from './discount.ts';

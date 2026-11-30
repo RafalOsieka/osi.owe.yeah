@@ -4,7 +4,7 @@ import type { ExpenseField } from '~/utils/revisions';
 
 // One version of an Expense on the Conflict screen of the open Trip, as a card under `heading`
 // (and `subtitle`, e.g. when it was made): whether it deletes the Expense, its title, total,
-// when it was paid, who paid and who it is for, the claimed Participant as "you" and removed
+// when it was paid, who paid and who it is for, you as "you" and removed
 // Participants by name. What differs from the other version (`changed`) is highlighted and the
 // rest stays quiet, with a line for differences it doesn't show (Line items, a Manual rate).
 // The default slot ends the card, for the choice that keeps it.
@@ -22,12 +22,12 @@ const {
   changed: readonly ExpenseField[];
 }>();
 
-const { trip, claim, everyone } = useOpenTrip();
+const { trip, you, everyone } = useOpenTrip();
 const { t, locale } = useI18n();
 const headingId = useId();
 
 const nameOf = (id: string) =>
-  id === claim.value?.id ? t('participants.you') : everyone.value.find((p) => p.id === id)?.name;
+  id === you.value?.id ? t('participants.you') : everyone.value.find((p) => p.id === id)?.name;
 
 const shown = computed(() => {
   const { total, shares } = expenseShares(expense);

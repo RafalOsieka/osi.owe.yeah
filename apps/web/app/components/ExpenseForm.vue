@@ -52,7 +52,7 @@ const { expense = null, parent } = defineProps<{
   parent: RouteLocationRaw;
 }>();
 
-const { trip, claim, lastCurrency, saveExpense } = useOpenTrip();
+const { trip, you, lastCurrency, saveExpense } = useOpenTrip();
 const { t, locale } = useI18n();
 const back = useBack();
 const { draftReason, formErrors, problemAt } = useDraftReasons();
@@ -67,7 +67,7 @@ const start: SplitDraft = expense
   : newExpenseDraft(trip.value, {
       now: new Date(),
       zone: deviceTimeZone(),
-      claimId: claim.value?.id ?? null,
+      you: you.value?.id ?? null,
       lastCurrency: lastCurrency.value,
     });
 const state = reactive(structuredClone(start));
@@ -181,7 +181,7 @@ const unassignedSummary = computed(() => {
     unassigned: receipt.unassigned,
     currency: state.currency,
     payer,
-    yours: !!payer && payer.id === claim.value?.id,
+    yours: !!payer && payer.id === you.value?.id,
   });
   return (
     headline && { text: headline.text, value: headline.inUnits ? money(receipt.unassigned) : null }

@@ -20,7 +20,7 @@ import {
 // An Expense in full, as its detail page and an old Revision show it: the full title, total,
 // when it was paid in its own zone, the Main payer (who received it, for Income) with their
 // part, named Main payer beside any Contribution from others, and each Participant's share;
-// the claimed Participant is marked "you" wherever they appear. A Repayment says who paid whom
+// you are marked "you" wherever you appear. A Repayment says who paid whom
 // once, with the amount, in its header. A Receipt also lists its Line items, each amount level
 // with its name, with how each is split (an Amounts split with each one's amount), its Line
 // discount, its Deposit, and what is not assigned yet (in units, for a Units split), Deposit
@@ -48,7 +48,7 @@ const {
   against?: Expense | null;
 }>();
 
-const { trip, claim, everyone } = useOpenTrip();
+const { trip, you, everyone } = useOpenTrip();
 const { t, locale } = useI18n();
 const splitText = useSplitText();
 const unassignedOf = useUnassignedText();
@@ -83,7 +83,7 @@ const splitOf = (item: LineItem) =>
     item,
     everyone: everyone.value,
   });
-const isYou = (participant: Participant) => participant.id === claim.value?.id;
+const isYou = (participant: Participant) => participant.id === you.value?.id;
 
 // What is not assigned yet of a Line item, said on it as the form says it, with the money
 // after the units of a Units split ("1 of 4 units unassigned · ≈ €1.12"), and `after`, what
@@ -181,7 +181,7 @@ const details = computed(() => {
               participant,
               amount,
               contribution: id !== expense.mainPayerId,
-              you: isYou(participant),
+              yours: isYou(participant),
             },
           ]
         : [];
@@ -191,7 +191,7 @@ const details = computed(() => {
       const share = shares.get(participant.id);
       // What is not assigned yet counts as the Main payer's own until it is.
       const unassignedHere = participant.id === expense.mainPayerId && unassigned.numerator !== 0n;
-      return share ? [{ participant, share, you: isYou(participant), unassignedHere }] : [];
+      return share ? [{ participant, share, yours: isYou(participant), unassignedHere }] : [];
     }),
     rounded: [...shares.values()].some((share) => !roundMoney(share, expense.currency).exact),
   };
@@ -334,7 +334,7 @@ function openBreakdown(participantId: string): void {
       </h2>
       <ul class="card divide-y divide-default">
         <li
-          v-for="{ participant, amount, contribution, you } in details.payers"
+          v-for="{ participant, amount, contribution, yours } in details.payers"
           :key="participant.id"
           class="flex items-center gap-3 px-4 py-3"
         >
@@ -342,7 +342,7 @@ function openBreakdown(participantId: string): void {
           <span class="min-w-0 flex-1 leading-snug">
             <span class="block truncate text-highlighted">
               {{ participant.name }}
-              <YouBadge v-if="you" />
+              <YouBadge v-if="yours" />
             </span>
             <span v-if="details.payers.length > 1" class="block text-sm text-muted">
               {{ contribution ? $t('contribution.label') : $t('contribution.mainPayer') }}
@@ -436,7 +436,7 @@ function openBreakdown(participantId: string): void {
       </h2>
       <ul class="card divide-y divide-default overflow-hidden">
         <li
-          v-for="{ participant, share, you, unassignedHere } in details.shares"
+          v-for="{ participant, share, yours, unassignedHere } in details.shares"
           :key="participant.id"
         >
           <component
@@ -452,7 +452,7 @@ function openBreakdown(participantId: string): void {
               <span class="flex items-baseline gap-3">
                 <span class="min-w-0 flex-1 truncate text-highlighted">
                   {{ participant.name }}
-                  <YouBadge v-if="you" />
+                  <YouBadge v-if="yours" />
                 </span>
                 <span class="shrink-0 font-medium text-highlighted tabular-nums">
                   <span :class="markedAmount(share, other?.shares.get(participant.id))">
@@ -488,7 +488,7 @@ function openBreakdown(participantId: string): void {
       :participant="opened.participant"
       :breakdown="opened.breakdown"
       :currency="expense.currency"
-      :claim-id="claim?.id"
+      :you="you?.id"
       :context="expense.title"
     />
   </div>

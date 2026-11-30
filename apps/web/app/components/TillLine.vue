@@ -57,7 +57,7 @@ const emit = defineEmits<{ move: [by: -1 | 1]; remove: [] }>();
 const extrasOpen = ref(line.value.discount.value.trim() !== '' || line.value.deposit.trim() !== '');
 
 const { t, locale } = useI18n();
-const { claim } = useOpenTrip();
+const { you } = useOpenTrip();
 const splitText = useSplitText();
 const unassignedText = useUnassignedText();
 const lineItemName = useLineItemName();
@@ -345,7 +345,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
           <ParticipantAvatar :participant="row.participant" size="xs" />
           <span class="flex min-w-0 flex-1 items-center text-sm font-medium">
             <span class="truncate">{{ row.participant.name }}</span>
-            <YouBadge v-if="row.participant.id === claim?.id" />
+            <YouBadge v-if="row.participant.id === you?.id" />
           </span>
           <UInputNumber
             v-if="line.split.mode === 'units'"

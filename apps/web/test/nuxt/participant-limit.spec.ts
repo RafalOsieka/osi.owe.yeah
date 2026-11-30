@@ -27,7 +27,7 @@ const openTrip = withOpenTrip({
     removedParticipants: [],
     expenses: [],
   })),
-  claim: ref(null),
+  you: ref(null),
   everyone: participants,
   unsynced: ref(0),
   lastFailure: ref(null),

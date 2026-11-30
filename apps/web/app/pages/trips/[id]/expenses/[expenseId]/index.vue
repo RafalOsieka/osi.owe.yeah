@@ -5,7 +5,7 @@ import { toExpense } from '~/sync/local-trip';
 
 // An Expense's detail page: the Expense in full, with its total converted into the Trip
 // currency; on top, why it is not synced yet if it isn't; at the bottom, one quiet card with
-// its History (who last edited it and when, "you" for the claimed Participant) and Delete,
+// its History (who last edited it and when, "you" for you) and Delete,
 // named for what it deletes (Expense, Income or Repayment). A Conflict shows as an amber
 // notice saying the details are this device's change, with a full-width primary Choose a change that
 // opens the Conflict screen, Edit stepping back meanwhile; a rejected change is fixed with Edit
@@ -14,7 +14,7 @@ import { toExpense } from '~/sync/local-trip';
 // for a moment. Should the Expense go (deleted, or a discarded new one), so does the page.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, claim, everyone, discardChanges, deleteExpense, saveExpense } = useOpenTrip();
+const { trip, you, everyone, discardChanges, deleteExpense, saveExpense } = useOpenTrip();
 const { t, locale } = useI18n();
 const toast = useToast();
 const route = useRoute();
@@ -29,12 +29,12 @@ watch(expense, (now, before) => {
   if (before && !now) void back(tripPage.value);
 });
 
-// "Last edited by Kasia, 2 hours ago" ("by you" for the claimed Participant), by the
+// "Last edited by Kasia, 2 hours ago" ("by you" when it was you), by the
 // server's clock once it has the change.
 const lastEdited = computed(() => {
   const edited = expense.value?.edited;
   if (!edited) return null;
-  const author = whoMadeIt(edited.by, claim.value, everyone.value);
+  const author = whoMadeIt(edited.by, you.value, everyone.value);
   const when = formatEditedAt(edited.at, new Date(), locale.value, {
     justNow: t('history.justNow'),
     notSyncedYet: t('history.notSyncedYet'),
