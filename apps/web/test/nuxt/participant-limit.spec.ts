@@ -37,7 +37,6 @@ const openTrip = withOpenTrip({
   dismissNotice: async () => {},
   addParticipant: async () => {},
   removeParticipant: async () => 0,
-  forget: async () => {},
 });
 
 describe('New Trip', () => {

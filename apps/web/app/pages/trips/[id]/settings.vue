@@ -7,15 +7,14 @@ import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
 // which opens the Invite page (online only: offline it is disabled, saying why; none once the
 // Trip has as many Participants as it can). Then the Trip's name and Trip currency, which only
 // Admins change: anyone else sees a plain row saying so (#315 B-02). Then Recently deleted;
-// then what is only this device's: its notifications, installing the app while the browser
-// can, and forgetting the Trip (last, quiet, and asked first); and the privacy notice and the
-// terms. On iOS outside the installed app, the notifications row says to add the app to the
+// then what is only this device's: its notifications and installing the app while the browser
+// can; and the privacy notice and the terms. On iOS outside the installed app, the notifications row says to add the app to the
 // Home Screen instead. Seen read-only (#317 A-07), the name and Trip currency are a plain row,
 // and nothing is on this device.
 definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
 
-const { trip, unsynced, notifications, forget, readOnly } = useOpenTrip();
+const { trip, notifications, readOnly } = useOpenTrip();
 const { admin, online, invitations } = useTripInvitations();
 const { t } = useI18n();
 const { support } = usePushNotifications();
@@ -47,15 +46,6 @@ const peopleLine = computed(() => {
     ? `${withAccount} · ${t('people.invitedCount', { count: invited.value })}`
     : withAccount;
 });
-
-const forgetting = ref(false);
-useCloseOnBack(forgetting);
-
-// Closed first: while it is open, leaving the page only closes it.
-async function forgetTrip(): Promise<void> {
-  forgetting.value = false;
-  await forget();
-}
 
 // A tappable row of a card, its chevron, and the compact action under the People card.
 const row =
@@ -161,46 +151,9 @@ const action =
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
         <InstallRow />
-        <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
-        <button type="button" :class="row" @click="forgetting = true">
-          <span class="min-w-0 flex-1">
-            <span class="block text-highlighted">{{ $t('trip.forget.title') }}</span>
-            <span class="block text-sm text-muted">{{ $t('trip.forget.row') }}</span>
-          </span>
-          <UIcon name="i-lucide-chevron-right" :class="chevron" />
-        </button>
       </div>
     </section>
 
     <LegalLinks class="mt-8" />
-
-    <UDrawer
-      v-model:open="forgetting"
-      :title="$t('trip.forget.title')"
-      :description="$t('trip.forget.help', { name: trip.name })"
-      :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-    >
-      <template v-if="unsynced > 0" #body>
-        <AttentionNote icon="i-lucide-cloud-off">
-          {{ $t('trip.forget.unsynced', unsynced) }}
-        </AttentionNote>
-      </template>
-      <template #footer>
-        <UButton
-          color="error"
-          block
-          size="xl"
-          :label="unsynced > 0 ? $t('trip.forget.anyway', unsynced) : $t('trip.forget.confirm')"
-          @click="forgetTrip"
-        />
-        <UButton
-          variant="ghost"
-          color="neutral"
-          block
-          :label="$t('trip.forget.keep')"
-          @click="forgetting = false"
-        />
-      </template>
-    </UDrawer>
   </NuxtLayout>
 </template>

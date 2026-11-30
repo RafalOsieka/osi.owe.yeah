@@ -58,6 +58,17 @@ export const invitationResponseSchema = z.object({
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
 
 /**
+ * A live Invitation to the signed-in Account's email, as My Trips shows it with Join and
+ * Decline: by its id, which the session's email stands in for the token with. Like an
+ * Invitation its link shows, without the email, which is the Account's own.
+ */
+export const pendingInvitationSchema = invitationResponseSchema
+  .omit({ email: true })
+  .extend({ id: z.uuid() });
+
+export type PendingInvitation = z.infer<typeof pendingInvitationSchema>;
+
+/**
  * A live Invitation of a Trip as its Admins see it, online on the People page and never in the
  * pull: the Participant without an Account it is for, and the email that joins, if it names one.
  */

@@ -9,8 +9,8 @@ import type { DeviceTrip, Held, OutboxEntry } from './db';
 
 /**
  * One link of the device store's migration chain: how a Trip and an outbox entry kept by the
- * version before are kept by this one, and the tables it adds (Dexie `stores()` syntax); or
- * the tables it `clears`, when nothing kept before is of use any more. Pure, so each link is
+ * version before are kept by this one, and the tables it adds (Dexie `stores()` syntax), or
+ * deletes (`null`); or the tables it `clears`, when nothing kept before is of use any more. Pure, so each link is
  * tested on its own; `DeviceDb` runs them in order in Dexie `upgrade()` hooks. Links are typed
  * as the store keeps things now, though what a link adds is missing before it runs.
  */
@@ -18,7 +18,7 @@ export type Migration =
   | {
       trip: (trip: DeviceTrip) => DeviceTrip;
       entry: (entry: OutboxEntry) => OutboxEntry;
-      tables?: Record<string, string>;
+      tables?: Record<string, string | null>;
     }
   | { clears: readonly ('trips' | 'outbox' | 'forgotten')[] };
 
@@ -143,11 +143,31 @@ export const toV9 = {
 } satisfies Migration;
 
 /**
+ * v9 → v10: Forget retired, as My Trips follows the Account: the Trips forgotten with a
+ * subscription go, which v8 emptied and nothing has kept since.
+ */
+export const toV10 = {
+  trip: (trip) => trip,
+  entry: (entry) => entry,
+  tables: { forgotten: null },
+} satisfies Migration;
+
+/**
  * The chain, oldest first: link `i` takes the store to version `i + 2`. A link is never
  * changed or removed once released, as a device may come back after any number of releases
  * (ADR 0002); a new schema appends one.
  */
-export const migrations: readonly Migration[] = [toV2, toV3, toV4, toV5, toV6, toV7, toV8, toV9];
+export const migrations: readonly Migration[] = [
+  toV2,
+  toV3,
+  toV4,
+  toV5,
+  toV6,
+  toV7,
+  toV8,
+  toV9,
+  toV10,
+];
 
 /** The kinds of Notice there were at v5, to drop those of older versions of the store. */
 const noticeKinds = new Set<string>([

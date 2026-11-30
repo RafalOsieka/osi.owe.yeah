@@ -1,8 +1,8 @@
 // The app's screenshot set for design reviews (the council skill's design branch): seeds three
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 70
-// screens walked, 48 captured (12 of them in dark too), in three review groups: a (signing in,
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 68
+// screens walked, 47 captured (12 of them in dark too), in three review groups: a (signing in,
 // the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //
@@ -151,7 +151,7 @@ const SCREENS = {
   ],
   'a24-trip-tab': [
     'Trip tab',
-    'The Trip tab: the People card with the first faces, the counts and Invite, name and Trip currency, Recently deleted, notifications, Forget.',
+    'The Trip tab: the People card with the first faces, the counts and Invite, name and Trip currency, Recently deleted, notifications.',
     'both',
   ],
   'a30-people': [
@@ -178,16 +178,6 @@ const SCREENS = {
     'Participant on no Expense',
     'Remove from Trip on the page of a Participant on no Expense: the sheet offers it.',
     'none',
-  ],
-  'a28-forget-trip': [
-    'Forget this Trip',
-    'The Forget this Trip confirmation, everything synced.',
-    'none',
-  ],
-  'a29-forget-trip-unsynced': [
-    'Forget this Trip, unsynced changes',
-    "The Forget this Trip confirmation while a change hasn't synced: the warning, and Forget and lose 1 change.",
-    'light',
   ],
   'a31-trip-details': [
     'Name and Trip currency',
@@ -716,7 +706,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   /**
    * A fresh phone (the default), or a browser that blocks notifications (headless Chromium's
    * own answer), or iPhone Safari, each signed in through the stand-in provider of
-   * `vp run dev:oidc`; or a phone that never signed in.
+   * `vp run dev:oidc`; or a phone that never signed in. A fresh phone's My Trips answers as an
+   * Account with no Trips yet, so it shows the first visit, until `myTrips` lets the Account's
+   * Trips through.
    */
   async function phone(kind: 'fresh' | 'blocked' | 'iphone' | 'signedOut' = 'fresh') {
     const context = await browser.newContext({
@@ -741,13 +733,20 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await context.addInitScript(() => {
       navigator.share = async () => {};
     });
+    const myTripsApi = `${base}/api/trips`;
+    if (kind === 'fresh') {
+      await context.route(myTripsApi, (route) =>
+        route.fulfill({ json: { trips: [], invitations: [] } }),
+      );
+    }
+    const myTrips = () => context.unroute(myTripsApi);
     const page = await context.newPage();
     if (kind !== 'signedOut') {
       await page.goto(base);
       await page.getByRole('link', { name: 'Continue with Google' }).click();
       await page.getByRole('link', { name: 'New Trip' }).first().waitFor();
     }
-    return { context, page, ...walk(context, page) };
+    return { context, page, myTrips, ...walk(context, page) };
   }
 
   /** How a phone is driven: to a page, captured, and offline. */
@@ -781,7 +780,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     const api = `${base}/api/**`;
     // The server unreachable, as offline: the app keeps its changes and syncs them later.
     const offline = () => context.route(api, (route) => route.abort('internetdisconnected'));
-    // Back online; the app syncs every Trip as it opens, so the page is reloaded.
+    // Back online; the app syncs as it opens, so the page is reloaded.
     const online = async () => {
       await context.unroute(api);
       await page.reload();
@@ -812,7 +811,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   }
 
   // The phone that walks the app, whose Account the Trips are seeded with.
-  const { context, page, go, capture: snap, offline, online } = await phone();
+  const { context, page, myTrips, go, capture: snap, offline, online } = await phone();
   const { croatia, tatry, hel, mazury } = await seedTrips(context.request);
 
   // First the phones that only look, before the walk below changes the Trip.
@@ -874,6 +873,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await snap('a04-new-trip-currency');
 
   // Opening the Trips; Croatia last, so it tops My Trips.
+  await myTrips();
   await open(tatry);
   await open(hel);
   await open(mazury);
@@ -1075,11 +1075,6 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await sheet.getByText("can't be removed").waitFor();
   await snap('a26-participant-on-expenses');
   await close();
-  await settings(croatia);
-  await button('Forget this Trip').click();
-  await page.getByRole('dialog', { name: 'Forget this Trip' }).waitFor();
-  await snap('a28-forget-trip');
-  await close();
   await go(`${croatia.page}/details`);
   await text('Last changed by you').waitFor();
   await snap('a31-trip-details', true);
@@ -1159,11 +1154,6 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await sheet.getByRole('button', { name: 'Remove from Trip' }).click();
   await page.waitForURL(`**${mazury.page}/people`);
   await main.getByRole('link', { name: /^Bartek/ }).waitFor({ state: 'detached' });
-  await settings(mazury);
-  await button('Forget this Trip').click();
-  await text('1 change on this device').waitFor();
-  await snap('a29-forget-trip-unsynced');
-  await close();
   await mazury.add({
     title: 'Sailboat rental',
     time: { instant: '2026-08-08T08:00:00.000Z', zone: 'Europe/Warsaw' },

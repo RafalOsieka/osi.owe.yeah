@@ -33,7 +33,15 @@
     "owes": "{name} owes",
     "owed": "{name} is owed",
     "even": "{name} is even",
-    "settledHeading": "Settled"
+    "settledHeading": "Settled",
+    "invitation": {
+      "label": "Invitation",
+      "new": "New",
+      "title": "Join {trip}?",
+      "help": "You're invited as {name}. Joining shows you every Expense entered for {name}, and lets you add your own.",
+      "decline": "Decline",
+      "failed": "That didn't go through. Check your connection and try again."
+    }
   },
   "signIn": {
     "help": "Add what everyone paid and see who owes whom. It works offline too.",
@@ -104,15 +112,6 @@
       "lastChangedBy": "Last changed by {name} · {when}",
       "lastChangedByYou": "Last changed by you · {when}",
       "lastChanged": "Last changed {when}"
-    },
-    "forget": {
-      "title": "Forget this Trip",
-      "help": "{name} is removed from this device only. You and the other Participants stay in the Trip, and opening it again brings it back.",
-      "row": "Only from this device. The Trip stays for everyone else.",
-      "unsynced": "Everything is synced. | 1 change on this device hasn't synced yet. Forgetting the Trip loses it. | {count} changes on this device haven't synced yet. Forgetting the Trip loses them.",
-      "confirm": "Forget",
-      "anyway": "Forget | Forget and lose 1 change | Forget and lose {count} changes",
-      "keep": "Keep Trip"
     }
   },
   "participants": {

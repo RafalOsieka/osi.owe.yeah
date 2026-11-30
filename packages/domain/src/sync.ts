@@ -6,6 +6,7 @@ import {
   referencedParticipantIds,
   type ExpenseProblem,
 } from './expense.ts';
+import { pendingInvitationSchema } from './invitation.ts';
 import { participantIdSchema, participantSchema, type Participant } from './participant.ts';
 import { rateEntrySchema } from './rates.ts';
 import {
@@ -16,7 +17,7 @@ import {
   tripVersionSchema,
   type TripPeople,
 } from './server-trip.ts';
-import { tripSchema } from './trip.ts';
+import { tripIdSchema, tripSchema } from './trip.ts';
 
 /**
  * The sync schema: the shape of pushes, pulls and Revisions. The server speaks only the
@@ -228,6 +229,18 @@ export const pullResponseSchema = z.object({
 });
 
 export type PullResponse = z.infer<typeof pullResponseSchema>;
+
+/**
+ * My Trips as the server has it for the signed-in Account (`GET /api/trips`): each Trip it is
+ * in with its Trip version, so the device pulls only the Trips new to it or whose version moved,
+ * and the live Invitations to its email of Trips it isn't in, oldest first.
+ */
+export const myTripsResponseSchema = z.object({
+  trips: z.array(z.object({ id: tripIdSchema, version: tripVersionSchema })),
+  invitations: z.array(pendingInvitationSchema),
+});
+
+export type MyTripsResponse = z.infer<typeof myTripsResponseSchema>;
 
 /** An Expense's Revisions, newest first, as History shows them. */
 export const revisionsResponseSchema = z.object({ revisions: z.array(revisionSchema) });

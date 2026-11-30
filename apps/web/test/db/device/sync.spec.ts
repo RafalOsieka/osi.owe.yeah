@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import {
   PARTICIPANT_LIMIT,
   type Expense,
+  type InvitationRequest,
   type Participant,
   type RateEntry,
   type ServerTrip,
@@ -11,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { DeviceDb } from '../../../app/sync/db';
-import { createDevice, OfflineError } from '../../../app/sync/device';
+import { createDevice, OfflineError, type Device } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
 import { createAccounts } from '../../../server/accounts/accounts';
 import { accounts, changes, sessions, trips } from '../../../server/db/schema';
@@ -104,6 +105,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
       accounts: createAccounts(db()),
       members,
       tripAccounts: createTripAccounts(db()),
+      invitations: createInvitations(db()),
       sync,
       store,
       rates,
@@ -237,6 +239,15 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await device.trip(tatry.id).sync();
     expect((await device.read(tatry.id))?.unsynced).toBe(0);
     return marta;
+  }
+
+  /** "Tatry", in PLN, which Kasia, its Owner, creates on `device` too, and syncs. */
+  async function tatryOf(device: Device) {
+    const kasiaInTatry = participant('Kasia');
+    const tatry: TripWithParticipants = { ...newTrip('Tatry', [kasiaInTatry]), currency: 'PLN' };
+    await device.createTrip(detailsOf(tatry), kasiaInTatry, []);
+    await device.trip(tatry.id).sync();
+    return { tatry, kasiaInTatry };
   }
 
   /**
@@ -383,6 +394,122 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     await device.dismissNotice(notice!.id);
     expect(await device.readNotices()).toEqual([]);
+  });
+
+  it('brings a Trip its Account joined on another device with My Trips, and it works offline then', async () => {
+    const { croatia, trip, kasia, ania } = await setUp();
+    const { accountId: anias, session } = await signedInAccount(db(), 'Ania');
+    const phone = newDevice(session);
+    await phone.device.refreshTrips();
+    expect(await phone.device.readAll()).toEqual([]);
+    // Ania joins on her laptop; Kasia adds an Expense meanwhile.
+    await join(db(), anias, ania.id);
+    const lidl = plainExpense(kasia, [kasia, ania]);
+    await croatia.saveExpense(lidl, null);
+    await croatia.sync();
+
+    await phone.device.refreshTrips();
+
+    phone.connection.offline = true;
+    const onPhone = phone.device.trip(trip.id);
+    await onPhone.saveExpense(plainExpense(ania, [kasia, ania], { title: 'Pizza' }), null);
+    const view = await phone.device.read(trip.id);
+    expect(view).toMatchObject({ you: ania, unsynced: 1, trip: { name: 'Croatia 2026' } });
+    expect(view?.trip?.expenses.map(({ title }) => title).toSorted()).toEqual([
+      'Lidl Rovinj',
+      'Pizza',
+    ]);
+  });
+
+  it('pulls on refreshing My Trips only the Trips whose version moved', async () => {
+    const { device, connection, trip, account } = await setUp();
+    const { tatry } = await tatryOf(device);
+    connection.pulls.length = 0;
+
+    await device.refreshTrips();
+    expect(connection.pulls).toEqual([]);
+
+    // Kasia's laptop renames Tatry.
+    const laptop = newDevice((await signedInAgain(db(), account)).session);
+    await laptop.device.refreshTrips();
+    await laptop.device.trip(tatry.id).saveTripDetails({ name: 'Tatry 2026', currency: 'PLN' });
+    await laptop.device.trip(tatry.id).sync();
+
+    await device.refreshTrips();
+    expect(connection.pulls).toEqual([tatry.id]);
+    expect((await device.read(tatry.id))?.trip?.name).toBe('Tatry 2026');
+    expect((await device.read(trip.id))?.trip?.name).toBe('Croatia 2026');
+  });
+
+  it('lists the Trips that came with My Trips after those opened here, the newest first', async () => {
+    const { device, trip, account } = await setUp();
+    const { tatry } = await tatryOf(device);
+    const laptop = newDevice((await signedInAgain(db(), account)).session);
+
+    await laptop.device.refreshTrips();
+    expect((await laptop.device.readAll()).map(({ id }) => id)).toEqual([tatry.id, trip.id]);
+
+    await laptop.device.trip(trip.id).open();
+    expect((await laptop.device.readAll()).map(({ id }) => id)).toEqual([trip.id, tatry.id]);
+  });
+
+  it('deletes a Trip My Trips no longer lists, saying so, and sends one created here the server has yet to take', async () => {
+    const { trip, ania } = await setUp();
+    const anias = await joined(trip, ania);
+    const hel = newTrip('Hel 2026', [participant('Ania')]);
+    anias.connection.refusingNewTrips = true;
+    await anias.device.createTrip(detailsOf(hel), hel.participants[0]!, []);
+    await anias.device.trip(hel.id).sync();
+    // An Admin removes Ania's Account from Croatia 2026.
+    await removeFromTrip(db(), anias.account, trip.id);
+    anias.connection.refusingNewTrips = false;
+
+    await anias.device.refreshTrips();
+
+    expect((await anias.device.readAll()).map(({ id }) => id)).toEqual([hel.id]);
+    expect(await anias.device.readNotices()).toMatchObject([
+      { kind: 'noLongerInTrip', tripName: 'Croatia 2026', unsaved: 0 },
+    ]);
+    expect(await anias.device.unsynced()).toBe(0);
+    expect(await server.members.open(hel.id, anias.account)).not.toBeNull();
+  });
+
+  it("lists the Invitations to its Account's email, joins one, bringing its Trip, and declines another", async () => {
+    const { device, trip, kasia, ola } = await setUp();
+    const { tatry, kasiaInTatry } = await tatryOf(device);
+    const email = `ola-${uuidv7()}@example.com`;
+    const invitations = createInvitations(db());
+    const invite = async (
+      tripId: string,
+      admin: Participant,
+      as: InvitationRequest['participant'],
+    ) => {
+      const invited = await invitations.create(tripId, admin.id, { participant: as, email });
+      if ('refused' in invited) throw new Error(invited.refused);
+      return invited;
+    };
+    const toCroatia = await invite(trip.id, kasia, { kind: 'existing', id: ola.id });
+    const olaInTatry = participant('Ola');
+    const toTatry = await invite(tatry.id, kasiaInTatry, { kind: 'new', ...olaInTatry });
+    const { accountId: olas, session } = await signedInAccount(db(), 'Ola');
+    await db().update(accounts).set({ email }).where(eq(accounts.id, olas));
+    const phone = newDevice(session);
+
+    await phone.device.refreshTrips();
+    expect(phone.device.invitations.value).toMatchObject([
+      { id: toCroatia.id, trip: { name: 'Croatia 2026' }, you: ola },
+      { id: toTatry.id, trip: { name: 'Tatry' }, you: olaInTatry },
+    ]);
+
+    expect(await phone.device.joinInvitation(toCroatia.id)).toBe(trip.id);
+    expect(await phone.device.read(trip.id)).toMatchObject({ you: ola, unsynced: 0 });
+    await phone.device.declineInvitation(toTatry.id);
+    expect(phone.device.invitations.value).toEqual([]);
+    await expect(phone.device.joinInvitation(toTatry.id)).rejects.toThrow();
+
+    await phone.device.refreshTrips();
+    expect(phone.device.invitations.value).toEqual([]);
+    expect((await phone.device.readAll()).map(({ id }) => id)).toEqual([trip.id]);
   });
 
   it('sends a saved Expense, and then its deletion, to the server by itself', async () => {
@@ -865,18 +992,6 @@ describeDb('the device, syncing with the real Trip sync', () => {
     });
   });
 
-  it('forgets a Trip with the changes it has not synced', async () => {
-    const { device, croatia, connection, trip, account } = await setUp({ offline: true });
-
-    await croatia.forget();
-    connection.offline = false;
-    await croatia.sync();
-
-    expect(await device.readAll()).toEqual([]);
-    expect(connection.pushes).toEqual([]);
-    expect(await server.members.open(trip.id, account)).toBeNull();
-  });
-
   it('removes a Participant softly, refusing while an Expense references them', async () => {
     const { device, croatia, trip, account, kasia, ania, ola } = await setUp();
     await croatia.saveExpense(plainExpense(kasia, [kasia, ania]), null);
@@ -1194,21 +1309,6 @@ describeDb('the device, syncing with the real Trip sync', () => {
         participantId: kasia.id,
       }),
     );
-  });
-
-  it('removes the push subscription of a Trip forgotten offline once it is back online', async () => {
-    const { device, croatia, connection, trip } = await setUp();
-    await croatia.turnOnNotifications(browserSubscription);
-    await croatia.sync();
-
-    connection.offline = true;
-    await croatia.forget();
-    await device.syncForgotten();
-    expect(await subscriptionOf(trip.id, connection.session)).toBeDefined();
-
-    connection.offline = false;
-    await device.syncForgotten();
-    expect(await subscriptionOf(trip.id, connection.session)).toBeUndefined();
   });
 
   it('registers its push subscriptions again once signed in again, as they ended with the session', async () => {

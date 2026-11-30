@@ -1,4 +1,6 @@
 import {
+  joinResponseSchema,
+  myTripsResponseSchema,
   pullResponseSchema,
   pushEnvelopeSchema,
   pushResponseSchema,
@@ -6,6 +8,8 @@ import {
   revisionsResponseSchema,
   subscriptionRequestSchema,
   type Currency,
+  type JoinResponse,
+  type MyTripsResponse,
   type PullResponse,
   type PushRequest,
   type PushResponse,
@@ -23,6 +27,7 @@ import {
 import type { Accounts, Session } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
 import type { TripAccounts } from '../../../server/trip/accounts';
+import type { Invitations } from '../../../server/trip/invitations';
 import type { TripMembers } from '../../../server/trip/members';
 import type { Rates } from '../../../server/trip/rates';
 import type { TripStore } from '../../../server/trip/store';
@@ -42,6 +47,7 @@ export type Server = {
   accounts: Accounts;
   members: TripMembers;
   tripAccounts: TripAccounts;
+  invitations: Invitations;
   sync: TripSync;
   store: TripStore;
   rates: Rates;
@@ -56,8 +62,8 @@ export type Server = {
  * call without a live session (none, or one ended or expired) is refused as a 401 is, with a
  * `SignedOutError`, and one about a Trip the Account isn't in as the 404 is. While `offline`
  * nothing gets through; a lost response reaches the server, but its answer never comes back.
- * Calls outside the sync protocol reach the server module behind them too (rate lookups, push
- * subscriptions, leaving), or are stubs until they get a module of their own: Reminders. While
+ * Calls outside the sync protocol reach the server module behind them too (My Trips, rate
+ * lookups, push subscriptions, Invitations to the Account's email, leaving), or are stubs until they get a module of their own: Reminders. While
  * `failing`, the server answers pushes and pulls with an error instead; while
  * `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate does.
  * The sync schema version is the HTTP adapter's check; an in-process device is always built
@@ -75,6 +81,8 @@ export class Connection implements Transport {
   losePullResponses = 0;
   /** Every push that reached the server, in order, as the device sent it. */
   readonly pushes: PushRequest[] = [];
+  /** The Trip of every pull that reached the server, in order. */
+  readonly pulls: string[] = [];
   /** How many registrations of a push subscription reached the server. */
   subscribeCalls = 0;
 
@@ -148,12 +156,39 @@ export class Connection implements Transport {
   async pull(tripId: string, since?: number): Promise<PullResponse | 'notInTrip'> {
     this.throwIfOffline();
     this.throwIfFailing();
+    this.pulls.push(tripId);
     const membership = await this.opened(tripId);
     const response =
       membership && (await this.server.sync.pull(membership.trip.id, membership.you, since));
     this.throwIfLost('losePullResponses');
     if (!response) return 'notInTrip';
     return overTheWire(pullResponseSchema, response);
+  }
+
+  async myTrips(): Promise<MyTripsResponse> {
+    this.throwIfOffline();
+    const { accountId } = await this.liveSession();
+    const [trips, invitations] = await Promise.all([
+      this.server.members.tripsOf(accountId),
+      this.server.invitations.pending(accountId),
+    ]);
+    return overTheWire(myTripsResponseSchema, { trips, invitations });
+  }
+
+  async joinInvitation(invitationId: string): Promise<JoinResponse> {
+    this.throwIfOffline();
+    const { accountId } = await this.liveSession();
+    const joined = await this.server.invitations.joinPending(invitationId, accountId);
+    if (!joined) throw new Error('No such Invitation');
+    return overTheWire(joinResponseSchema, joined);
+  }
+
+  async declineInvitation(invitationId: string): Promise<void> {
+    this.throwIfOffline();
+    const { accountId } = await this.liveSession();
+    if (!(await this.server.invitations.decline(invitationId, accountId))) {
+      throw new Error('No such Invitation');
+    }
   }
 
   async revisions(tripId: string, expenseId: string): Promise<Revision[]> {

@@ -5,7 +5,7 @@ import {
   type PushEnvelope,
   type TripChange,
 } from '@osi/owe-yeah-domain';
-import { and, eq, isNull, TransactionRollbackError } from 'drizzle-orm';
+import { and, asc, eq, isNull, TransactionRollbackError } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { participants, trips } from '../db/schema';
 import { storedTripSchema, type StoredTrip } from './store';
@@ -96,6 +96,19 @@ export function createTripMembers(db: Database) {
 
   return {
     open,
+
+    /**
+     * The Trips the Account is in, with their Trip versions, for My Trips on every device: the
+     * operator's blocked ones left out, as `open` finds none of them.
+     */
+    async tripsOf(accountId: string): Promise<{ id: string; version: number }[]> {
+      return db
+        .select({ id: trips.id, version: trips.version })
+        .from(participants)
+        .innerJoin(trips, eq(trips.id, participants.tripId))
+        .where(and(eq(participants.accountId, accountId), isNull(trips.blockedAt)))
+        .orderBy(asc(trips.id));
+    },
 
     /**
      * The Trip a sync push of the Account applies its changes to, as `open` finds it. A push

@@ -90,6 +90,7 @@ export {
   SYNC_SCHEMA_VERSION,
   expenseChangeProblems,
   expenseChangeSchema,
+  myTripsResponseSchema,
   participantChangeSchema,
   pullQuerySchema,
   pullResponseSchema,
@@ -104,6 +105,7 @@ export {
 export type {
   ChangeResult,
   ExpenseChange,
+  MyTripsResponse,
   ParticipantChange,
   PullResponse,
   PushEnvelope,
@@ -171,6 +173,7 @@ export {
   invitationTokenSchema,
   joinResponseSchema,
   newInvitationSchema,
+  pendingInvitationSchema,
   tripInvitationSchema,
   tripInvitationsResponseSchema,
 } from './invitation.ts';
@@ -180,6 +183,7 @@ export type {
   InvitationResponse,
   JoinResponse,
   NewInvitation,
+  PendingInvitation,
   TripInvitation,
   TripInvitationsResponse,
 } from './invitation.ts';

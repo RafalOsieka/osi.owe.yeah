@@ -1,4 +1,4 @@
-import { createTrip, expect, test, tripFor, tripWithExpenses } from './fixtures';
+import { expect, test, tripFor, tripWithExpenses } from './fixtures';
 
 // Journeys around a Trip's tabs, the Trip tab above all: its People page and each person's page,
 // its name, forgetting it, and how the tabs keep their place and fit a phone.
@@ -94,36 +94,6 @@ test('the longest texts never make a page scroll sideways at 360 px', async ({ p
   await page.getByRole('banner').getByRole('button', { name: 'Back to My Trips' }).click();
   await expect(page.getByRole('link', { name: tripName.slice(0, 20) })).toBeVisible();
   expect(await scrollsSideways()).toBe(false);
-});
-
-test('forgetting a Trip is blocked while its changes have not synced, unless you lose them', async ({
-  page,
-  context,
-}) => {
-  // Opened once online, the app installs its service worker and then works offline.
-  await page.goto('/');
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await context.setOffline(true);
-  await createTrip(page, 'Hel 2026', 'Kasia', ['Ania']);
-  await page.getByRole('link', { name: 'Trip', exact: true }).click();
-
-  // The Trip with Kasia, and Ania, have not reached the server yet.
-  await page.getByRole('button', { name: 'Forget this Trip' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Forget this Trip' });
-  await expect(dialog).toContainText("2 changes on this device haven't synced yet.");
-  await expect(dialog).toContainText('opening it again brings it back');
-  await expect(dialog.getByRole('button', { name: 'Forget', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Forget and lose 2 changes' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Keep Trip' }).click();
-
-  // Once synced, it can be forgotten; the Trip stays on the server for the others.
-  await context.setOffline(false);
-  await expect(page.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Forget this Trip' }).click();
-  await dialog.getByRole('button', { name: 'Forget', exact: true }).click();
-
-  await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: /Hel 2026/ })).toHaveCount(0);
 });
 
 test('a Participant on an Expense is not removed, one on none is; and the Trip is renamed', async ({

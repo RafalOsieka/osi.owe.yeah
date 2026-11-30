@@ -72,12 +72,6 @@ export type DeviceNotifications = {
 export const NOTIFICATIONS_OFF: DeviceNotifications = { subscription: null, registered: null };
 
 /**
- * A Trip forgotten on this device whose push subscription the server may still have: kept
- * until it is removed on a sync.
- */
-export type ForgottenTrip = { tripId: string };
-
-/**
  * A Trip on this device: you there, the Trip as the server last answered it, its cached rate
  * entries, the currency of the last Expense saved here, what sync has to tell, its push
  * notifications, and the versions its own Expense changes got.
@@ -89,7 +83,10 @@ export type DeviceTrip = {
    * pull said, or, for a Trip created here before its first sync, its creator's.
    */
   you: string;
-  /** ISO time of the last open, for My Trips' order. */
+  /**
+   * ISO time of the last open on this device, for My Trips' order: the epoch for a Trip that
+   * only came with My Trips.
+   */
   openedAt: string;
   /**
    * The `ServerTrip`: the Trip as last pulled, with the changes the server has accepted since
@@ -165,7 +162,6 @@ export type OutboxEntry = {
 export class DeviceDb extends Dexie {
   trips!: EntityTable<DeviceTrip, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
-  forgotten!: EntityTable<ForgottenTrip, 'tripId'>;
   /** The Notices on My Trips, oldest first by their UUIDv7 ids. */
   notices!: EntityTable<DeviceNotice, 'id'>;
 

@@ -52,11 +52,6 @@ provideOpenTrip({
   notices: computed(() => view.value?.notices ?? []),
   notifications: computed(() => view.value?.notifications ?? NOTIFICATIONS_OFF),
   readOnly: computed(() => null),
-  // My Trips first, so nothing on screen still reads the Trip as it goes.
-  async forget() {
-    await navigateTo('/', { replace: true });
-    await handle.forget();
-  },
 });
 
 useHead({ title: () => trip.value?.name ?? (notInTrip.value ? t('trip.notInTrip') : '') });

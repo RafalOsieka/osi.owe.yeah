@@ -150,6 +150,47 @@ test('an Admin invites someone new, who joins as them by signing in with its ema
   await phone.context().close();
 });
 
+test('an Invitation to your email waits on My Trips, where you join it, or decline another', async ({
+  page,
+  browser,
+}) => {
+  const address = await tripFor(page, 'Madeira 2027', ['Alex', 'Ola', 'Kasia']);
+  const kasia = await participantNamed(page, address, 'Kasia');
+  // Of this run only, so a retry starts with no Invitations.
+  const email = `kasia.${crypto.randomUUID().slice(0, 8)}@example.com`;
+  await linkOfInvitation(page, address, { kind: 'existing', id: kasia.id }, email);
+  await invitationLink(page, await tripFor(page, 'Tatry 2027', ['Alex']), 'Kasia', email);
+
+  // Kasia signs in on her phone, with no link: both wait on My Trips.
+  const phone = await signedInAs(browser, invited('Kasia', email));
+  const madeira = phone.getByRole('button', { name: /Madeira 2027/ });
+  await expect(madeira).toHaveText(/Madeira 2027\s*Invitation\s*New/);
+  const tatry = phone.getByRole('button', { name: /Tatry 2027/ });
+  await tatry.click();
+  await phone
+    .getByRole('dialog', { name: 'Join Tatry 2027?' })
+    .getByRole('button', { name: 'Decline' })
+    .click();
+  await expect(tatry).toHaveCount(0);
+
+  await madeira.click();
+  const sheet = phone.getByRole('dialog', { name: 'Join Madeira 2027?' });
+  await expect(sheet).toContainText(
+    "You're invited as Kasia. Joining shows you every Expense entered for Kasia, and lets you add your own.",
+  );
+  await expect(sheet.getByRole('listitem')).toHaveText(['Alex', 'Ola', /Kasia\s*you/]);
+  await sheet.getByRole('button', { name: 'Join as Kasia' }).click();
+
+  // Joined: the Trip opens, as Kasia, and is on My Trips in place of its Invitation.
+  await expect(phone.getByRole('banner')).toContainText('You are Kasia · EUR');
+  await expect(phone).toHaveURL(address);
+  await phone.getByRole('button', { name: 'Back to My Trips' }).click();
+  await expect(phone.getByRole('link', { name: /Madeira 2027/ })).toBeVisible();
+  await expect(madeira).toHaveCount(0);
+  await expect(tatry).toHaveCount(0);
+  await phone.context().close();
+});
+
 test('a sign-in through an Invitation the Allowlist refuses keeps the way back to the Invitation', async ({
   page,
   browser,

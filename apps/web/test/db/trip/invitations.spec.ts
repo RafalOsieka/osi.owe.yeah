@@ -349,6 +349,97 @@ describeDb('Invitations', () => {
     expect(await invitations.open(created.id, created.token)).toMatchObject({ email });
   });
 
+  it("lists the Invitations to an Account's email for its My Trips, with their Trips' Participants", async () => {
+    const { trip, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const croatias = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const { trip: tatry, ania: tatrysAdmin } = await croatia();
+    const kasiaInTatry = participant('Kasia');
+    const tatrys = await invite(tatry.id, tatrysAdmin.id, {
+      participant: someoneNew(kasiaInTatry),
+      email,
+    });
+    const kasias = await accountWith(email);
+    // Not someone else's Invitation, nor one that names no email.
+    await invite(trip.id, ania.id, { participant: someoneNew(participant('Ola')), email: null });
+    await invite(tatry.id, tatrysAdmin.id, {
+      participant: someoneNew(participant('Tomek')),
+      email: newEmail('tomek'),
+    });
+
+    expect(await invitations.pending(kasias)).toEqual([
+      {
+        id: croatias.id,
+        trip: { id: trip.id, name: 'Croatia 2026', currency: 'EUR' },
+        you: kasia,
+        participants: [ania, kasia, expect.objectContaining({ name: 'Ola' })],
+      },
+      {
+        id: tatrys.id,
+        trip: { id: tatry.id, name: 'Croatia 2026', currency: 'EUR' },
+        you: kasiaInTatry,
+        participants: [
+          tatrysAdmin,
+          expect.objectContaining({ name: 'Kasia' }),
+          kasiaInTatry,
+          expect.objectContaining({ name: 'Tomek' }),
+        ],
+      },
+    ]);
+    // Neither of a Trip the Account is in already, nor of a blocked one.
+    await join(db(), kasias, kasia.id);
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, tatry.id));
+    expect(await invitations.pending(kasias)).toEqual([]);
+  });
+
+  it('joins an Account through an Invitation to its email from My Trips, without the link', async () => {
+    const { trip, anias, ania, kasia, ferry } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const before = (await pulled(trip.id, anias)).version;
+    const kasias = await accountWith(email);
+    const tomeks = await accountWith(newEmail('tomek'), 'Tomek');
+
+    expect(await invitations.joinPending(created.id, tomeks)).toBeNull();
+    expect(await invitations.joinPending(created.id, kasias)).toEqual({ tripId: trip.id });
+
+    const asKasia = await pulled(trip.id, kasias);
+    expect(asKasia.you).toBe(kasia.id);
+    expect(asKasia.version).toBeGreaterThan(before);
+    expect(asKasia.expenses).toMatchObject([{ id: ferry.id, mainPayerId: kasia.id }]);
+    // Joined, the Invitation is dead, and leaves My Trips.
+    expect(await invitations.open(created.id, created.token)).toBeNull();
+    expect(await invitations.pending(kasias)).toEqual([]);
+    expect(await invitations.joinPending(created.id, kasias)).toBeNull();
+  });
+
+  it('declines an Invitation from My Trips: its email goes, and its link stays read-only', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const before = (await pulled(trip.id, anias)).version;
+    const kasias = await accountWith(email);
+    const tomeks = await accountWith(newEmail('tomek'), 'Tomek');
+
+    expect(await invitations.decline(created.id, tomeks)).toBeNull();
+    expect(await invitations.decline(created.id, kasias)).toEqual({ id: created.id });
+
+    expect(await invitations.pending(kasias)).toEqual([]);
+    expect(await invitations.list(trip.id, ania.id)).toEqual([
+      { id: created.id, participantId: kasia.id, email: null },
+    ]);
+    expect(await invitations.readOnly(created.id, created.token)).toEqual({
+      tripId: trip.id,
+      you: kasia.id,
+    });
+    expect(await invitations.join(created.id, created.token, kasias)).toEqual({
+      refused: 'otherEmail',
+    });
+    expect(await invitations.joinPending(created.id, kasias)).toBeNull();
+    expect((await pulled(trip.id, anias)).version).toBeGreaterThan(before);
+    expect(await invitations.decline(created.id, kasias)).toBeNull();
+  });
+
   it("shows nothing for a wrong token, an id that isn't one, or a blocked Trip's Invitation", async () => {
     const { trip, ania, kasia } = await croatia();
     const email = newEmail('kasia');
