@@ -19,7 +19,7 @@ const env = {
   NUXT_VAPID_SUBJECT: 'mailto:test@example.com',
   // The journeys subscribe at the push-service stand-in (`fixtures.ts`), no known push service.
   NUXT_NOTIFICATIONS_ANY_ENDPOINT: 'true',
-  // Every journey creates its Trips from one client address.
+  // Journeys create Trips far faster than a person does, some with one Account.
   NUXT_TRIPS_PER_HOUR: '1000',
   // Signing in goes through the stand-in provider the global setup starts, over plain http.
   NUXT_GOOGLE_CLIENT_ID: STAND_IN_CLIENT.id,

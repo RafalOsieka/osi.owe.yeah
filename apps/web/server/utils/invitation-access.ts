@@ -1,7 +1,9 @@
 import { INVITATION_TOKEN_HEADER, NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
 import { createError, getRequestHeader, getRouterParam, type RequestEvent } from 'nuxt/server';
 import { invitations } from '../trip';
-import type { NotAdmin, SeenReadOnly } from '../trip/invitations';
+import type { SeenReadOnly } from '../trip/invitations';
+import type { NotAdmin } from '../trip/people-changes';
+import { notAdminError } from './trip-access';
 
 /**
  * The Invitation token the request carries in its header (`INVITATION_TOKEN_HEADER`): never in
@@ -21,7 +23,7 @@ export function invitationToken(event: RequestEvent): string {
  */
 export function managed<T extends object>(result: T | NotAdmin | null): T {
   if (result === null) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
-  if ('refused' in result) throw createError({ status: 403, statusText: 'Not an Admin' });
+  if ('refused' in result) throw notAdminError();
   return result;
 }
 

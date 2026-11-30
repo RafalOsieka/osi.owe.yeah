@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  INVITATION_TOKEN_HEADER,
   invitationResponseSchema,
   pullResponseSchema,
   revisionsResponseSchema,
@@ -109,8 +108,10 @@ provideOpenTrip({
   async open() {},
   async revisions(expenseId) {
     const path = `${invitationPath}/expenses/${expenseId}/revisions`;
-    const headers = { [INVITATION_TOKEN_HEADER]: view.token };
-    return revisionsResponseSchema.parse(await syncApi(path, { headers })).revisions;
+    const answer = await askInvitation(path, view.token);
+    if (!answer?.ok)
+      throw new Error(`The Revisions weren't loaded: ${answer?.status ?? 'offline'}`);
+    return revisionsResponseSchema.parse(answer._data).revisions;
   },
   turnOnNotifications: refuse,
   turnOffNotifications: refuse,

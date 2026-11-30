@@ -39,3 +39,11 @@ export async function requireTrip(
   if (!membership) throw createError({ status: 404, statusText: NO_SUCH_TRIP });
   return { ...membership, sessionId };
 }
+
+/**
+ * The 403 a Trip route answers to an Account that isn't the Trip's Owner or an Admin, for a
+ * change only they make (`NotAdmin`).
+ */
+export function notAdminError() {
+  return createError({ status: 403, statusText: 'Not an Admin' });
+}

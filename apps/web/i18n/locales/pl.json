@@ -548,14 +548,18 @@
       "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
       "sending": "Wychodzenie z konta… | Wysyłanie zmiany… | Wysyłanie zmian ({count})…",
       "offline": "Do wyjścia z konta potrzebne jest połączenie. | Do wyjścia z konta potrzebne jest połączenie: zmiana z tego telefonu nie została jeszcze wysłana. | Do wyjścia z konta potrzebne jest połączenie: zmiany z tego telefonu nie zostały jeszcze wysłane ({count}).",
-      "heldTitle": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
       "heldHelp": "Konfliktów i zmian odrzuconych przez serwer nie da się wysłać w tej postaci. Rozwiąż je albo je odrzuć i wyjdź z konta.",
-      "heldItem": "{trip} · {status}",
-      "resolve": "Rozwiąż",
       "discardAndSignOut": "Odrzuć i wyjdź",
       "done": "Gotowe: ten telefon nie ma już twoich podróży.",
       "failed": "Nie udało się wyjść z konta. Spróbuj ponownie."
     }
+  },
+  "heldChanges": {
+    "title": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
+    "conflict": "Konflikt",
+    "rejected": "Serwer nie przyjął zmiany",
+    "inTrip": "{trip} · {status}",
+    "resolve": "Rozwiąż"
   },
   "otherAccount": {
     "title": "Usunąć niewysłane zmiany?",
@@ -989,11 +993,7 @@
       "onlyAccount": "Tylko ty masz konto w tej podróży, więc nie możesz jej opuścić.",
       "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
       "sending": "Wysyłanie twoich zmian…",
-      "heldTitle": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
       "heldHelp": "Konfliktów i zmian odrzuconych przez serwer nie da się wysłać w tej postaci. Rozwiąż je albo je odrzuć i opuść podróż.",
-      "conflict": "Konflikt",
-      "rejected": "Serwer nie przyjął zmiany",
-      "resolve": "Rozwiąż",
       "discardAndLeave": "Odrzuć i opuść",
       "done": "Nie jesteś już w podróży {trip}"
     },

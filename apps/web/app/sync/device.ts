@@ -372,22 +372,35 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     await transport.signOut().catch(() => {});
   }
 
+  /**
+   * Whether the device may let go of what it holds once the Trips `tripIds` synced, for Leave
+   * Trip and Sign out: nothing but held changes may wait among the outbox `entries` read, and
+   * `held` says some do and aren't to be discarded. Throws when the session is signed out or
+   * another Account's, when one of the Trips didn't sync (an `OfflineError` offline), and while
+   * changes still wait to be sent. Checked again once no sync runs.
+   */
+  async function readyToLetGo(
+    tripIds: Iterable<string>,
+    entries: () => Promise<OutboxEntry[]>,
+    discardHeld: boolean,
+  ): Promise<'ready' | 'held'> {
+    if (signedOut.value || otherAccount.value) throw new SignedOutError();
+    for (const tripId of tripIds) {
+      const failure = failures.get(tripId);
+      if (failure === 'offline') throw new OfflineError();
+      if (failure) throw new Error(`Trip ${tripId} didn't sync`);
+    }
+    const waiting = await entries();
+    const held = heldEntries(waiting).length;
+    if (waiting.length > held) throw new Error('This device has changes to send');
+    return held > 0 && !discardHeld ? 'held' : 'ready';
+  }
+
   async function signOut(discardHeld: boolean): Promise<'signedOut' | 'held'> {
     const withChanges = new Set((await db.outbox.toArray()).map(({ tripId }) => tripId));
     await Promise.all([...withChanges].map((tripId) => sync(tripId)));
-    // Whether nothing but held changes, if any, waits: checked again once no sync runs.
-    const ready = async (): Promise<'ready' | 'held'> => {
-      if (signedOut.value || otherAccount.value) throw new SignedOutError();
-      for (const tripId of withChanges) {
-        const failure = failures.get(tripId);
-        if (failure === 'offline') throw new OfflineError();
-        if (failure) throw new Error(`Trip ${tripId} didn't sync`);
-      }
-      const entries = await db.outbox.orderBy('seq').toArray();
-      const held = heldEntries(entries).length;
-      if (entries.length > held) throw new Error('This device has changes to send');
-      return held > 0 && !discardHeld ? 'held' : 'ready';
-    };
+    const ready = () =>
+      readyToLetGo(withChanges, () => db.outbox.orderBy('seq').toArray(), discardHeld);
     if ((await ready()) === 'held') return 'held';
 
     signingOut = true;
@@ -517,17 +530,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
    */
   async function leave(tripId: string, discardHeld: boolean): Promise<'left' | 'held'> {
     await sync(tripId);
-    // Whether nothing but held changes, if any, waits: checked again once no sync runs.
-    const ready = async (): Promise<'ready' | 'held'> => {
-      if (signedOut.value || otherAccount.value) throw new SignedOutError();
-      const failure = failures.get(tripId);
-      if (failure === 'offline') throw new OfflineError();
-      if (failure) throw new Error(`Trip ${tripId} didn't sync`);
-      const entries = await entriesOf(tripId);
-      const held = heldEntries(entries).length;
-      if (entries.length > held) throw new Error(`Trip ${tripId} has changes to send`);
-      return held > 0 && !discardHeld ? 'held' : 'ready';
-    };
+    const ready = () => readyToLetGo([tripId], () => entriesOf(tripId), discardHeld);
     if ((await ready()) === 'held') return 'held';
 
     leaving.add(tripId);

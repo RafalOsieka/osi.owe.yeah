@@ -48,18 +48,13 @@ function phrase(words: string): RegExp {
 }
 
 // Words that share a stem with an avoided one but mean something else: the verb "wpisać"
-// (type in), returnable ("zwrotne") packaging, "długo" (for long), a QR code.
-const OTHER_WORDS = ['wpisz', 'wpisuj', 'wpisano', 'wpisany', 'zwrotne', 'długo', 'kod QR'];
+// (type in), returnable ("zwrotne") packaging, "długo" (for long).
+const OTHER_WORDS = ['wpisz', 'wpisuj', 'wpisano', 'wpisany', 'zwrotne', 'długo'];
 
 // Avoided words a message uses in their plain, non-domain sense, as "<message>: <word>".
 const PLAIN_SENSE = new Set([
-  'privacy.storage.serviceWorker: kod', // program code
   'terms.provider.register: wpis', // the entry in the business register
   'terms.requirements.notifications: push', // the browser technology the terms require
-  'terms.content.sensitive: tożsamość', // legal wording, not a Claim
-  'privacy.storage.intro: plik', // cookie files, not a Photo
-  'privacy.storage.serviceWorker: plik', // the app's own files, not a Photo
-  'terms.requirements.cookies: plik', // cookie files, not a Photo
 ]);
 
 function isMessage(entry: string | Catalog): entry is string {
