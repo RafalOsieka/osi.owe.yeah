@@ -103,7 +103,7 @@ services:
   # Connects out to Cloudflare and forwards the tunnel's public hostname to `http://app:3000`
   # over the compose network. The tunnel is remotely managed: its routes live in Cloudflare.
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.1
+    image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
