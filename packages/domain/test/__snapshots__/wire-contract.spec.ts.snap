@@ -4031,6 +4031,7 @@ exports[`the wire contract > changes only together with a decision about the syn
                         "participantIdTaken",
                         "participantReferenced",
                         "participantHasAccount",
+                        "notAdmin",
                         "tripHasRepayments",
                         "malformed",
                         "tooManyParticipants",
@@ -5572,6 +5573,6 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
     },
   },
-  "version": 5,
+  "version": 6,
 }
 `;

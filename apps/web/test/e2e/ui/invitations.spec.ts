@@ -356,7 +356,7 @@ test('offline, Invitation details need a connection, while Participants are stil
   await expect(page.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
 });
 
-test('someone who is not an Admin sees no Invitations, and no Invite on the People page or the empty Expenses tab', async ({
+test('someone who is not an Admin sees no Invitations, no Invite on the People page or the empty Expenses tab, and removes no one', async ({
   page,
   browser,
   accounts,
@@ -405,7 +405,7 @@ test('someone who is not an Admin sees no Invitations, and no Invite on the Peop
 
   await without.getByRole('link', { name: 'Bartek' }).click();
   await expect(kasia.getByRole('region', { name: 'Invitation' })).toHaveCount(0);
-  await expect(kasia.getByRole('button', { name: 'Remove from Trip' })).toBeVisible();
+  await expect(kasia.getByRole('button', { name: 'Remove from Trip' })).toHaveCount(0);
   await kasia.context().close();
 });
 

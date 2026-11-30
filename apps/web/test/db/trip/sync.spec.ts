@@ -18,6 +18,7 @@ import {
   expenses as expenseRows,
   participants as participantRows,
 } from '../../../server/db/schema';
+import { createTripAdmins } from '../../../server/trip/admins';
 import { createTripMembers, type TripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
@@ -413,7 +414,8 @@ describeDb('Trip sync', () => {
   });
 
   it('keeps the last write of the Trip details, with who changed them and when', async () => {
-    const { trip, kasias, anias, kasia } = await tripWithKasiaAndAnia();
+    const { trip, kasias, anias, kasia, ania } = await tripWithKasiaAndAnia();
+    await createTripAdmins(db()).makeAdmin(trip.id, kasia.id, ania.id);
 
     await push(trip.id, anias, tripChange({ name: 'Chorwacja', currency: 'PLN' }));
     await push(trip.id, kasias, tripChange({ name: 'Croatia', currency: 'PLN' }));
@@ -422,6 +424,34 @@ describeDb('Trip sync', () => {
       name: 'Croatia',
       currency: 'PLN',
       edited: { by: kasia.id, at: iso },
+    });
+  });
+
+  it('refuses the Trip details and removals from an Account that is no Admin, taking its other changes', async () => {
+    const { trip, kasias, anias, kasia, ania } = await tripWithKasiaAndAnia();
+    const ola = participant('Ola');
+    const marta = participant('Marta');
+    await push(trip.id, kasias, participantChange(ola));
+    // Queued on Ania's device while she was an Admin.
+    await createTripAdmins(db()).makeAdmin(trip.id, kasia.id, ania.id);
+    await createTripAdmins(db()).takeAdmin(trip.id, kasia.id, ania.id);
+    const rename = tripChange({ name: 'Chorwacja', currency: 'EUR' });
+    const removeOla = participantChange(ola, true);
+    const addMarta = participantChange(marta);
+    const renameOla = participantChange({ ...ola, name: 'Ola K.' });
+
+    expect(await push(trip.id, anias, rename, removeOla, addMarta, renameOla)).toEqual<
+      ChangeResult[]
+    >([
+      { changeId: rename.id, status: 'rejected', problems: ['notAdmin'] },
+      { changeId: removeOla.id, status: 'rejected', problems: ['notAdmin'] },
+      { changeId: addMarta.id, status: 'accepted', version: null },
+      { changeId: renameOla.id, status: 'accepted', version: null },
+    ]);
+    expect(await pulled(trip.id, kasias)).toMatchObject({
+      name: 'Croatia 2026',
+      participants: [kasia, ania, { ...ola, name: 'Ola K.' }, marta],
+      removedParticipants: [],
     });
   });
 

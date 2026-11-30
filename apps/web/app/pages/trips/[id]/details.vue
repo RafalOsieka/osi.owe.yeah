@@ -11,7 +11,8 @@ import type { FormError } from '@nuxt/ui';
 // screen, and the page says who made it and when. A new Trip currency rewrites no Expense:
 // each is converted at the rate for the new pair (ADR 0003), which the field says once another
 // currency is picked. Once the Trip has a Repayment the Trip currency can't change
-// (`tripCurrencyLocked`): the field is disabled and says why. Save waits for a change.
+// (`tripCurrencyLocked`): the field is disabled and says why. Save waits for a change. Only
+// Admins change them: anyone else, or an Admin no longer one, leaves for the Trip tab.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
 const { trip, you, everyone, saveTripDetails } = useOpenTrip();
@@ -20,6 +21,14 @@ const back = useBack();
 const currencies = useCurrencyItems(TRIP_CURRENCIES);
 
 const parent = computed(() => `/trips/${trip.value.id}/settings`);
+const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
+watch(
+  admin,
+  (isAdminNow) => {
+    if (!isAdminNow) void back(parent.value);
+  },
+  { immediate: true },
+);
 const locked = computed(() => tripCurrencyLocked(trip.value.expenses));
 const state = reactive<Omit<Trip, 'id'>>({ name: trip.value.name, currency: trip.value.currency });
 const changed = computed(

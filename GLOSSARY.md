@@ -203,7 +203,7 @@ _Avoid_: Merge conflict, clash, collision
 _Polish avoid_: Kolizja
 
 **Notice**:
-A message shown on one device, inside a Trip or on My Trips, when sync refused or changed something that device did (a removed Participant brought back, a removal or a Trip currency change refused, a change the server couldn't read), or when the Account is no longer in a Trip. It stays until dismissed.
+A message shown on one device, inside a Trip or on My Trips, when sync refused or changed something that device did (a removed Participant brought back, a refused removal or change of the Trip name or Trip currency, a change the server couldn't read), or when the Account is no longer in a Trip. It stays until dismissed.
 _Polish_: Komunikat
 _Avoid_: Notification, alert, toast
 _Polish avoid_: Powiadomienie, alert
