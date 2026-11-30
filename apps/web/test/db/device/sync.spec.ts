@@ -1085,12 +1085,14 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(view?.trip?.participants).toContainEqual(ola);
   });
 
-  it('drops a rename and a removal queued by an Account no longer an Admin, noting each', async () => {
+  it('drops changes of the Trip details and a removal queued by an Account no longer an Admin, noting each', async () => {
     const { trip, kasia, ania, ola } = await setUp();
     const anias = await joined(trip, ania, { asAdmin: true });
-    // Offline, Ania's device renames the Trip and removes Ola, while Kasia takes Ania's Admin.
+    // Offline, Ania's device renames the Trip, changes its Trip currency and removes Ola, while
+    // Kasia takes Ania's Admin.
     anias.connection.offline = true;
     await anias.croatia.saveTripDetails({ name: 'Chorwacja', currency: 'EUR' });
+    await anias.croatia.saveTripDetails({ name: 'Chorwacja', currency: 'PLN' });
     expect(await anias.croatia.removeParticipant(ola)).toBe(0);
     await anias.croatia.addParticipant(participant('Basia'));
     await adminOf(trip, ania, null);
@@ -1102,10 +1104,12 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(view?.unsynced).toBe(0);
     expect(view?.notices).toMatchObject([
       { kind: 'tripChangeNotAdmin', changed: 'name' },
+      { kind: 'tripChangeNotAdmin', changed: 'currency' },
       { kind: 'removalNotAdmin', participant: ola },
     ]);
     expect(view?.trip).toMatchObject({
       name: 'Croatia 2026',
+      currency: 'EUR',
       participants: [kasia, ania, ola, { name: 'Basia' }],
       accounts: expect.arrayContaining([{ participantId: ania.id, role: null }]),
     });

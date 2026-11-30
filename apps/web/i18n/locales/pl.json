@@ -892,22 +892,30 @@
       "owner": "Rola osoby {name}: właściciel. Nikt nie może tej osoby usunąć ani odebrać jej roli administratora.",
       "adminYou": "Twoja rola: administrator. Zapraszasz osoby, usuwasz je, nadajesz rolę administratora i zmieniasz nazwę i walutę podróży.",
       "admin": "Rola osoby {name}: administrator. Zaprasza osoby, usuwa je, nadaje rolę administratora i zmienia nazwę i walutę podróży.",
-      "memberYou": "Masz konto w tej podróży i edytujesz każdy wydatek.",
-      "member": "Osoba {name} ma konto w tej podróży i edytuje każdy wydatek.",
+      "noneYou": "Masz konto w tej podróży i edytujesz każdy wydatek.",
+      "none": "Osoba {name} ma konto w tej podróży i edytuje każdy wydatek.",
       "offline": "Wymaga połączenia z internetem",
-      "makeAdmin": "Nadaj rolę administratora",
-      "makeAdminTitle": "Nadać rolę administratora osobie {name}?",
-      "makeAdminHelp": "Osoba {name} będzie mogła zapraszać osoby, usuwać je, nadawać rolę administratora i zmieniać nazwę i walutę podróży.",
-      "madeAdmin": "Osoba {name} ma teraz rolę administratora",
-      "removeAdmin": "Odbierz rolę administratora",
-      "removeAdminTitle": "Odebrać rolę administratora osobie {name}?",
-      "removeAdminHelp": "Osoba {name} zostaje w podróży i dalej edytuje każdy wydatek.",
-      "removedAdmin": "Osoba {name} nie ma już roli administratora",
-      "stepDown": "Zrezygnuj z roli administratora",
-      "stepDownTitle": "Zrezygnować z roli administratora?",
-      "stepDownHelp": "Zostajesz w podróży i dalej edytujesz każdy wydatek. Inny administrator może ci znowu nadać tę rolę.",
-      "stepDownConfirm": "Zrezygnuj",
-      "steppedDown": "Nie masz już roli administratora",
+      "makeAdmin": {
+        "action": "Nadaj rolę administratora",
+        "title": "Nadać rolę administratora osobie {name}?",
+        "help": "Osoba {name} będzie mogła zapraszać osoby, usuwać je, nadawać rolę administratora i zmieniać nazwę i walutę podróży.",
+        "confirm": "Nadaj rolę administratora",
+        "done": "Osoba {name} ma teraz rolę administratora"
+      },
+      "removeAdmin": {
+        "action": "Odbierz rolę administratora",
+        "title": "Odebrać rolę administratora osobie {name}?",
+        "help": "Osoba {name} zostaje w podróży i dalej edytuje każdy wydatek.",
+        "confirm": "Odbierz rolę administratora",
+        "done": "Osoba {name} nie ma już roli administratora"
+      },
+      "stepDown": {
+        "action": "Zrezygnuj z roli administratora",
+        "title": "Zrezygnować z roli administratora?",
+        "help": "Zostajesz w podróży i dalej edytujesz każdy wydatek. Inny administrator może ci znowu nadać tę rolę.",
+        "confirm": "Zrezygnuj",
+        "done": "Nie masz już roli administratora"
+      },
       "failed": "Nie udało się. Spróbuj ponownie."
     },
     "invitation": {

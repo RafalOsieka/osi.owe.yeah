@@ -275,7 +275,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * The sync push: applies a device's outbox changes to the Trip in order, each made by the
      * `acting` Participant, and answers with a result per change. Trip details and Participants
      * are last-write-wins, except that a Participant with an Account or one an Expense references
-     * is never removed, and only an Admin changes the Trip details or removes a Participant. A new Trip currency rewrites no Expense (ADR 0003).
+     * is never removed, and only an Admin changes the Trip details or removes a Participant. A
+     * new Trip currency rewrites no Expense (ADR 0003).
      * An Expense change carries the Expense's full new state and the version it was based on;
      * it is accepted only if it follows the Trip's rules and that version is still current,
      * and then kept as a Revision. It brings back any removed Participant it references.
@@ -351,7 +352,7 @@ async function lockTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
   return trip;
 }
 
-/** Whether the Participant `acting` is the Trip's Owner or one of its Admins. */
+/** `isAdmin` of `people-changes.ts`, on the Trip `lockTrip` has read, with no query of its own. */
 function isAdminIn({ participants }: WholeTrip, acting: string): boolean {
   return participants.some(({ id, role }) => id === acting && role !== null);
 }

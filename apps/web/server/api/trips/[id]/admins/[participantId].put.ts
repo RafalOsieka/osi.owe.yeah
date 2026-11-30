@@ -1,6 +1,6 @@
 import { defineEventHandler, getRouterParam } from 'nuxt/server';
 import { tripAdmins } from '../../../../trip';
-import { changedAdmin } from '../../../../utils/admin-access';
+import { refuseUnlessChanged } from '../../../../utils/admin-access';
 import { requireTrip } from '../../../../utils/trip-access';
 
 /**
@@ -10,6 +10,6 @@ import { requireTrip } from '../../../../utils/trip-access';
 export default defineEventHandler(async (event): Promise<void> => {
   const { trip, you } = await requireTrip(event);
   const participantId = getRouterParam(event, 'participantId') ?? '';
-  changedAdmin(await tripAdmins().makeAdmin(trip.id, you, participantId));
+  refuseUnlessChanged(await tripAdmins().makeAdmin(trip.id, you, participantId));
   event.res.status = 204;
 });

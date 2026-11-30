@@ -42,27 +42,30 @@ const yours = computed(() => participantId === you.value?.id);
 
 // What their role means, said to you or about them.
 const roleText = computed(() => {
-  const role = account.value?.role ?? 'member';
+  const role = account.value?.role ?? 'none';
   const name = person.value?.name ?? '';
   return t(`people.role.${role}${yours.value ? 'You' : ''}`, { name });
 });
 
+// What can be done with someone's Admin, each with its icon and whether it leaves them one; its
+// copy is under `people.role.<change>`.
+const ROLE_CHANGES = {
+  makeAdmin: { icon: 'i-lucide-shield-check', admin: true },
+  removeAdmin: { icon: 'i-lucide-shield-off', admin: false },
+  stepDown: { icon: 'i-lucide-shield-off', admin: false },
+} as const;
+type RoleChange = keyof typeof ROLE_CHANGES;
+
 // What you can do with their Admin: an Admin makes someone else an Admin or takes it away,
 // and steps down on their own page; no one changes the Owner's.
-type RoleChange = 'makeAdmin' | 'removeAdmin' | 'stepDown';
 const offeredRoleChange = computed((): RoleChange | null => {
   const role = account.value?.role;
   if (!admin.value || !account.value || role === 'owner') return null;
   if (yours.value) return 'stepDown';
   return role === 'admin' ? 'removeAdmin' : 'makeAdmin';
 });
-const roleIcons = {
-  makeAdmin: 'i-lucide-shield-check',
-  removeAdmin: 'i-lucide-shield-off',
-  stepDown: 'i-lucide-shield-off',
-} satisfies Record<RoleChange, string>;
 
-const admins = useTripAdmins();
+const { setAdmin } = useTripAdmins();
 const changingRole = ref(false);
 useCloseOnBack(changingRole);
 const roleChange = ref<RoleChange>('makeAdmin');
@@ -81,10 +84,8 @@ async function changeRole(): Promise<void> {
   const name = person.value?.name ?? '';
   roleBusy.value = true;
   try {
-    if (change === 'makeAdmin') await admins.makeAdmin(participantId);
-    else await admins.takeAdmin(participantId);
-    const done = { makeAdmin: 'madeAdmin', removeAdmin: 'removedAdmin', stepDown: 'steppedDown' };
-    toast.add({ title: t(`people.role.${done[change]}`, { name }), icon: 'i-lucide-check' });
+    await setAdmin(participantId, ROLE_CHANGES[change].admin);
+    toast.add({ title: t(`people.role.${change}.done`, { name }), icon: 'i-lucide-check' });
   } catch {
     toast.add({ title: t('people.role.failed'), color: 'error' });
   } finally {
@@ -311,9 +312,12 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             :disabled="!online || roleBusy"
             @click="askRoleChange(offeredRoleChange)"
           >
-            <UIcon :name="roleIcons[offeredRoleChange]" class="size-5 shrink-0 text-primary" />
+            <UIcon
+              :name="ROLE_CHANGES[offeredRoleChange].icon"
+              class="size-5 shrink-0 text-primary"
+            />
             <span class="flex-1 text-highlighted">
-              {{ $t(`people.role.${offeredRoleChange}`) }}
+              {{ $t(`people.role.${offeredRoleChange}.action`) }}
             </span>
             <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
           </button>
@@ -431,20 +435,16 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       <!-- Plain: a role is as easily given back. -->
       <UDrawer
         v-model:open="changingRole"
-        :title="$t(`people.role.${roleChange}Title`, { name: person.name })"
-        :description="$t(`people.role.${roleChange}Help`, { name: person.name })"
+        :title="$t(`people.role.${roleChange}.title`, { name: person.name })"
+        :description="$t(`people.role.${roleChange}.help`, { name: person.name })"
         :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
             block
             size="xl"
-            :icon="roleIcons[roleChange]"
-            :label="
-              roleChange === 'stepDown'
-                ? $t('people.role.stepDownConfirm')
-                : $t(`people.role.${roleChange}`)
-            "
+            :icon="ROLE_CHANGES[roleChange].icon"
+            :label="$t(`people.role.${roleChange}.confirm`)"
             @click="changeRole"
           />
           <UButton

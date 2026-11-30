@@ -709,11 +709,14 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     if (pushed === 'notInTrip') return pushed;
 
     let accepted = false;
+    // The Trip details each Trip change changed: the pulled ones, then each change's in turn.
+    let details = serverTrip && { name: serverTrip.name, currency: serverTrip.currency };
     await db.transaction('rw', db.trips, db.outbox, async () => {
       for (const result of pushed.results) {
         const entry = ready.find(({ change }) => change.id === result.changeId);
         if (!entry) continue;
-        await notify(tripId, ...noticesFor(entry.change, result, serverTrip ?? null));
+        await notify(tripId, ...noticesFor(entry.change, result, serverTrip ?? null, details));
+        if (entry.change.kind === 'trip') details = entry.change.trip;
         if (result.status === 'accepted') {
           accepted = true;
           await accept(entry, result.version);
@@ -814,7 +817,7 @@ function toSyncChange(change: QueuedChange): SyncChange {
  * it (`pulled`): removed Participants an accepted Expense brought back (named as the Trip has
  * them), a removal the server refused (they're on an Expense now, or have an Account, or you're
  * no longer an Admin), a change of the Trip details it refused as you're no longer an Admin,
- * saying which of them it changed, a new Trip currency it refused for a Repayment recorded
+ * saying which of the details before it (`details`) it changed, a new Trip currency it refused for a Repayment recorded
  * meanwhile, a change of the Trip details or of a Participant it couldn't read, or a
  * Participant it refused because the Trip is full. A refused Expense change is held and shown
  * on the Expense instead.
@@ -823,6 +826,7 @@ function noticesFor(
   change: QueuedChange,
   result: ChangeResult,
   pulled: ServerTrip | null,
+  details: Pick<Trip, 'name' | 'currency'> | null | undefined,
 ): NewNotice[] {
   if (result.status === 'accepted') {
     if (change.kind !== 'expense') return [];
@@ -846,8 +850,8 @@ function noticesFor(
     return [{ kind: 'removalNotAdmin', participant: change.participant }];
   }
   if (change.kind === 'trip' && result.problems.includes('notAdmin')) {
-    const name = change.trip.name !== pulled?.name;
-    const currency = change.trip.currency !== pulled?.currency;
+    const name = change.trip.name !== details?.name;
+    const currency = change.trip.currency !== details?.currency;
     const changed = name === currency ? 'both' : name ? 'name' : 'currency';
     return [{ kind: 'tripChangeNotAdmin', changed }];
   }
