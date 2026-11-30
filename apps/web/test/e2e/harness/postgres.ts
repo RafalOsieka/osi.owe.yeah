@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
@@ -93,17 +93,26 @@ export async function provisionEmptyDatabase(): Promise<string> {
   }
 }
 
+/** What an operator's request script printed: its output, and the notices it raised. */
+export type RequestOutput = { output: string; notices: string };
+
 /**
- * Puts `email` on the Allowlist of the database at `databaseUrl` as the operator does: with
- * `deploy/osieka-dev/requests/allow.sql`, run by `psql` in the container. Returns what `psql`
- * said.
+ * Runs the operator's request script `script` (`deploy/osieka-dev/requests/<script>`) on the
+ * database at `databaseUrl` as the operator does: fed to `psql` in the container, with `vars` as
+ * its variables and `flags` before them. Throws with what `psql` said when the script fails.
  */
-export function allow(databaseUrl: string, email: string): string {
+export function runRequest(
+  databaseUrl: string,
+  script: string,
+  vars: Readonly<Record<string, string>>,
+  flags: readonly string[] = [],
+): RequestOutput {
   const database = new URL(databaseUrl).pathname.slice(1);
-  const script = readFileSync(
-    new URL('../../../../../deploy/osieka-dev/requests/allow.sql', import.meta.url),
+  const input = readFileSync(
+    new URL(`../../../../../deploy/osieka-dev/requests/${script}`, import.meta.url),
   );
-  return execFileSync(
+  const variables = Object.entries(vars).flatMap(([name, value]) => ['-v', `${name}=${value}`]);
+  const psql = spawnSync(
     'docker',
     [
       'exec',
@@ -116,9 +125,16 @@ export function allow(databaseUrl: string, email: string): string {
       database,
       '-v',
       'ON_ERROR_STOP=1',
-      '-v',
-      `email=${email}`,
+      ...flags,
+      ...variables,
     ],
-    { input: script, encoding: 'utf8' },
-  ).trim();
+    { input, encoding: 'utf8' },
+  );
+  if (psql.status !== 0) throw new Error(`${script} failed: ${psql.stderr.trim()}`);
+  return { output: psql.stdout.trim(), notices: psql.stderr.trim() };
+}
+
+/** Puts `email` on the Allowlist as the operator does, with `allow.sql`: what `psql` said. */
+export function allow(databaseUrl: string, email: string): string {
+  return runRequest(databaseUrl, 'allow.sql', { email }).output;
 }
