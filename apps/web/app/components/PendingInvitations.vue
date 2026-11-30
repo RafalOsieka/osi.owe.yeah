@@ -6,7 +6,8 @@ import type { PendingInvitation } from '@osi/owe-yeah-domain';
 // badge. Tapping one opens a sheet (B-12), "Join Lisbon 2027?", with the Trip's Participants
 // and "you" on the one it is for, Join as them, which opens the Trip, and Decline, which takes
 // the Invitation off My Trips. Both need a connection; a failure says so and leaves the sheet
-// open, and an Invitation that no longer works leaves the list as My Trips refreshes.
+// open, and an Invitation that no longer works leaves the list as My Trips refreshes, closing
+// its sheet.
 const device = useDevice();
 const online = useOnline();
 
@@ -22,7 +23,8 @@ const cards = computed(() =>
   })),
 );
 
-const opened = ref<PendingInvitation | null>(null);
+type Card = (typeof cards.value)[number];
+const opened = shallowRef<Card | null>(null);
 const open = computed({
   get: () => opened.value !== null,
   set: (value) => {
@@ -30,16 +32,18 @@ const open = computed({
   },
 });
 useCloseOnBack(open);
-const colors = computed(() =>
-  opened.value ? participantAvatarColors({ ...opened.value, removedParticipants: [] }) : null,
-);
+// An Invitation that left My Trips meanwhile, e.g. dead once answering it failed, closes.
+watch(cards, (now) => {
+  if (opened.value && !now.some(({ invitation }) => invitation.id === opened.value?.invitation.id))
+    opened.value = null;
+});
 
 const busy = ref<'join' | 'decline' | null>(null);
 const failed = ref(false);
 
-function show(invitation: PendingInvitation): void {
+function show(card: Card): void {
   failed.value = false;
-  opened.value = invitation;
+  opened.value = card;
 }
 
 /** Answers the open Invitation: `answer`, then closes the sheet; on a failure, says so. */
@@ -69,7 +73,7 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
       <button
         type="button"
         class="flex w-full cursor-pointer items-center gap-3.5 rounded-xl border-2 border-dashed border-primary/40 p-4 text-start transition-colors hover:bg-elevated/40 active:bg-elevated/70"
-        @click="show(card.invitation)"
+        @click="show(card)"
       >
         <span
           class="grid size-12 shrink-0 place-items-center rounded-[0.875rem] bg-primary/10 text-xl font-semibold text-primary"
@@ -109,20 +113,24 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
 
   <UDrawer
     v-model:open="open"
-    :title="opened ? $t('myTrips.invitation.title', { trip: opened.trip.name }) : ''"
-    :description="opened ? $t('myTrips.invitation.help', { name: opened.you.name }) : ''"
+    :title="opened ? $t('myTrips.invitation.title', { trip: opened.invitation.trip.name }) : ''"
+    :description="opened ? $t('myTrips.invitation.help', { name: opened.invitation.you.name }) : ''"
     :ui="{ description: 'text-pretty', footer: 'pb-2' }"
   >
     <template v-if="opened" #body>
       <ul class="flex flex-wrap gap-2" :aria-label="$t('participants.title')">
         <li
-          v-for="person in opened.participants"
+          v-for="person in opened.invitation.participants"
           :key="person.id"
           class="flex h-11 min-w-0 items-center gap-2 rounded-full bg-default ps-1.5 pe-3 text-sm font-medium text-default ring ring-accented"
         >
-          <ParticipantAvatar :participant="person" :color="colors?.get(person.id)" size="xs" />
+          <ParticipantAvatar
+            :participant="person"
+            :color="opened.colors.get(person.id)"
+            size="xs"
+          />
           <span class="truncate">{{ person.name }}</span>
-          <YouBadge v-if="person.id === opened.you.id" />
+          <YouBadge v-if="person.id === opened.invitation.you.id" />
         </li>
       </ul>
       <AttentionNote v-if="failed" icon="i-lucide-cloud-off" class="mt-4">
@@ -133,11 +141,11 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
       <UButton
         block
         size="xl"
-        :label="$t('invitation.joinAs', { name: opened.you.name })"
+        :label="$t('invitation.joinAs', { name: opened.invitation.you.name })"
         :loading="busy === 'join'"
         :disabled="!online || busy !== null"
         :aria-describedby="online ? undefined : 'invitation-offline'"
-        @click="answer('join', opened)"
+        @click="answer('join', opened.invitation)"
       />
       <UButton
         variant="ghost"
@@ -147,7 +155,7 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
         :loading="busy === 'decline'"
         :disabled="!online || busy !== null"
         :aria-describedby="online ? undefined : 'invitation-offline'"
-        @click="answer('decline', opened)"
+        @click="answer('decline', opened.invitation)"
       />
       <p v-if="!online" id="invitation-offline" class="text-center text-sm text-muted">
         {{ $t('invite.offline') }}

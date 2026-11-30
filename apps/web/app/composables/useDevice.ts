@@ -69,7 +69,8 @@ export function createHttpTransport(): Transport {
     },
     async myTrips() {
       const response = await syncApi
-        .raw('/api/trips', { ignoreResponseError: true })
+        // A connection that hangs counts as none, so the next refresh isn't stuck behind it.
+        .raw('/api/trips', { ignoreResponseError: true, timeout: 15_000 })
         .catch(offline);
       if (response.status === 401) throw new SignedOutError();
       if (!response.ok) throw new Error(`My Trips failed with ${response.status}`);

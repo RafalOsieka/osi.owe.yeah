@@ -206,8 +206,10 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   const leaving = new Set<string>();
   const notifications = createNotifications(db, transport);
   // The Invitations to the Account's email, as the server last listed them in this run of the
-  // app: never kept on the device, as each one is joined or declined online only.
+  // app: never kept on the device, as each one is joined or declined online only. Those
+  // answered in this run stay out, also of a list the server gave before the answer.
   const invitations = shallowRef<readonly PendingInvitation[]>([]);
+  const answeredInvitations = new Set<string>();
   // The refresh of My Trips running, which a second ask joins.
   let refreshing: Promise<void> | null = null;
 
@@ -292,7 +294,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       return null;
     });
     if (!listed) return;
-    invitations.value = listed.invitations;
+    invitations.value = listed.invitations.filter(({ id }) => !answeredInvitations.has(id));
     const versions = new Map(listed.trips.map(({ id, version }) => [id, version]));
     const held = await db.trips.toArray();
     const onDevice = new Set(held.map(({ id }) => id));
@@ -336,6 +338,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   async function answered<T>(invitationId: string, answer: Promise<T>): Promise<T> {
     try {
       const result = await answer;
+      answeredInvitations.add(invitationId);
       invitations.value = invitations.value.filter(({ id }) => id !== invitationId);
       return result;
     } catch (error) {

@@ -1,7 +1,7 @@
 import { expect, test, tripFor, tripWithExpenses } from './fixtures';
 
 // Journeys around a Trip's tabs, the Trip tab above all: its People page and each person's page,
-// its name, forgetting it, and how the tabs keep their place and fit a phone.
+// its name, and how the tabs keep their place and fit a phone.
 
 test('system back closes an open sheet before it leaves the Trip', async ({ page }) => {
   const address = await tripFor(page, 'Mazury 2026', ['Ola']);
@@ -9,21 +9,24 @@ test('system back closes an open sheet before it leaves the Trip', async ({ page
   const header = page.getByRole('banner');
   await header.getByRole('button', { name: 'Back to My Trips' }).click();
 
-  // Within the app, as a user gets there: My Trips, the Trip's tab, then the sheet.
+  // Within the app, as a user gets there: My Trips, the Trip's tab, its People, then the sheet.
   await page.getByRole('link', { name: /Mazury 2026/ }).click();
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const tripTab = `${address}/settings`;
   await expect(page).toHaveURL(tripTab);
-  await page.getByRole('button', { name: 'Forget this Trip' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Forget this Trip' });
+  await page.getByRole('link', { name: /1 Participant/ }).click();
+  const people = `${address}/people`;
+  await expect(page).toHaveURL(people);
+  await page.getByRole('button', { name: 'Add Participant' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add Participant' });
   await expect(sheet).toBeVisible();
 
   await page.goBack();
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(tripTab);
+  await expect(page).toHaveURL(people);
 
   await page.goBack();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL(tripTab);
 });
 
 test('each Trip tab keeps its scroll position', async ({ page }) => {

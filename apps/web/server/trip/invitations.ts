@@ -35,14 +35,6 @@ export type JoinRefusal = 'otherEmail';
 /** The Trip an Invitation shows read-only, and its Participant there (`Invitations.readOnly`). */
 export type SeenReadOnly = { tripId: string; you: string };
 
-/** A live Invitation and its Trip, as the module finds it before changing it. */
-type Invitation = {
-  id: string;
-  participantId: string;
-  email: string | null;
-  tripId: string;
-};
-
 /** A refusal of `R`, as the module answers it. */
 type Refused<R> = { refused: R };
 
@@ -58,7 +50,7 @@ export type NotAdmin = Refused<'notAdmin'>;
  */
 export function createInvitations(db: Database) {
   /** What `find` and `findPending` read of an Invitation and its Trip. */
-  const found = {
+  const invitationColumns = {
     id: invitations.id,
     participantId: invitations.participantId,
     email: invitations.email,
@@ -71,7 +63,7 @@ export function createInvitations(db: Database) {
   async function find(tx: Database | Transaction, id: string, token: string) {
     if (!z.uuid().safeParse(id).success) return undefined;
     const [invitation] = await tx
-      .select(found)
+      .select(invitationColumns)
       .from(invitations)
       .innerJoin(trips, eq(trips.id, invitations.tripId))
       .where(
@@ -91,12 +83,43 @@ export function createInvitations(db: Database) {
   async function findPending(tx: Database | Transaction, id: string, accountId: string) {
     if (!z.uuid().safeParse(id).success) return undefined;
     const [invitation] = await tx
-      .select({ ...found, email: accounts.email })
+      .select({ ...invitationColumns, email: accounts.email })
       .from(invitations)
       .innerJoin(trips, eq(trips.id, invitations.tripId))
       .innerJoin(accounts, eq(accounts.email, invitations.email))
       .where(and(eq(invitations.id, id), eq(accounts.id, accountId), isNull(trips.blockedAt)));
     return invitation;
+  }
+
+  /** A live Invitation and its Trip, as `find` reads it. */
+  type Found = NonNullable<Awaited<ReturnType<typeof find>>>;
+
+  /**
+   * The live Participants of the Trips `tripIds`, as the Trip store orders them, for showing an
+   * Invitation (`shown`).
+   */
+  async function peopleOf(tripIds: string[]) {
+    if (tripIds.length === 0) return [];
+    return db
+      .select({ id: participants.id, name: participants.name, tripId: participants.tripId })
+      .from(participants)
+      .where(and(inArray(participants.tripId, tripIds), eq(participants.removed, false)))
+      .orderBy(asc(participants.createdAt), asc(participants.id));
+  }
+
+  /**
+   * The Invitation as it shows to whoever may see it: its Trip, the Participant it is for and the
+   * Trip's Participants, from `people` (`peopleOf`). `null` once its Participant is gone.
+   */
+  function shown(invitation: Found, people: Awaited<ReturnType<typeof peopleOf>>) {
+    const { tripId, tripName, currency, participantId } = invitation;
+    const everyone = people
+      .filter((person) => person.tripId === tripId)
+      .map(({ id, name }) => ({ id, name }));
+    const you = everyone.find(({ id }) => id === participantId);
+    if (!you) return null;
+    const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
+    return { trip, you, participants: everyone };
   }
 
   /**
@@ -107,7 +130,7 @@ export function createInvitations(db: Database) {
    */
   async function joinThrough(
     tx: Transaction,
-    invitation: Invitation,
+    invitation: Found,
     accountId: string,
     live: SQL,
   ): Promise<JoinResponse | Refused<JoinRefusal> | null> {
@@ -308,17 +331,8 @@ export function createInvitations(db: Database) {
     async open(id: string, token: string): Promise<InvitationResponse | null> {
       const invitation = await find(db, id, token);
       if (!invitation) return null;
-      const people = await db
-        .select({ id: participants.id, name: participants.name })
-        .from(participants)
-        .where(and(eq(participants.tripId, invitation.tripId), eq(participants.removed, false)))
-        // As the Trip store orders them.
-        .orderBy(asc(participants.createdAt), asc(participants.id));
-      const you = people.find(({ id }) => id === invitation.participantId);
-      if (!you) return null;
-      const { tripId, tripName, currency, email } = invitation;
-      const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
-      return { trip, you, participants: people, email };
+      const seen = shown(invitation, await peopleOf([invitation.tripId]));
+      return seen && { ...seen, email: invitation.email };
     },
 
     /**
@@ -363,35 +377,16 @@ export function createInvitations(db: Database) {
           and(eq(participants.tripId, invitations.tripId), eq(participants.accountId, accountId)),
         );
       const pending = await db
-        .select(found)
+        .select(invitationColumns)
         .from(invitations)
         .innerJoin(trips, eq(trips.id, invitations.tripId))
         .innerJoin(accounts, eq(accounts.email, invitations.email))
         .where(and(eq(accounts.id, accountId), isNull(trips.blockedAt), notExists(inTrip)))
         .orderBy(asc(invitations.createdAt), asc(invitations.id));
-      if (pending.length === 0) return [];
-      const people = await db
-        .select({ id: participants.id, name: participants.name, tripId: participants.tripId })
-        .from(participants)
-        .where(
-          and(
-            inArray(
-              participants.tripId,
-              pending.map(({ tripId }) => tripId),
-            ),
-            eq(participants.removed, false),
-          ),
-        )
-        // As the Trip store orders them.
-        .orderBy(asc(participants.createdAt), asc(participants.id));
-      return pending.flatMap(({ id, participantId, tripId, tripName, currency }) => {
-        const everyone = people
-          .filter((person) => person.tripId === tripId)
-          .map(({ id, name }) => ({ id, name }));
-        const you = everyone.find((person) => person.id === participantId);
-        if (!you) return [];
-        const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
-        return [{ id, trip, you, participants: everyone }];
+      const people = await peopleOf(pending.map(({ tripId }) => tripId));
+      return pending.flatMap((invitation) => {
+        const seen = shown(invitation, people);
+        return seen ? [{ id: invitation.id, ...seen }] : [];
       });
     },
 

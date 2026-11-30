@@ -156,7 +156,7 @@ test('an Invitation to your email waits on My Trips, where you join it, or decli
 }) => {
   const address = await tripFor(page, 'Madeira 2027', ['Alex', 'Ola', 'Kasia']);
   const kasia = await participantNamed(page, address, 'Kasia');
-  // Of this run only, so a retry starts with no Invitations.
+  // Of this journey only, so a retry starts with no Invitations.
   const email = `kasia.${crypto.randomUUID().slice(0, 8)}@example.com`;
   await linkOfInvitation(page, address, { kind: 'existing', id: kasia.id }, email);
   await invitationLink(page, await tripFor(page, 'Tatry 2027', ['Alex']), 'Kasia', email);
@@ -164,7 +164,7 @@ test('an Invitation to your email waits on My Trips, where you join it, or decli
   // Kasia signs in on her phone, with no link: both wait on My Trips.
   const phone = await signedInAs(browser, invited('Kasia', email));
   const madeira = phone.getByRole('button', { name: /Madeira 2027/ });
-  await expect(madeira).toHaveText(/Madeira 2027\s*Invitation\s*New/);
+  await expect(madeira).toHaveAccessibleName('Madeira 2027 Invitation New');
   const tatry = phone.getByRole('button', { name: /Tatry 2027/ });
   await tatry.click();
   await phone
@@ -178,7 +178,7 @@ test('an Invitation to your email waits on My Trips, where you join it, or decli
   await expect(sheet).toContainText(
     "You're invited as Kasia. Joining shows you every Expense entered for Kasia, and lets you add your own.",
   );
-  await expect(sheet.getByRole('listitem')).toHaveText(['Alex', 'Ola', /Kasia\s*you/]);
+  await expect(sheet.getByRole('listitem')).toHaveText([/Alex$/, /Ola$/, /Kasia\s*you$/]);
   await sheet.getByRole('button', { name: 'Join as Kasia' }).click();
 
   // Joined: the Trip opens, as Kasia, and is on My Trips in place of its Invitation.
@@ -461,7 +461,8 @@ test("someone without an Account sees the Trip read-only as the Invitation's Par
     [{ title: 'Ferry', amount: 4000, paidBy: 'Kasia' }],
   );
   const kasia = await participantNamed(page, address, 'Kasia');
-  const email = 'kasia.hvar@example.com';
+  // Of this journey only: the Account's other Trips would come to the phone with My Trips.
+  const email = `kasia.${crypto.randomUUID().slice(0, 8)}@example.com`;
   const link = await linkOfInvitation(page, address, { kind: 'existing', id: kasia.id }, email);
   const phone = await phoneOf(browser, invited('Kasia', email));
   await phone.goto(link);

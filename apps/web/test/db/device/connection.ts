@@ -56,22 +56,22 @@ export type Server = {
 
 /**
  * A device's connection to the server's real Trip sync, in process (ADR 0004): the device's
- * `Transport`, behind a network the test controls. As over HTTP, each call carries the
- * device's `session`, which the test can end or switch to another Account's, and the server
- * finds the Account's Trip and its Participant there before any other module sees the call: a
- * call without a live session (none, or one ended or expired) is refused as a 401 is, with a
- * `SignedOutError`, and one about a Trip the Account isn't in as the 404 is. While `offline`
- * nothing gets through; a lost response reaches the server, but its answer never comes back.
- * Calls outside the sync protocol reach the server module behind them too (My Trips, rate
- * lookups, push subscriptions, Invitations to the Account's email, leaving), or are stubs until they get a module of their own: Reminders. While
- * `failing`, the server answers pushes and pulls with an error instead; while
- * `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate does.
- * The sync schema version is the HTTP adapter's check; an in-process device is always built
- * from the same code as the server.
+ * `Transport`, behind a network the test controls. As over HTTP, each call carries the device's
+ * `session`, which the test can end or switch to another Account's, and the server finds the
+ * Account's Trip and its Participant there before any other module sees the call: a call without a
+ * live session (none, or one ended or expired) is refused as a 401 is, with a `SignedOutError`, and
+ * one about a Trip the Account isn't in as the 404 is. While `offline` nothing gets through; a lost
+ * response reaches the server, but its answer never comes back. Calls outside the sync protocol
+ * reach the server module behind them too (My Trips, rate lookups, push subscriptions, Invitations
+ * to the Account's email, leaving), or are stubs until they get a module of their own: Reminders.
+ * While `failing`, the server answers pushes, pulls and My Trips with an error instead; while
+ * `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate does. The
+ * sync schema version is the HTTP adapter's check; an in-process device is always built from the
+ * same code as the server.
  */
 export class Connection implements Transport {
   offline = false;
-  /** Whether the server answers pushes and pulls with an error, as a 5xx would. */
+  /** Whether the server answers pushes, pulls and My Trips with an error, as a 5xx would. */
   failing = false;
   /** Whether the server refuses to create a Trip, as the creation gate does past its limit. */
   refusingNewTrips = false;
@@ -167,6 +167,7 @@ export class Connection implements Transport {
 
   async myTrips(): Promise<MyTripsResponse> {
     this.throwIfOffline();
+    this.throwIfFailing();
     const { accountId } = await this.liveSession();
     const [trips, invitations] = await Promise.all([
       this.server.members.tripsOf(accountId),
