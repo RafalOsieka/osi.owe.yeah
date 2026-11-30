@@ -801,10 +801,11 @@ function toSyncChange(change: QueuedChange): SyncChange {
 
 /**
  * What the user should hear about a change's result: removed Participants an accepted
- * Expense brought back (named as `known` has them), a removal the server refused, a new
- * Trip currency it refused for a Repayment recorded meanwhile, a change of the Trip details
- * or of a Participant it couldn't read, or a Participant it refused because the Trip is full. A
- * refused Expense change is held and shown on the Expense instead.
+ * Expense brought back (named as `known` has them), a removal the server refused (they're on
+ * an Expense now, or have an Account), a new Trip currency it refused for a Repayment recorded
+ * meanwhile, a change of the Trip details or of a Participant it couldn't read, or a
+ * Participant it refused because the Trip is full. A refused Expense change is held and shown
+ * on the Expense instead.
  */
 function noticesFor(
   change: QueuedChange,
@@ -824,6 +825,9 @@ function noticesFor(
     if (kind === 'trip') return [{ kind: 'changeRefused', about: { kind, trip: change.trip } }];
     if (kind === 'expense') return [];
     return [{ kind: 'changeRefused', about: { kind, participant: change.participant } }];
+  }
+  if (change.kind === 'participant' && result.problems.includes('participantHasAccount')) {
+    return [{ kind: 'participantHasAccount', participant: change.participant }];
   }
   if (change.kind === 'participant' && result.problems.includes('participantReferenced')) {
     return [{ kind: 'removalRefused', participant: change.participant }];

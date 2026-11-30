@@ -27,7 +27,7 @@ import { tripSchema } from './trip.ts';
  * bump that changes what the outbox has to send also appends a link to the store's migration
  * chain (`migrations` in the web app), so queued changes go out in the new schema.
  */
-export const SYNC_SCHEMA_VERSION = 4;
+export const SYNC_SCHEMA_VERSION = 5;
 
 /** The request header that carries the sync schema version the app speaks. */
 export const SYNC_SCHEMA_HEADER = 'x-sync-schema';
@@ -152,11 +152,11 @@ export type PushEnvelope = z.infer<typeof pushEnvelopeSchema>;
 /**
  * Why the server refused a change outright: a Trip rule (`expenseProblems`), an id another
  * Trip uses, an edit of an Expense the server does not have, removing a Participant an
- * Expense references, a new Trip currency once the Trip has a Repayment
- * (`tripCurrencyLocked`), a change it can't read (`malformed`, not `syncChangeSchema`), or a
- * Participant change or Expense change that would make the Trip's live Participants more than
- * `PARTICIPANT_LIMIT`, by adding one or bringing removed ones back, or a new Expense past
- * `EXPENSE_LIMIT`.
+ * Expense references or one that has an Account by now (`participantHasAccount`), a new Trip
+ * currency once the Trip has a Repayment (`tripCurrencyLocked`), a change it can't read
+ * (`malformed`, not `syncChangeSchema`), or a Participant change or Expense change that would
+ * make the Trip's live Participants more than `PARTICIPANT_LIMIT`, by adding one or bringing
+ * removed ones back, or a new Expense past `EXPENSE_LIMIT`.
  */
 export const pushProblemSchema = z.enum([
   ...expenseProblemSchema.options,
@@ -164,6 +164,7 @@ export const pushProblemSchema = z.enum([
   'unknownExpense',
   'participantIdTaken',
   'participantReferenced',
+  'participantHasAccount',
   'tripHasRepayments',
   'malformed',
   'tooManyParticipants',

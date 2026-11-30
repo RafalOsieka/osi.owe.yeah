@@ -5,6 +5,7 @@ import type { VapidDetails } from '../notifications/delivery';
 import { createReminders } from '../notifications/reminders';
 import { createSubscriptions } from '../notifications/subscriptions';
 import { lazy } from '../utils/lazy';
+import { createInvitations } from './invitations';
 import { createTripMembers } from './members';
 import { createRates } from './rates';
 import { createTripStore } from './store';
@@ -24,6 +25,8 @@ const vapid = lazy((): VapidDetails | null => {
 });
 
 export const tripMembers = lazy(() => createTripMembers(getDb()));
+
+export const invitations = lazy(() => createInvitations(getDb()));
 
 export const tripStore = lazy(() => createTripStore(getDb()));
 

@@ -3,9 +3,72 @@
 exports[`the wire contract > changes only together with a decision about the sync schema version 1`] = `
 {
   "headers": {
+    "invitationToken": "x-invitation-token",
     "syncSchema": "x-sync-schema",
   },
   "requests": {
+    "invitationBody": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "email": {
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "participant": {
+          "oneOf": [
+            {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                  "type": "string",
+                },
+                "kind": {
+                  "const": "existing",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "kind",
+                "id",
+              ],
+              "type": "object",
+            },
+            {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                  "type": "string",
+                },
+                "kind": {
+                  "const": "new",
+                  "type": "string",
+                },
+                "name": {
+                  "maxLength": 50,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+              ],
+              "type": "object",
+            },
+          ],
+        },
+      },
+      "required": [
+        "participant",
+        "email",
+      ],
+      "type": "object",
+    },
     "pullQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1343,6 +1406,134 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
       "type": "object",
     },
+    "invitation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "email": {
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "participants": {
+          "items": {
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "name",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "trip": {
+          "properties": {
+            "currency": {
+              "enum": [
+                "AUD",
+                "BRL",
+                "CAD",
+                "CHF",
+                "CNY",
+                "CZK",
+                "DKK",
+                "EUR",
+                "GBP",
+                "HKD",
+                "HUF",
+                "IDR",
+                "ILS",
+                "INR",
+                "ISK",
+                "JPY",
+                "KRW",
+                "MXN",
+                "MYR",
+                "NOK",
+                "NZD",
+                "PHP",
+                "PLN",
+                "RON",
+                "SEK",
+                "SGD",
+                "THB",
+                "TRY",
+                "USD",
+                "ZAR",
+              ],
+              "type": "string",
+            },
+            "id": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string",
+            },
+            "name": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "id",
+            "name",
+            "currency",
+          ],
+          "type": "object",
+        },
+        "you": {
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string",
+            },
+            "name": {
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "id",
+            "name",
+          ],
+          "type": "object",
+        },
+      },
+      "required": [
+        "trip",
+        "you",
+        "participants",
+        "email",
+      ],
+      "type": "object",
+    },
+    "join": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "tripId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "tripId",
+      ],
+      "type": "object",
+    },
     "me": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1362,6 +1553,25 @@ exports[`the wire contract > changes only together with a decision about the syn
         "id",
         "name",
         "email",
+      ],
+      "type": "object",
+    },
+    "newInvitation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string",
+        },
+        "token": {
+          "pattern": "^[\\w-]{43}$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+        "token",
       ],
       "type": "object",
     },
@@ -3805,6 +4015,7 @@ exports[`the wire contract > changes only together with a decision about the syn
                         "unknownExpense",
                         "participantIdTaken",
                         "participantReferenced",
+                        "participantHasAccount",
                         "tripHasRepayments",
                         "malformed",
                         "tooManyParticipants",
@@ -5308,6 +5519,6 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
     },
   },
-  "version": 4,
+  "version": 5,
 }
 `;

@@ -1,12 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
+  INVITATION_TOKEN_HEADER,
+  newInvitationSchema,
   pullResponseSchema,
   reminderMessageSchema,
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
   type ChangeResult,
   type Expense,
+  type InvitationRequest,
   type Participant,
   type PushKeys,
   type PushResponse,
@@ -23,7 +26,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { generateVAPIDKeys } from 'web-push';
 import { createDatabaseClient, type DatabaseClient } from '../../../server/db/client';
-import { notificationSubscriptions, sessions, trips } from '../../../server/db/schema';
+import { accounts, notificationSubscriptions, sessions, trips } from '../../../server/db/schema';
 import { join, signedInAccount, signedInAgain } from '../../db/database';
 import { startFrankfurter } from '../harness/frankfurter';
 import { describeWithDocker } from '../harness/postgres';
@@ -166,6 +169,35 @@ function rateResponse(
 ): Promise<Response> {
   return fetch(`/api/trips/${tripId}/rates?${new URLSearchParams({ from, date })}`, {
     headers: deviceHeaders(cookie),
+  });
+}
+
+/** An Admin's device (`cookie`) asks for a new Invitation to the Trip. */
+function invite(tripId: string, cookie: string | undefined, request: InvitationRequest) {
+  return fetch(`/api/trips/${tripId}/invitations`, {
+    method: 'POST',
+    headers: deviceHeaders(cookie),
+    body: JSON.stringify(request),
+  });
+}
+
+/** The headers of a request about an Invitation: a device's, and the token, if it has one. */
+function invitationHeaders(token?: string, cookie?: string): Headers {
+  const headers = deviceHeaders(cookie);
+  if (token !== undefined) headers.set(INVITATION_TOKEN_HEADER, token);
+  return headers;
+}
+
+/** Opens the Invitation `id` as its link does, sending `token` in its header. */
+function openInvitation(id: string, token?: string): Promise<Response> {
+  return fetch(`/api/invitations/${id}`, { headers: invitationHeaders(token) });
+}
+
+/** Joins the Trip through the Invitation `id`, as the device signed in with `cookie`. */
+function joinThrough(id: string, token: string, cookie?: string): Promise<Response> {
+  return fetch(`/api/invitations/${id}/join`, {
+    method: 'POST',
+    headers: invitationHeaders(token, cookie),
   });
 }
 
@@ -476,6 +508,92 @@ describeApi('Trip API', () => {
     expect((await subscribe(trip.id, stranger, uuidv7())).status).toBe(404);
     expect((await unsubscribe(trip.id, stranger)).status).toBe(404);
     expect((await remind(trip.id, stranger, participant('Ola'))).status).toBe(404);
+    expect((await pulled(trip.id, kasias)).participants).toHaveLength(2);
+  });
+
+  it("takes an Invitation's token only in its header, and joins the Account with its email", async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const anias = await signedIn('Ania');
+    const [account] = await db().select().from(accounts).where(eq(accounts.id, anias.accountId));
+    const created = await invite(trip.id, kasias, {
+      participant: { kind: 'existing', id: ania.id },
+      email: account!.email.toUpperCase(),
+    });
+    expect(created.status).toBe(200);
+    const { id, token } = newInvitationSchema.parse(await created.json());
+
+    const opened = await openInvitation(id, token);
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      trip: { id: trip.id, name: 'Croatia 2026' },
+      you: ania,
+      email: account!.email,
+    });
+    // Signed out, nothing is joined.
+    expect((await joinThrough(id, token)).status).toBe(401);
+
+    const joined = await joinThrough(id, token, anias.cookie);
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toEqual({ tripId: trip.id });
+    const pull = pullResponseSchema.parse(await (await pullTrip(trip.id, anias.cookie)).json());
+    expect(pull.you).toBe(ania.id);
+  });
+
+  it('answers one 404 for an Invitation that does not work, whatever the reason', async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const created = await invite(trip.id, kasias, {
+      participant: { kind: 'existing', id: ania.id },
+      email: null,
+    });
+    const { id, token } = newInvitationSchema.parse(await created.json());
+    const blocked = await tripWithKasiaAndAnia();
+    const blockedInvitation = newInvitationSchema.parse(
+      await (
+        await invite(blocked.trip.id, blocked.kasias, {
+          participant: { kind: 'existing', id: blocked.ania.id },
+          email: null,
+        })
+      ).json(),
+    );
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, blocked.trip.id));
+    // The answer, but for the address it names.
+    const answers = async (response: Promise<Response>) => {
+      const answer = await response;
+      const { url: _, ...body } = await answer.json();
+      return { status: answer.status, body };
+    };
+
+    const wrongToken = await answers(openInvitation(id, 'a'.repeat(43)));
+    expect(wrongToken.status).toBe(404);
+    expect(await answers(openInvitation(id))).toEqual(wrongToken);
+    // In the address, the token counts for nothing.
+    expect(
+      await answers(fetch(`/api/invitations/${id}?token=${token}`, { headers: deviceHeaders() })),
+    ).toEqual(wrongToken);
+    expect(await answers(openInvitation(uuidv7(), token))).toEqual(wrongToken);
+    expect(await answers(openInvitation('not-a-uuid', token))).toEqual(wrongToken);
+    expect(await answers(openInvitation(blockedInvitation.id, blockedInvitation.token))).toEqual(
+      wrongToken,
+    );
+    // Replaced, the old link is dead too.
+    await invite(trip.id, kasias, { participant: { kind: 'existing', id: ania.id }, email: null });
+    expect(await answers(openInvitation(id, token))).toEqual(wrongToken);
+  });
+
+  it('lets only an Admin of the Trip create an Invitation, online', async () => {
+    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const anias = await joined(ania);
+    const bartek = { kind: 'new', ...participant('Bartek') } as const;
+
+    expect((await invite(trip.id, anias, { participant: bartek, email: null })).status).toBe(403);
+    expect((await invite(trip.id, undefined, { participant: bartek, email: null })).status).toBe(
+      401,
+    );
+    const refused = await invite(trip.id, kasias, {
+      participant: { kind: 'existing', id: kasia.id },
+      email: null,
+    });
+    expect(refused.status).toBe(409);
     expect((await pulled(trip.id, kasias)).participants).toHaveLength(2);
   });
 

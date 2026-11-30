@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../db/client';
 import { accounts, allowlist, sessions } from '../db/schema';
+import { hashToken, newToken } from '../utils/token';
 import type { VerifiedIdentity } from './identity';
 
 /** A day, which a session slides by at most once and the purge runs once in. */
@@ -18,11 +18,6 @@ const emailTakenError = z.object({
 
 /** How long a session lasts unused: it slides for as long as it is used (ADR 0007). */
 export const SESSION_LIFETIME_MS = 180 * DAY_MS;
-
-/** A session's token as kept: random, so a plain hash hides it from a database leak. */
-function hashSessionToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
 
 /** A new session's token for the device's cookie, and when it expires unused. */
 export type NewSession = { token: string; expiresAt: Date };
@@ -66,10 +61,10 @@ export function createAccounts(db: Database) {
         // SAFETY: an insert that updates on conflict returns its row or throws.
         accountId = created!.id;
       }
-      const token = randomBytes(32).toString('base64url');
+      const token = newToken();
       const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
       await tx.insert(sessions).values({
-        tokenHash: hashSessionToken(token),
+        tokenHash: hashToken(token),
         accountId,
         createdAt: now,
         lastSeenAt: now,
@@ -110,7 +105,7 @@ export function createAccounts(db: Database) {
      */
     async session(token: string): Promise<Session | null> {
       const now = new Date();
-      const tokenHash = hashSessionToken(token);
+      const tokenHash = hashToken(token);
       const [found] = await db
         .select()
         .from(sessions)
@@ -136,7 +131,7 @@ export function createAccounts(db: Database) {
 
     /** Ends the session `token` names, if there is one, and with it its subscriptions. */
     async signOut(token: string): Promise<void> {
-      await db.delete(sessions).where(eq(sessions.tokenHash, hashSessionToken(token)));
+      await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
     },
 
     /**

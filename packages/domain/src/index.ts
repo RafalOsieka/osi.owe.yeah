@@ -161,3 +161,19 @@ export {
   signInRefusalSchema,
 } from './sign-in.ts';
 export type { MeResponse, Provider, ProvidersResponse, SignInRefusal } from './sign-in.ts';
+export {
+  INVITATION_TOKEN_HEADER,
+  NO_SUCH_INVITATION,
+  invitationEmailSchema,
+  invitationRequestSchema,
+  invitationResponseSchema,
+  invitationTokenSchema,
+  joinResponseSchema,
+  newInvitationSchema,
+} from './invitation.ts';
+export type {
+  InvitationRequest,
+  InvitationResponse,
+  JoinResponse,
+  NewInvitation,
+} from './invitation.ts';

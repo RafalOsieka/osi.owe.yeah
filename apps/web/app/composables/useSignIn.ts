@@ -113,7 +113,13 @@ async function check(): Promise<void> {
   await router.isReady();
   const opened = router.currentRoute.value;
   refusal.value = refusalIn(opened.hash);
-  if (refusal.value) await router.replace({ path: opened.path, query: opened.query });
+  // Back from a sign-in, refused or not, the address gets the fragment it started with again,
+  // e.g. an Invitation's token, in place of the refusal's.
+  const startedFrom = takeStartedFrom();
+  const hash = startedFrom?.path === opened.path ? startedFrom.hash : '';
+  if (refusal.value || (hash && !opened.hash)) {
+    await router.replace({ path: opened.path, query: opened.query, hash });
+  }
 
   // A connection that hangs counts as none, so a first open isn't blank for minutes.
   const response = await syncApi
@@ -131,11 +137,6 @@ async function check(): Promise<void> {
   }
   localStorage.setItem(SIGNED_IN_KEY, 'true');
   account.value = meResponseSchema.safeParse(response._data).data ?? null;
-  const startedFrom = takeStartedFrom();
-  const current = router.currentRoute.value;
-  if (startedFrom?.path === current.path && !current.hash) {
-    await router.replace({ path: current.path, query: current.query, hash: startedFrom.hash });
-  }
   status.value = 'signedIn';
 }
 

@@ -127,6 +127,17 @@ describeDb('Trip sync', () => {
     return { trip, kasias, anias, kasia, ania };
   }
 
+  /**
+   * A Trip with Kasia, Ania and Ola, created through the sync by Kasia's Account (`kasias`):
+   * Ania and Ola are Participants without an Account.
+   */
+  async function tripOfKasia() {
+    const [kasia, ania, ola] = [participant('Kasia'), participant('Ania'), participant('Ola')];
+    const trip = newTrip('Croatia 2026', [kasia, ania, ola]);
+    const kasias = await createdBy(trip);
+    return { trip, kasias, kasia, ania, ola };
+  }
+
   /** A Trip with as many Participants as a Trip can have, created through the sync. */
   async function fullTrip() {
     const everyone = Array.from({ length: PARTICIPANT_LIMIT }, (_, index) =>
@@ -276,7 +287,8 @@ describeDb('Trip sync', () => {
 
   it('refuses a Participant past the 100th, added or brought back, until one is removed', async () => {
     const { trip, kasias, everyone } = await fullTrip();
-    const [first] = everyone;
+    // The second: the first is the creator's, which has an Account.
+    const [, second] = everyone;
     const marta = participant('Marta');
     const tooMany = participantChange(marta);
 
@@ -284,7 +296,7 @@ describeDb('Trip sync', () => {
       { changeId: tooMany.id, status: 'rejected', problems: ['tooManyParticipants'] },
     ]);
 
-    const kasia = { ...first!, name: 'Kasia' };
+    const kasia = { ...second!, name: 'Kasia' };
     const renamed = participantChange(kasia);
     const removed = participantChange(kasia, true);
     const added = participantChange(marta);
@@ -335,23 +347,39 @@ describeDb('Trip sync', () => {
   });
 
   it('removes a Participant softly, but refuses while an Expense references them', async () => {
-    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
-    await push(trip.id, kasias, change(plainExpense(kasia)));
+    const { trip, kasias, kasia, ania, ola } = await tripOfKasia();
+    await push(trip.id, kasias, change(plainExpense(ania)));
+    const removeOla = participantChange(ola, true);
+    const removeAnia = participantChange(ania, true);
+
+    expect(await push(trip.id, kasias, removeOla, removeAnia)).toEqual<ChangeResult[]>([
+      { changeId: removeOla.id, status: 'accepted', version: null },
+      { changeId: removeAnia.id, status: 'rejected', problems: ['participantReferenced'] },
+    ]);
+    expect(await pulled(trip.id, kasias)).toMatchObject({
+      participants: [kasia, ania],
+      removedParticipants: [ola],
+    });
+  });
+
+  it('refuses to remove a Participant that has an Account', async () => {
+    const { trip, kasias, anias, kasia, ania } = await tripWithKasiaAndAnia();
+    // Queued on Kasia's device before Ania joined.
     const removeAnia = participantChange(ania, true);
     const removeKasia = participantChange(kasia, true);
 
-    expect(await push(trip.id, kasias, removeAnia, removeKasia)).toEqual<ChangeResult[]>([
-      { changeId: removeAnia.id, status: 'accepted', version: null },
-      { changeId: removeKasia.id, status: 'rejected', problems: ['participantReferenced'] },
+    expect(await push(trip.id, anias, removeAnia, removeKasia)).toEqual<ChangeResult[]>([
+      { changeId: removeAnia.id, status: 'rejected', problems: ['participantHasAccount'] },
+      { changeId: removeKasia.id, status: 'rejected', problems: ['participantHasAccount'] },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
-      participants: [kasia],
-      removedParticipants: [ania],
+      participants: [kasia, ania],
+      removedParticipants: [],
     });
   });
 
   it('brings back a removed Participant when an accepted Expense references them, saying so', async () => {
-    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const { trip, kasias, kasia, ania, ola } = await tripOfKasia();
     await push(trip.id, kasias, participantChange(ania, true));
     // Made offline before Ania was removed.
     const offline = change(plainExpense(kasia, [kasia, ania]));
@@ -360,13 +388,13 @@ describeDb('Trip sync', () => {
       { changeId: offline.id, status: 'accepted', version: 1, restored: [ania.id] },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
-      participants: [kasia, ania],
+      participants: [kasia, ania, ola],
       removedParticipants: [],
     });
   });
 
   it('answers a retried Expense change with the Participants it brought back, applying it once', async () => {
-    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const { trip, kasias, kasia, ania } = await tripOfKasia();
     await push(trip.id, kasias, participantChange(ania, true));
     const offline = change(plainExpense(kasia, [kasia, ania]));
     const plain = change(plainExpense(kasia));

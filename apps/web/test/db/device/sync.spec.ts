@@ -14,11 +14,12 @@ import { DeviceDb } from '../../../app/sync/db';
 import { createDevice, OfflineError } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
 import { createAccounts } from '../../../server/accounts/accounts';
-import { changes, sessions, trips } from '../../../server/db/schema';
+import { accounts, changes, sessions, trips } from '../../../server/db/schema';
 import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
+import { createInvitations } from '../../../server/trip/invitations';
 import { createTripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore, type TripStore } from '../../../server/trip/store';
@@ -1044,6 +1045,32 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     await croatia.dismissNotice(view!.notices[0]!.id);
     expect((await device.read(trip.id))?.notices).toEqual([]);
+  });
+
+  it('notes a removal of a Participant who joined through an Invitation meanwhile, dropping it', async () => {
+    const { device, croatia, connection, trip, kasia, ola } = await setUp();
+    connection.offline = true;
+    expect(await croatia.removeParticipant(ola)).toBe(0);
+    // Meanwhile, Ola joins through the Invitation Kasia made on her other device.
+    const email = `ola-${uuidv7()}@example.com`;
+    const invited = await createInvitations(db()).create(trip.id, kasia.id, {
+      participant: { kind: 'existing', id: ola.id },
+      email,
+    });
+    if ('refused' in invited) throw new Error(invited.refused);
+    const { accountId: olas } = await signedInAccount(db(), 'Ola');
+    await db().update(accounts).set({ email }).where(eq(accounts.id, olas));
+    expect(await createInvitations(db()).join(invited.id, invited.token, olas)).toEqual({
+      tripId: trip.id,
+    });
+
+    connection.offline = false;
+    await croatia.sync();
+
+    const view = await device.read(trip.id);
+    expect(view?.unsynced).toBe(0);
+    expect(view?.notices).toMatchObject([{ kind: 'participantHasAccount', participant: ola }]);
+    expect(view?.trip?.participants).toContainEqual(ola);
   });
 
   it('notes a Participant and holds an Expense the server refused past the 100th, and syncs the rest', async () => {

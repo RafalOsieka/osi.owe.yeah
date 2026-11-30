@@ -1,6 +1,7 @@
 export * from './accounts';
 export * from './changes';
 export * from './expenses';
+export * from './invitations';
 export * from './notification-subscriptions';
 export * from './participants';
 export * from './rates';

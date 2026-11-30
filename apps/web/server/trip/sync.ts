@@ -19,7 +19,7 @@ import {
 } from '@osi/owe-yeah-domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
-import { changes, expenses, participants, revisions, trips } from '../db/schema';
+import { changes, expenses, invitations, participants, revisions, trips } from '../db/schema';
 import type { Rates } from './rates';
 import { createTripStore, tripAccounts, tripPeople, type WholeTrip } from './store';
 
@@ -110,9 +110,10 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   }
 
   /**
-   * Adds, renames, removes or brings back a Participant, last write wins. Removing one that an
-   * Expense references (deleted ones aside) is refused, and so is an id another Trip uses, and
-   * adding or bringing back one past `PARTICIPANT_LIMIT`.
+   * Adds, renames, removes or brings back a Participant, last write wins. Removing one that has
+   * an Account, or that an Expense references (deleted ones aside), is refused, and so is an id
+   * another Trip uses, and adding or bringing back one past `PARTICIPANT_LIMIT`. A removed
+   * Participant's live Invitation dies with the removal.
    */
   async function applyParticipantChange(
     change: ParticipantChange,
@@ -122,6 +123,12 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     const { id: changeId, participant, removed } = change;
     return db.transaction(async (tx): Promise<ChangeResult> => {
       const trip = await lockTrip(tx, tripId);
+      const withAccount = trip.participants.some(
+        ({ id, hasAccount }) => id === participant.id && hasAccount,
+      );
+      if (removed && withAccount) {
+        return { changeId, status: 'rejected', problems: ['participantHasAccount'] };
+      }
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       const referenced = removed && expensesReferencing(live, participant.id) > 0;
       if (referenced) return { changeId, status: 'rejected', problems: ['participantReferenced'] };
@@ -142,6 +149,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         })
         .returning({ id: participants.id });
       if (!upserted) return { changeId, status: 'rejected', problems: ['participantIdTaken'] };
+      if (removed) {
+        await tx.delete(invitations).where(eq(invitations.participantId, participant.id));
+      }
 
       await recordChange(tx, {
         change,
@@ -257,8 +267,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     /**
      * The sync push: applies a device's outbox changes to the Trip in order, each made by the
      * `acting` Participant, and answers with a result per change. Trip details and Participants
-     * are last-write-wins, except that a Participant an Expense references is never removed. A new Trip currency rewrites no
-     * Expense (ADR 0003).
+     * are last-write-wins, except that a Participant with an Account or one an Expense references
+     * is never removed. A new Trip currency rewrites no Expense (ADR 0003).
      * An Expense change carries the Expense's full new state and the version it was based on;
      * it is accepted only if it follows the Trip's rules and that version is still current,
      * and then kept as a Revision. It brings back any removed Participant it references.

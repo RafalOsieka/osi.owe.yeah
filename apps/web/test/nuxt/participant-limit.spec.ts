@@ -24,6 +24,7 @@ const openTrip = withOpenTrip({
     currency: 'EUR',
     participants: participants.value,
     removedParticipants: [],
+    accounts: [],
     expenses: [],
   })),
   you: ref(null),

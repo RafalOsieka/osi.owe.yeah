@@ -145,7 +145,7 @@ describe('localTrip', () => {
     expect(trip?.expenses.at(-1)).toMatchObject({ title: 'Pizza', unsynced: held });
   });
 
-  it('shows a Trip created on this device before the server has it, with its creator first', () => {
+  it('shows a Trip created on this device before the server has it, with its creator first and its Owner', () => {
     const created = {
       id: '019a2b3c-4d5e-7f00-8a1b-100000000004',
       kind: 'trip',
@@ -164,6 +164,7 @@ describe('localTrip', () => {
       name: 'Mazury 2026',
       currency: 'PLN',
       edited: { by: kasia.id, at: null },
+      accounts: [{ participantId: kasia.id, role: 'owner' }],
       participants: [kasia, ania],
       removedParticipants: [],
       expenses: [],
