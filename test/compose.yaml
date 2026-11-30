@@ -3,8 +3,9 @@
 #
 # A template: CI fills in MIGRATOR_IMAGE and APP_IMAGE, pinned by digest, and commits the
 # result to the `deploy` branch. Every other variable stays as written and is a secret or
-# setting the host supplies; the README next to this file lists them. POSTGRES_PASSWORD and
-# TUNNEL_TOKEN are required: the stack refuses to start without them.
+# setting the host supplies; the README next to this file lists them. POSTGRES_PASSWORD,
+# TUNNEL_TOKEN, ORIGIN and the Google client are required: the stack refuses to start without
+# them.
 
 services:
   # A new Postgres major can't open the old one's volume: it needs a dump and restore.
@@ -52,7 +53,7 @@ services:
 
   # Runs to completion before `app` starts; a failed dump or migration keeps the app down.
   migrate:
-    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:d32efa537ee839672ef134354c90d1533a824d257807a96e052825ab56634a5b
+    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:ed49e4404ded00e26cccadd9468974d3751ad3063e51c8060aece1cf54d2e1c1
     restart: 'no'
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
@@ -63,7 +64,7 @@ services:
         condition: service_completed_successfully
 
   app:
-    image: ghcr.io/rafalosieka/owe-yeah@sha256:6a57602fac569da54a36969b44c0bee9d40cfd437067cd4181edee7cf7c84499
+    image: ghcr.io/rafalosieka/owe-yeah@sha256:a41772a7625e6518906ae7ebc973af49f49bf8a071773e2de221c6526c6e6f37
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
@@ -74,6 +75,14 @@ services:
       NUXT_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # A test environment, whose data may be wiped, says so in a banner on every screen (#105).
       NUXT_TEST_ENVIRONMENT: ${TEST_ENVIRONMENT:-false}
+      # Signing in (ADR 0007): the public origin the providers return to, Google's OAuth client
+      # and Microsoft's app registration. The stack refuses to start without the origin and
+      # Google; without Microsoft, the sign-in screen offers only Google.
+      NUXT_ORIGIN: ${ORIGIN:?ORIGIN is required}
+      NUXT_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      NUXT_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
+      NUXT_MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      NUXT_MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
     # Healthy once `/healthz` answers, which takes the database answering too. The image
     # holds only Node, so Node's own fetch asks.
     healthcheck:
