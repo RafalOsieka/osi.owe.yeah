@@ -698,6 +698,28 @@ describeApi('Trip API', () => {
     }
   });
 
+  it('lets the Owner hand the Trip over and an Account leave, answering each refusal by its status', async () => {
+    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const anias = await joined(ania);
+    const change = (cookie: string | undefined, path: string, method: 'PUT' | 'DELETE') =>
+      fetch(`/api/trips/${trip.id}/${path}`, { method, headers: deviceHeaders(cookie) });
+
+    expect((await change(undefined, `owner/${ania.id}`, 'PUT')).status).toBe(401);
+    expect((await change(anias, `owner/${ania.id}`, 'PUT')).status).toBe(403);
+    expect((await change(anias, `accounts/${kasia.id}`, 'DELETE')).status).toBe(403);
+    expect((await change(kasias, `accounts/${kasia.id}`, 'DELETE')).status).toBe(409);
+    expect((await change(kasias, `owner/${uuidv7()}`, 'PUT')).status).toBe(404);
+
+    expect((await change(kasias, `owner/${ania.id}`, 'PUT')).status).toBe(204);
+    expect((await change(kasias, `accounts/${kasia.id}`, 'DELETE')).status).toBe(204);
+    // Kasia left: her Trip answers her the one 404, and she stays without an Account.
+    expect((await pullTrip(trip.id, kasias)).status).toBe(404);
+    expect(await pulled(trip.id, anias)).toMatchObject({
+      participants: [kasia, ania],
+      accounts: [{ participantId: ania.id, role: 'owner' }],
+    });
+  });
+
   it("looks up the rate of a currency in the Trip's own on a date, before any Expense needs it", async () => {
     frankfurter.set('2026-07-14', 'BAM', 'EUR', 0.5113);
     const { trip, kasias } = await tripWithKasiaAndAnia();

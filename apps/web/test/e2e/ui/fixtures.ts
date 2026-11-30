@@ -15,7 +15,7 @@ import { SIGNED_OUT } from '../harness/signed-in';
 import { change, creation, newTrip, participant, plainExpense } from '../harness/trip-builders';
 
 /** Another person's Account, and what joins it to a Trip or takes it out (`test`'s `accounts`). */
-type TestAccounts = {
+export type TestAccounts = {
   /** A new Account called `name`, signed in: its id, and the cookie its device sends. */
   signedIn(name: string): Promise<{ accountId: string; cookie: string }>;
   /** Makes the Account `accountId` the Participant `participantId` of its Trip. */
@@ -53,7 +53,7 @@ declare global {
  *
  * `accounts` reaches the servers' database for what a journey needs without its screens:
  * another person's Account, signed in on a device of its own without a browser, joining a Trip
- * as an Invitation does, and taking an Account out of one, as removal will.
+ * as an Invitation does, and taking an Account out of one, as removal does.
  */
 export const test = base.extend<
   { failOnCspViolation: undefined; shareSheet: undefined },

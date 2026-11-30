@@ -22,6 +22,7 @@ import {
 } from '../../../app/sync/device';
 import type { Accounts, Session } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
+import type { TripAccounts } from '../../../server/trip/accounts';
 import type { TripMembers } from '../../../server/trip/members';
 import type { Rates } from '../../../server/trip/rates';
 import type { TripStore } from '../../../server/trip/store';
@@ -40,6 +41,7 @@ function overTheWire<T>(schema: z.ZodType<T>, value: T): T {
 export type Server = {
   accounts: Accounts;
   members: TripMembers;
+  tripAccounts: TripAccounts;
   sync: TripSync;
   store: TripStore;
   rates: Rates;
@@ -53,9 +55,9 @@ export type Server = {
  * finds the Account's Trip and its Participant there before any other module sees the call: a
  * call without a live session (none, or one ended or expired) is refused as a 401 is, with a
  * `SignedOutError`, and one about a Trip the Account isn't in as the 404 is. While `offline`
- * nothing gets through; a lost response reaches the server, but its answer never comes back. Calls outside the sync protocol reach the server module behind
- * them too (rate lookups, push subscriptions), or are stubs until they get a module of their
- * own: Reminders. While `failing`, the server answers pushes and pulls with an error instead;
+ * nothing gets through; a lost response reaches the server, but its answer never comes back.
+ * Calls outside the sync protocol reach the server module behind them too (rate lookups, push
+ * subscriptions, leaving), or are stubs until they get a module of their own: Reminders. While `failing`, the server answers pushes and pulls with an error instead;
  * while `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate
  * does. The sync schema version is the HTTP adapter's check; an in-process device is always
  * built from the same code as the server.
@@ -185,6 +187,13 @@ export class Connection implements Transport {
     const membership = await this.opened(tripId);
     if (membership)
       await this.server.subscriptions.remove(membership.trip.id, membership.sessionId);
+  }
+
+  async leave(tripId: string, you: string): Promise<void> {
+    this.throwIfOffline();
+    const { trip, you: acting } = await this.mustOpen(tripId);
+    const left = await this.server.tripAccounts.removeAccount(trip.id, acting, you);
+    if (!left || 'refused' in left) throw new Error(`Leaving was refused: ${JSON.stringify(left)}`);
   }
 
   async reminderStatus() {

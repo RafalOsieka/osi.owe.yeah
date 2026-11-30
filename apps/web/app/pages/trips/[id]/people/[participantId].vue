@@ -14,14 +14,20 @@ import type { FormError } from '@nuxt/ui';
 // and Revoke Invitation (the red confirm), or Invite when they have none. It is online only:
 // offline it says the details need a connection instead. For someone with an Account, In the
 // Trip (#315 B-06) says what their role means, with Make Admin or Remove Admin for Admins, and
-// on your own page Step down as Admin (B-07), unless you're the Owner; each asks first with a
-// plain confirmation, and offline is disabled, saying it needs a connection. Last, on its own,
-// Remove from Trip for Admins, for someone without an Account, which queues offline too and
-// is refused while an Expense references them. A Participant the Trip no longer has leaves for
-// the People page. Seen read-only, the page only says who they are and their role.
+// on your own page Step down as Admin (B-07), unless you're the Owner; the Owner also gets Make
+// … the Owner there, and on their own page a Hand over ownership list of the other Accounts.
+// Each asks first with a plain confirmation, and offline is disabled, saying it needs a
+// connection. Last, on its own, Remove from Trip for Admins: for someone without an Account it
+// queues offline too and is refused while an Expense references them; for an Account other
+// than the Owner's it is online only, with the red confirm, and leaves their Participant without
+// an Account. Your own page ends with Leave Trip, online only, with the red confirm: it sends
+// the Trip's changes first, lists the held ones with Resolve or Discard and leave, and the Trip
+// then leaves the phone for My Trips; the Owner's says to hand over first. A Participant the
+// Trip no longer has leaves for the People page. Seen read-only, the page only says who they
+// are and their role.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, addParticipant, removeParticipant, readOnly } = useOpenTrip();
+const { trip, you, unsynced, addParticipant, removeParticipant, leave, readOnly } = useOpenTrip();
 const invitations = useTripInvitations();
 const { admin, online, failed } = invitations;
 const route = useRoute();
@@ -65,7 +71,7 @@ const offeredRoleChange = computed((): RoleChange | null => {
   return role === 'admin' ? 'removeAdmin' : 'makeAdmin';
 });
 
-const { setAdmin } = useTripAdmins();
+const { setAdmin, handOver, removeAccount } = useTripAccounts();
 const changingRole = ref(false);
 useCloseOnBack(changingRole);
 const roleChange = ref<RoleChange>('makeAdmin');
@@ -91,6 +97,108 @@ async function changeRole(): Promise<void> {
   } finally {
     roleBusy.value = false;
   }
+}
+
+// Whether you're the Trip's Owner, who hands it over, and the other Accounts it can go to.
+const owner = computed(
+  () =>
+    trip.value.accounts.find(({ participantId }) => participantId === you.value?.id)?.role ===
+    'owner',
+);
+const otherAccounts = computed(() =>
+  peopleOf(trip.value).withAccount.filter(({ participant }) => participant.id !== you.value?.id),
+);
+
+// One online-only change of an Account at a time, by the server, saying when it is done;
+// the Trip's next pull shows it.
+const accountBusy = ref(false);
+async function changeAccount(change: () => Promise<void>, done: string): Promise<void> {
+  if (accountBusy.value) return;
+  accountBusy.value = true;
+  try {
+    await change();
+    toast.add({ title: done, icon: 'i-lucide-check' });
+  } catch {
+    toast.add({ title: t('people.role.failed'), color: 'error' });
+  } finally {
+    accountBusy.value = false;
+  }
+}
+
+// Handing the Trip over, to whom the sheet asks about.
+const handingOver = ref(false);
+useCloseOnBack(handingOver);
+const newOwner = shallowRef<Participant | null>(null);
+
+function askHandOver(to: Participant): void {
+  newOwner.value = to;
+  handingOver.value = true;
+}
+
+async function confirmHandOver(): Promise<void> {
+  handingOver.value = false;
+  const to = newOwner.value;
+  if (!to) return;
+  await changeAccount(() => handOver(to.id), t('people.handOver.done', { name: to.name }));
+}
+
+// Removing their Account: their Participant stays, now without one.
+const removingAccount = ref(false);
+useCloseOnBack(removingAccount);
+
+async function confirmRemoveAccount(): Promise<void> {
+  removingAccount.value = false;
+  const name = person.value?.name ?? '';
+  await changeAccount(() => removeAccount(participantId), t('people.removeAccount.done', { name }));
+}
+
+// Leaving: asked first, then the Trip's changes are sent, then any held ones are listed.
+const leaving = ref(false);
+useCloseOnBack(leaving);
+const leavePhase = ref<'confirm' | 'sending' | 'held'>('confirm');
+// The Owner can't leave: they hand the Trip over first, unless no one else has an Account.
+const leaveBlocked = computed(() => {
+  if (!owner.value) return null;
+  return otherAccounts.value.length > 0 ? t('people.leave.owner') : t('people.leave.onlyAccount');
+});
+// Your Expenses whose change is held, a Conflict or rejected, which never send by themselves.
+const held = computed(() =>
+  [...trip.value.expenses, ...trip.value.deletedExpenses].flatMap((expense) => {
+    const status = expense.unsynced?.status;
+    return status === 'conflict' || status === 'rejected' ? [{ expense, status }] : [];
+  }),
+);
+
+function askLeave(): void {
+  leavePhase.value = 'confirm';
+  leaving.value = true;
+}
+
+async function confirmLeave(discardHeld = false): Promise<void> {
+  if (leavePhase.value === 'sending') return;
+  const name = trip.value.name;
+  leavePhase.value = 'sending';
+  try {
+    if ((await leave({ discardHeld })) === 'held') {
+      leavePhase.value = 'held';
+      return;
+    }
+    // The Trip leaves the phone, and the open Trip returns to My Trips.
+    toast.add({ title: t('people.leave.done', { trip: name }), icon: 'i-lucide-check' });
+  } catch {
+    leavePhase.value = 'confirm';
+    toast.add({ title: t('people.role.failed'), color: 'error' });
+  }
+}
+
+// Resolve: the first held Expense, where its Conflict or rejection is dealt with.
+function resolveHeld(): void {
+  const [first] = held.value;
+  leaving.value = false;
+  if (!first) return;
+  const base = `/trips/${trip.value.id}`;
+  const live = trip.value.expenses.some(({ id }) => id === first.expense.id);
+  void navigateTo(live ? `${base}/expenses/${first.expense.id}` : `${base}/deleted`);
 }
 
 // The same change as adding them, under their id: the last name saved wins (ADR 0002).
@@ -187,7 +295,7 @@ watch(
   (now) => {
     if (now) return;
     replacing.value = revoking.value = editingEmail.value = removing.value = false;
-    changingRole.value = false;
+    changingRole.value = handingOver.value = removingAccount.value = leaving.value = false;
     void back(parent.value);
   },
   { immediate: true },
@@ -321,6 +429,51 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </span>
             <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
           </button>
+          <button
+            v-if="owner && !yours"
+            type="button"
+            :class="[row, 'border-t border-default']"
+            :disabled="!online || accountBusy"
+            @click="askHandOver(person)"
+          >
+            <UIcon name="i-lucide-crown" class="size-5 shrink-0 text-primary" />
+            <span class="flex-1 text-highlighted">
+              {{ $t('people.handOver.action', { name: person.name }) }}
+            </span>
+            <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
+          </button>
+        </div>
+      </section>
+
+      <section v-if="owner && yours && !readOnly" aria-labelledby="hand-over-heading" class="mt-7">
+        <h2 id="hand-over-heading" class="section-heading">{{ $t('people.handOver.title') }}</h2>
+        <div class="card overflow-hidden">
+          <p class="px-4 py-3.5 text-sm text-pretty">{{ $t('people.handOver.help') }}</p>
+          <ul
+            v-if="otherAccounts.length > 0"
+            class="divide-y divide-default border-t border-default"
+          >
+            <li v-for="other in otherAccounts" :key="other.participant.id">
+              <button
+                type="button"
+                :class="row"
+                :disabled="!online || accountBusy"
+                @click="askHandOver(other.participant)"
+              >
+                <ParticipantAvatar :participant="other.participant" size="sm" />
+                <span class="min-w-0 flex-1 wrap-anywhere text-highlighted">
+                  {{ other.participant.name }}
+                </span>
+                <span v-if="!online" class="text-sm text-muted">
+                  {{ $t('people.role.offline') }}
+                </span>
+                <RoleBadge v-else :role="other.role" />
+              </button>
+            </li>
+          </ul>
+          <p v-else class="border-t border-default px-4 py-3.5 text-sm text-muted">
+            {{ $t('people.handOver.noOne') }}
+          </p>
         </div>
       </section>
 
@@ -329,6 +482,23 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         <button type="button" :class="row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
+        </button>
+      </div>
+      <div
+        v-else-if="(yours || (admin && account?.role !== 'owner')) && hasAccount && !readOnly"
+        class="card mt-7 overflow-hidden"
+      >
+        <button
+          type="button"
+          :class="row"
+          :disabled="!online || accountBusy"
+          @click="yours ? askLeave() : (removingAccount = true)"
+        >
+          <span class="flex-1 text-highlighted">
+            {{ yours ? $t('people.leave.action') : $t('participants.remove') }}
+          </span>
+          <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
+          <UIcon v-else name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
       </div>
 
@@ -454,6 +624,145 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             :label="$t('form.cancel')"
             @click="changingRole = false"
           />
+        </template>
+      </UDrawer>
+
+      <!-- Plain: the new Owner takes over at once, and the old one stays an Admin. -->
+      <UDrawer
+        v-model:open="handingOver"
+        :title="$t('people.handOver.confirmTitle', { name: newOwner?.name ?? '' })"
+        :description="$t('people.handOver.confirmHelp', { name: newOwner?.name ?? '' })"
+        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
+      >
+        <template #footer>
+          <UButton
+            block
+            size="xl"
+            icon="i-lucide-crown"
+            :label="$t('people.handOver.confirm')"
+            @click="confirmHandOver"
+          />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            block
+            :label="$t('form.cancel')"
+            @click="handingOver = false"
+          />
+        </template>
+      </UDrawer>
+
+      <UDrawer
+        v-model:open="removingAccount"
+        :title="$t('people.removeAccount.title', { name: person.name })"
+        :description="$t('people.removeAccount.help', { name: person.name })"
+        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
+      >
+        <template #footer>
+          <UButton
+            color="error"
+            block
+            size="xl"
+            icon="i-lucide-user-minus"
+            :label="$t('people.removeAccount.confirm')"
+            @click="confirmRemoveAccount"
+          />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            block
+            :label="$t('form.cancel')"
+            @click="removingAccount = false"
+          />
+        </template>
+      </UDrawer>
+
+      <!-- Asked first; then sending the Trip's changes; then the held ones, if any are left. -->
+      <UDrawer
+        v-model:open="leaving"
+        :dismissible="leavePhase !== 'sending'"
+        :title="
+          leavePhase === 'held'
+            ? $t('people.leave.heldTitle', held.length)
+            : $t('people.leave.title', { trip: trip.name })
+        "
+        :description="
+          leavePhase === 'held'
+            ? $t('people.leave.heldHelp')
+            : (leaveBlocked ?? $t('people.leave.help', { name: person.name }))
+        "
+        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
+      >
+        <template v-if="!leaveBlocked" #body>
+          <div
+            v-if="leavePhase === 'sending'"
+            class="flex items-center gap-3 rounded-lg bg-elevated px-4 py-3.5"
+          >
+            <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-primary" />
+            <span class="text-highlighted">{{ $t('people.leave.sending') }}</span>
+          </div>
+          <ul v-else-if="leavePhase === 'held'" class="card divide-y divide-default">
+            <li
+              v-for="{ expense, status } in held"
+              :key="expense.id"
+              class="flex items-center gap-3 px-4 py-3"
+            >
+              <UIcon
+                :name="status === 'conflict' ? 'i-lucide-triangle-alert' : 'i-lucide-cloud-off'"
+                class="size-5 shrink-0"
+                :class="status === 'conflict' ? 'text-warning' : 'text-error'"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block wrap-anywhere text-highlighted">{{ expense.title }}</span>
+                <span class="block text-sm text-muted">{{ $t(`people.leave.${status}`) }}</span>
+              </span>
+            </li>
+          </ul>
+          <p v-else-if="unsynced > 0" class="text-sm text-muted">
+            {{ $t('people.leave.sendsFirst', unsynced) }}
+          </p>
+        </template>
+        <template #footer>
+          <UButton
+            v-if="leaveBlocked"
+            variant="soft"
+            color="neutral"
+            block
+            size="xl"
+            :label="$t('form.done')"
+            @click="leaving = false"
+          />
+          <template v-else-if="leavePhase === 'held'">
+            <UButton block size="xl" :label="$t('people.leave.resolve')" @click="resolveHeld" />
+            <UButton
+              color="error"
+              variant="soft"
+              block
+              size="xl"
+              :label="$t('people.leave.discardAndLeave')"
+              @click="confirmLeave(true)"
+            />
+          </template>
+          <template v-else>
+            <UButton
+              color="error"
+              block
+              size="xl"
+              icon="i-lucide-log-out"
+              :label="$t('people.leave.action')"
+              :loading="leavePhase === 'sending'"
+              :disabled="!online"
+              @click="confirmLeave()"
+            />
+            <UButton
+              variant="ghost"
+              color="neutral"
+              block
+              :label="$t('form.cancel')"
+              :disabled="leavePhase === 'sending'"
+              @click="leaving = false"
+            />
+          </template>
         </template>
       </UDrawer>
 

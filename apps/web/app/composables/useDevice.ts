@@ -105,6 +105,9 @@ export function createHttpTransport(): Transport {
       if (!refusal.success) throw new Error(`Reminder failed with ${response.status}`);
       return refusal.data.refused;
     },
+    async leave(tripId, you) {
+      await syncApi(`/api/trips/${tripId}/accounts/${you}`, { method: 'DELETE' });
+    },
   };
 }
 

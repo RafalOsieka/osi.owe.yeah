@@ -126,6 +126,7 @@ provideOpenTrip({
   lookupRate: refuse,
   reminderStatus: refuse,
   remind: refuse,
+  leave: refuse,
 });
 
 // A page that changes something isn't shown: its address opens the Trip's Expenses instead.

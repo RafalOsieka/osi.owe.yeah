@@ -86,8 +86,9 @@ export async function join(db: Database, accountId: string, participantId: strin
 }
 
 /**
- * Takes the Account `accountId` out of the Trip `tripId`, as removal will: its Participant
- * stays, as one without an Account.
+ * Takes the Account `accountId` out of the Trip `tripId`, as removal does
+ * (`TripAccounts.removeAccount`), for a test that isn't about removal: its Participant stays, as
+ * one without an Account.
  */
 export async function removeFromTrip(
   db: Database,

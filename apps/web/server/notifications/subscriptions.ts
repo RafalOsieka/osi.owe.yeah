@@ -44,8 +44,10 @@ export type NotificationSubscription = Awaited<ReturnType<typeof subscribed>>[nu
 export type Registration = 'registered' | 'unknownPushService' | 'tripFull';
 
 /**
- * Notification subscriptions (#41), kept in `db`: the only reader and writer of their table.
- * Each is a session's, so a device writes only its own, and it goes when the session ends.
+ * Notification subscriptions (#41), kept in `db`: the only reader and writer of their table,
+ * but for an Account taken out of a Trip, whose subscriptions there go in the same transaction
+ * (`TripAccounts.removeAccount`). Each is a session's, so a device writes only its own, and it
+ * goes when the session ends.
  * Unless `anyEndpoint` (in tests only), the server takes and sends to known push services
  * only (`isKnownPushService`).
  */
