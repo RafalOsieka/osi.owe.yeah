@@ -19,7 +19,11 @@ const sections = [
   },
   {
     id: 'requirements',
-    blocks: [{ p: 'intro' }, { ul: ['browser', 'connection', 'notifications'] }, { p: 'cookies' }],
+    blocks: [
+      { p: 'intro' },
+      { ul: ['browser', 'account', 'connection', 'notifications'] },
+      { p: 'cookies' },
+    ],
   },
   { id: 'agreement', blocks: [{ p: 'start' }, { p: 'endYou' }, { p: 'endUs' }] },
   {

@@ -55,7 +55,7 @@ Only once the privacy notice and terms are live in the deployed build, `owe-yeah
 
 - **Did the deploy land?** A failed `verify-deploy` job emails, as any failed run does. If `publish` passed but test still runs the old commit, look at the host's pulls first: once the bot's token expires, they fail as unauthorized. Make it a new token and update the stack's registry credential.
 - **Is it down?** Cloudflare emails when the tunnel goes unhealthy. An app that crashes behind a healthy tunnel shows at the next deploy check.
-- **Logs:** the stack sets no log driver, so the containers use the host's default. It writes them to the host's journal, which forwards them to a central log store. The host's limits decide how long they are kept.
+- **Logs:** the stack sets no log driver, so the containers use the host's default. It writes them to the host's journal, which forwards them to a central log store. The host's limits decide how long they are kept. The app logs what failed, never whose data it was (see [What stays elsewhere](#what-stays-elsewhere)).
 - **Rollback:** fix forward. In an emergency, revert the latest commit on `deploy`; the stack picks it up at its next poll. If the older build breaks on the newer schema, [restore the dump](#restore-a-dump) made before the deploy that broke it, or wipe test's database volume and redeploy.
 - **Wiping test:** allowed at any time, as the test banner tells its users. Afterwards, put your own email on the Allowlist again (below).
 - **Letting someone in:** only emails on the Allowlist can create an Account; an Account that exists always signs in. [`requests/allow.sql`](requests/allow.sql) adds one, lowercased; running it again changes nothing. Add your own email first, after the database is created or wiped:
@@ -102,17 +102,23 @@ The `db` container sees the dumps read-only at `/backups`, so these commands all
 
 ## Requests
 
-Requests about personal data and content arrive at `owe-yeah@osieka.dev`, in English or Polish, and a person answers each one. Log each request privately, outside this repo, next to the GDPR Art. 30 record of processing: when it came, what was asked, the Trip id, what was done and when it was answered.
+Requests about personal data and content arrive at `owe-yeah@osieka.dev`, in English or Polish, and a person answers each one. Log each request privately, outside this repo, next to the GDPR Art. 30 record of processing: when it came, from which email, what was asked, the Trip id or email it was about, what was done and when it was answered.
 
-### Finding a Trip
-
-A Trip's address is `https://owe-yeah-test.osieka.dev/trips/<id>`, and only the Accounts in it reach it ([ADR 0007](../../docs/adr/0007-accounts-through-external-sign-in-replace-the-trip-link.md)). The scripts in [`requests/`](requests) take the Trip's id. Feed them to `psql` in the stack's `db` container:
+The scripts in [`requests/`](requests) take a Trip's id (`-v id=<id>`) or an email (`-v email=<email>`, compared lowercased, as the app does). Feed them to `psql` in the stack's `db` container:
 
 ```sh
 docker exec -i <db container> psql -U postgres -d owe_yeah -v id=<id> < find.sql
 ```
 
-`find.sql` shows the Trip, whether it is blocked, the verified emails of its Accounts, and how much is stored with it. A request about a Trip is met only when it comes from one of those emails. All the scripts find a blocked Trip too. If `find.sql` shows no row, no Trip has the id: it is mistyped, or the Trip was erased.
+### Who is asking
+
+The app has no other proof of who someone is than their Account's verified email ([ADR 0007](../../docs/adr/0007-accounts-through-external-sign-in-replace-the-trip-link.md)), so a request is met only when it comes from the right email, and only when the mail really comes from it:
+
+1. **Check the mail is genuine:** its `Authentication-Results` header shows `spf=pass` and `dkim=pass` for the sender's domain (or `dmarc=pass`). A mail that fails either may be forged: don't act on it, and ask the requester to write again.
+2. **About an Account or an email** (the Account, its Allowlist entry, Invitations naming it): the request comes from that email. If it comes from another address, ask them to write from the Account's email.
+3. **About a Trip:** a Trip's address is `https://owe-yeah-test.osieka.dev/trips/<id>`. Run `find.sql`: it shows the Trip, whether it is blocked, the verified emails of its Owner and of every Account in it, and how much is stored with it. If `find.sql` shows no row, no Trip has the id: it is mistyped, or the Trip was erased. The request is met when it comes from one of the Accounts' emails, or when it sends the link of a live Invitation to the Trip (`/invitations/<invitation id>#<token>`): run `find.sql` with `-v token=<token>`, the part after `#`, and `invitation` names the Participant it is for. All the scripts find a blocked Trip too.
+
+Someone in a Trip with neither an Account nor an Invitation asks one of its Admins for an Invitation, which then identifies them as that Participant.
 
 **Refusing:** when a request can't be met, for example because no Trip has the id or the request comes from an email that is no Account in it, tell the requester why within the request's deadline. Say also that they can complain to UODO or go to court (Art. 12(4)). If the operator can't identify them, say so (Art. 11(2)).
 
@@ -120,32 +126,52 @@ docker exec -i <db container> psql -U postgres -d owe_yeah -v id=<id> < find.sql
 
 **Deadline:** without undue delay, and at the latest one month after the request arrives (Art. 12(3)). It can take two more months when requests are complex or many, if the requester is told so, with the reasons, within the first month. Answering is free (Art. 12(5)).
 
-1. Check the Trip and the requester with `find.sql`.
-2. Export it with `export.sql`, run with `-At` so that `psql` prints only the JSON, into `trip.json`. It holds the Trip, its Participants, Expenses, every Revision, the changes (who changed what, by Participant), its live Invitations, Reminders and notification subscriptions. It leaves out the Accounts' emails, each Invitation's email and token hash, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)).
+1. Check who is asking (above).
+2. Export with `export.sql`, run with `-At` so that `psql` prints only the JSON:
+   - **An Account or an email**, into `account.json`, with `-v email=<email>`: the Account, its sessions (when each started, was last seen and expires), its notification subscriptions, every Trip it is in (as a Trip's export), and the email's Allowlist entry and pending Invitations (the Trip, the Participant and when it was made).
+   - **A Trip**, into `trip.json`, with `-v id=<id>`: the Trip, its Participants (each with its Account's id and role), Expenses, every Revision, the changes (who changed what, by Participant), its live Invitations, Reminders and notification subscriptions.
+
+   Both leave out every token hash, the emails of other Accounts and of Invitations, which only a Trip's Admins see, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)). Only the push service is kept.
+
 3. Send the file to the address the request came from. JSON is the machine-readable format portability asks for.
 
 ### Erasure (GDPR Art. 17)
 
-**Deadline:** as for access. The app has no Trip delete, so these steps are the only way to erase one.
+**Deadline:** as for access. The app has no Account or Trip delete, so these steps are the only way to erase one.
 
-1. Check the Trip and the requester with `find.sql`.
-2. Erase it with `erase.sql`. It deletes the Trip and everything stored with it (Participants, Expenses, Revisions, changes, notification subscriptions and Reminders) in one transaction, and says `Erased Trip <id>`. The Accounts that were in it stay. It erases nothing and fails if no Trip has the id, if rows of the Trip would be left, or if any table with a `trip_id` isn't deleted with the Trip through an `ON DELETE CASCADE` foreign key to `trips`.
-3. Tell the requester it's done, and what devices see from then on:
-   - Opening the Trip's address on a device that doesn't hold the Trip shows "You're not in this Trip".
-   - A device that holds the Trip keeps its copy and stops syncing, without saying so. It gets no more Notifications, and changes made on it never sync. These copies are on people's devices, out of the operator's reach: the requester should forget the Trip on their devices, and ask the other Participants to do the same.
-4. Outside the database, container logs hold only warnings, which may quote a query's values. They leave the host's journal and the central log store when those stores' limits drop them. The last 5 [dumps](#dumps) still hold the Trip: it leaves them once 5 more deploys have dumped the database after the erasure, and leaves the copy off the host when that copy is next mirrored. Say so in the answer, and erase the Trip again after restoring a dump.
+#### An Account or an email
 
-**Erasing part of a Trip.** The requester can do part of it in the app, and the change syncs to every device:
+1. Check who is asking (above). Then ask the requester, before anything is erased, to rename their Participant in any Trip where the name should go, and to sign out on each device: signing out sends what the device still holds and clears it. Wait for them to confirm.
+2. Erase with `erase-account.sql`, passing `-v email=<email>`. In one transaction, it deletes the Account, its sessions and their notification subscriptions, and the email's Allowlist entry, and clears the email from any live Invitation, which stays, showing its Trip read-only. In each Trip the Account is in, its Participant stays with its name, Expenses and History, as one without an Account, so the other Participants' Balances still add up. A Trip it owns passes to the Admin who joined it earliest, else the Account that joined it earliest; a Trip with no other Account is erased with everything stored with it. It says what it did, Trip by Trip. It erases nothing and fails if nothing is stored about the email, or if any table with a `trip_id` isn't deleted with the Trip through an `ON DELETE CASCADE` foreign key to `trips`. It also serves an email with no Account (only an Allowlist entry or Invitations).
+3. Tell the requester it's done. A device they didn't sign out of keeps its copy of their Trips until they clear the site's data or uninstall the app: it can no longer sync, and shows that its session ended. The other Accounts in the Trips see the requester's Participant as one without an Account, and the new Owner of a Trip that passed on sees it at their next sync.
+4. Outside the database, see [What stays elsewhere](#what-stays-elsewhere).
+
+#### A whole Trip
+
+Only on its Owner's request (the `owner` in `find.sql`), or for DSA reasons or an authority's order (below). Anyone else erases their own part of it: they rename their Participant and edit Expenses in the app, ask for earlier Revisions to be erased (below), or leave the Trip.
+
+1. Check who is asking (above).
+2. Erase it with `erase.sql`. It deletes the Trip and everything stored with it (Participants, Expenses, Revisions, changes, Invitations, notification subscriptions and Reminders) in one transaction, and says `Erased Trip <id>`. The Accounts that were in it stay. It erases nothing and fails if no Trip has the id, if rows of the Trip would be left, or if any table with a `trip_id` isn't deleted with the Trip through an `ON DELETE CASCADE` foreign key to `trips`.
+3. Tell the requester it's done, and what devices see from then on. A device that holds the Trip finds it gone at its next sync: it deletes the Trip and the changes queued in it, and says on My Trips that its Account is no longer in it, without saying why. Opening the Trip's address shows "You're not in this Trip". A device can't bring it back: it sends a Trip's creation only until the Trip first syncs.
+4. Outside the database, see [What stays elsewhere](#what-stays-elsewhere).
+
+#### Part of a Trip
+
+The requester can do part of it in the app, and the change syncs to every device:
 
 - A Participant's name: rename the Participant. Names are kept nowhere else.
 - An Expense: edit out what must go, or delete it.
 
 Each Expense's earlier Revisions still hold its old values. Erase them with `erase-revisions.sql`, passing `-v expense=<expense id>` from the export. It keeps only the version the Expense is at. A deleted Expense keeps its last state, so edit it before deleting it if that state must go.
 
+#### What stays elsewhere
+
+Container logs hold only what failed, and the server never logs an email, a name, a provider's subject, a session or an Invitation token: an error it didn't expect is logged with a failed query's SQL but not the values it was sent with, and its own warnings say what failed, not whose. Logs leave the host's journal and the central log store when those stores' limits drop them. The last 5 [dumps](#dumps) still hold what was erased: it leaves them once 5 more deploys have dumped the database after the erasure, and leaves the copy off the host when that copy is next mirrored. Say so in the answer, and erase it again after restoring a dump.
+
 ### Other rights
 
-- **Rectification** (Art. 16): every Account in the Trip can correct it in the app. The old values stay in earlier Revisions until `erase-revisions.sql` erases them, as above.
-- **Restriction** (Art. 18) **or objection** (Art. 21): block the Trip (see below) while the request is decided. If the objection holds, erase the Trip.
+- **Rectification** (Art. 16): every Account in the Trip can correct it in the app. An Account's name and email come from its provider and are refreshed at every sign-in, so they are corrected there. The old values stay in earlier Revisions until `erase-revisions.sql` erases them, as above.
+- **Restriction** (Art. 18) **or objection** (Art. 21) about a Trip: block the Trip (see below) while the request is decided. If the objection holds, the requester's own part goes, as in [Part of a Trip](#part-of-a-trip), and the whole Trip only when its Owner asks, as in [A whole Trip](#a-whole-trip). About an Account, there is no block: an objection that holds is met by erasing the Account.
 
 ### Illegal-content notices (DSA Art. 16, 17)
 
@@ -156,7 +182,7 @@ The terms list what a notice must hold and promise that a person, not an automat
 3. **Decide** in a timely, diligent, non-arbitrary and objective manner (Art. 16(6)): is the content illegal, or against the terms' content rules? Act in proportion to it (Art. 14(4)).
 4. **Act** on the whole Trip, the only unit there are steps for. Prefer `block.sql`: no Account reaches the Trip any more, but its data stays, which an authority may ask for. A block can be lifted after a complaint (the command is in the script). Once keeping the data no longer serves a purpose, erase the Trip with `erase.sql`, which finds it blocked or not.
 5. **Tell the notifier** the decision without undue delay, and how to contest it: a complaint to `owe-yeah@osieka.dev`, or the courts (Art. 16(5)).
-6. **Write the statement of reasons** (Art. 17). The law requires it only for affected users whose email address the operator knows (Art. 17(2)). Send it to those, at the latest when the Trip is blocked or erased. Send it to every Account in the Trip too (their emails are in `find.sql`), and keep it with the log. It states (Art. 17(3)):
+6. **Write the statement of reasons** (Art. 17). The law requires it for affected users whose email address the operator knows (Art. 17(2)): every Account in the Trip, whose emails `find.sql` lists. Send it to each of them, at the latest when the Trip is blocked or erased, and keep it with the log. It states (Art. 17(3)):
    - what was done (blocked or erased), and for how long;
    - the facts it rests on, and that it followed a notice (naming the notifier only if strictly necessary);
    - that no automated means were used;
@@ -167,7 +193,7 @@ The terms list what a notice must hold and promise that a person, not an automat
 Also:
 
 - **Threat to life or safety** (Art. 18): information that suggests a criminal offence threatening someone's life or safety goes promptly to the police of the Member State concerned, with all the information available. If it's unclear which Member State is concerned, it goes to Poland's police or to Europol.
-- **Orders from authorities** (Art. 9, 10): act on them, then tell the authority without undue delay what was done and when. Tell the affected users about the order and what was done, wherever there is a way to reach them, such as an address that wrote in about the Trip (Art. 9(5), 10(5)).
+- **Orders from authorities** (Art. 9, 10): act on them, then tell the authority without undue delay what was done and when. Tell the affected users about the order and what was done, wherever there is a way to reach them, such as the emails of the Accounts in the Trip, which `find.sql` lists (Art. 9(5), 10(5)).
 - **No transparency reports:** providers that are micro or small enterprises are exempt (Art. 15(2)).
 
 ### Breaches (GDPR Art. 33, 34)
@@ -175,7 +201,7 @@ Also:
 A breach is personal data lost, changed, disclosed or accessed without authorisation, whether by accident or not. Examples: the database or a dump of it leaks, the host or one of its secrets is compromised, or Cloudflare reports a breach on its side. The 72 hours start when the operator becomes aware of one.
 
 1. **Contain** it: stop what is leaking, and rotate the secrets that may be out. Rotate the VAPID pair only if it leaked, since a new pair cuts off every subscribed device.
-2. **Assess** the risk to people: what data, how many Trips and people, and what could follow. A leaked database exposes Accounts' names and emails, Trip names, Participants' names, what they spent and push subscriptions. It exposes no session token, only the hashes of those 256-bit random tokens.
+2. **Assess** the risk to people: what data, how many Trips and people, and what could follow. A leaked database exposes Accounts' names and emails, the emails on Invitations and the Allowlist, Trip names, Participants' names, what they spent and push subscriptions. It exposes no session or Invitation token, only the hashes of those 256-bit random tokens.
 3. **Notify UODO** without undue delay, and within 72 hours of becoming aware, unless the breach is unlikely to result in a risk to people (Art. 33(1)). A later notification gives the reasons for the delay. Use UODO's online breach form. It states what happened, what data, roughly how many people and records, the likely consequences, what was done, and a contact (Art. 33(3)). What isn't known yet can follow in phases (Art. 33(4)).
-4. **Tell the people affected** without undue delay when the risk is high (Art. 34(1)). Say in plain words what happened, the likely consequences, what was done and whom to contact. There is no way to reach them, so this is a public notice where they'll see it, such as in the app (Art. 34(3)(c)).
+4. **Tell the people affected** without undue delay when the risk is high (Art. 34(1)). Say in plain words what happened, the likely consequences, what was done and whom to contact. Email the Accounts affected, and the emails on Invitations and the Allowlist. Participants with neither have no way to be reached, so tell them by a public notice where they'll see it, such as in the app (Art. 34(3)(c)).
 5. **Record** every breach, notified or not: the facts, its effects, what was done, and, if it wasn't notified, why not (Art. 33(5)). Keep the record with the Art. 30 record.

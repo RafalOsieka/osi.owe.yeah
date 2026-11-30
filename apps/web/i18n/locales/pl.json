@@ -738,12 +738,13 @@
   "legal": {
     "title": "Informacje prawne",
     "privacyLink": "polityka prywatności",
+    "termsLink": "regulamin",
     "contents": "Na tej stronie",
     "backToContents": "Wróć do spisu treści"
   },
   "privacy": {
     "title": "Polityka prywatności",
-    "updated": "Ostatnia aktualizacja: 11 listopada 2026 r.",
+    "updated": "Ostatnia aktualizacja: 30 listopada 2026 r.",
     "intro": "Owe Yeah zapisuje, ile kilka osób wydaje wspólnie, i wylicza, kto komu ile oddaje. Tu opisujemy, jakie dane osobowe przetwarza, po co, jak długo i jakie masz prawa. To środowisko testowe: nie wpisuj niczego wrażliwego.",
     "controller": {
       "title": "Kto odpowiada za dane",
@@ -752,27 +753,37 @@
     },
     "data": {
       "title": "Jakie dane przetwarzamy",
-      "intro": "Nie ma kont: Owe Yeah nigdy nie pyta o adres e-mail, numer telefonu ani hasło. Przetwarza:",
-      "trips": "Podróże: ich nazwę i walutę podróży, imiona ich uczestników, ich wydatki i spłaty (tytuły, kwoty, daty i godziny, kto płacił i jak każdy jest podzielony) oraz każdą wersję każdego wydatku.",
-      "device": "Losowy identyfikator, który każde urządzenie nadaje sobie samo, oraz to, którym uczestnikiem jesteś na tym urządzeniu. Oba są wysyłane z każdą Twoją zmianą, żeby podróż pokazywała, kto co zmienił.",
-      "notifications": "Jeśli włączysz powiadomienia: subskrypcję powiadomień Twojej przeglądarki (jej adres w usłudze powiadomień przeglądarki i klucze, którymi szyfrowane są wiadomości dla niej) oraz to, którym uczestnikiem jesteś.",
+      "intro": "Owe Yeah przetwarza:",
+      "account": "Twoje konto, gdy wejdziesz przez Google albo Microsoft: identyfikator, który nadaje Ci dostawca konta, potwierdzony przez niego adres e-mail, imię, które podaje, oraz to, kiedy konto zostało założone i kiedy ostatnio na nie wchodzono. Dla każdego urządzenia, na którym wchodzisz, sesję: kiedy się zaczęła, kiedy była ostatnio używana i kiedy wygasa.",
+      "trips": "Podróże: ich nazwę i walutę podróży, imiona ich uczestników, to, którzy z nich mają konto i które konto jest którym uczestnikiem, kto jest właścicielem i administratorami, wydatki i spłaty (tytuły, kwoty, daty i godziny, kto płacił i jak każdy jest podzielony) oraz każdą wersję każdego wydatku, z uczestnikiem, który ją wprowadził.",
+      "invitations": "Zaproszenia: uczestnika, dla którego jest każde z nich, adres e-mail, który podał w nim administrator, jeśli go podał, oraz to, kiedy zostało utworzone.",
+      "allowlist": "Listę dopuszczonych: adresy e-mail, z którymi można założyć konto, dopóki to jest środowisko testowe, oraz to, kiedy każdy z nich został dodany.",
+      "notifications": "Jeśli włączysz powiadomienia: subskrypcję powiadomień Twojej przeglądarki (jej adres w usłudze powiadomień przeglądarki i klucze, którymi szyfrowane są wiadomości dla niej) wraz z podróżą i sesją, do których należy.",
       "reminders": "Kiedy jeden uczestnik ostatnio wysłał przypomnienie drugiemu.",
       "ip": "Twój adres IP, który niesie każde zapytanie do serwera.",
       "none": "Nie ma analityki, reklam ani profilowania, a żadna decyzja w Twojej sprawie nie zapada automatycznie."
     },
     "namedByOthers": {
-      "title": "Jeśli ktoś inny dodał Cię do podróży",
-      "body": "Uczestników zwykle dodaje ktoś inny z podróży, a oni sami mogą nigdy nie otworzyć aplikacji. Wtedy Twoje imię oraz wydatki i spłaty, w których bierzesz udział, pochodzą od pozostałych uczestników tej podróży. Nic więcej o Tobie nie wiemy i nie mamy jak się z Tobą skontaktować, dlatego informujemy Cię tą publiczną polityką (art. 14 ust. 5 lit. b RODO)."
+      "title": "Jeśli ktoś inny Cię dodał",
+      "participant": "Uczestników zwykle dodaje do podróży ktoś inny z niej, a oni sami mogą nigdy nie otworzyć aplikacji. Wtedy Twoje imię oraz wydatki i spłaty, w których bierzesz udział, pochodzą od pozostałych uczestników tej podróży.",
+      "invitation": "Administrator podróży może podać Twój adres e-mail w zaproszeniu dla Twojego uczestnika, żeby umożliwić Ci dołączenie do podróży przez wejście z tym adresem. Nie służy on do niczego innego: aplikacja nigdy nie wysyła Ci e-maili, a widzą go tylko administratorzy podróży. Otwarcie linku z zaproszeniem niczego o Tobie nie zapisuje.",
+      "allowlist": "Możemy dodać Twój adres e-mail do listy dopuszczonych, żeby umożliwić Ci założenie z nim konta.",
+      "notice": "Możemy nie mieć innego sposobu, żeby się z Tobą skontaktować, dlatego informujemy Cię tą publiczną polityką (art. 14 ust. 5 lit. b RODO)."
     },
     "purposes": {
       "title": "Po co i na jakiej podstawie",
-      "sync": "Żeby przechowywać podróże i synchronizować je między urządzeniami osób, które je współdzielą, wyliczać salda oraz wysyłać powiadomienia i przypomnienia, o które proszą. Podstawą jest prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO): uczestników, którzy chcą prowadzić jeden wspólny zapis swoich wydatków, i nasz, w udostępnianiu im go.",
+      "account": "Żeby założyć Ci konto i wpuszczać Cię na nie z Twoich urządzeń, tak by Twoje podróże były z Tobą, a każdą podróż widziały tylko konta, które w niej są, oraz żeby wysyłać powiadomienia, które włączysz. Podstawą jest umowa, którą zawierasz, zakładając konto (art. 6 ust. 1 lit. b RODO, zobacz {terms}).",
+      "sync": "Żeby przechowywać podróże i synchronizować je między urządzeniami kont, które w nich są, wyliczać salda oraz wysyłać przypomnienia, o które proszą. Podstawą jest prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO): uczestników, którzy chcą prowadzić jeden wspólny zapis swoich wydatków, i nasz, w udostępnianiu im go.",
+      "invitations": "Żeby administrator mógł zaprosić kogoś jako uczestnika, podając jego adres e-mail, a to środowisko testowe było dostępne, dzięki liście dopuszczonych, tylko dla osób, które wpuściliśmy. Podstawą jest prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO): administratora, który chce zaprosić osoby ze swojej podróży, i nasz, w testowaniu aplikacji z osobami, które wybraliśmy.",
       "security": "Żeby usługa była bezpieczna i dostępna: serwer ogranicza, ile zapytań może wysłać jeden adres IP, a Cloudflare chroni go przed atakami. Podstawą jest nasz prawnie uzasadniony interes w bezpieczeństwie usługi (art. 6 ust. 1 lit. f RODO).",
-      "voluntary": "Podanie danych jest dobrowolne, ale bez imion i wydatków nie ma czego współdzielić."
+      "voluntary": "Podanie danych jest dobrowolne, ale do korzystania z Owe Yeah potrzebujesz konta, a bez imion i wydatków nie ma czego współdzielić."
     },
     "recipients": {
       "title": "Kto jeszcze je widzi",
-      "tripLink": "Każdy, kto ma link do podróży, widzi wszystko w tej podróży i może to zmienić. Udostępniaj go tylko osobom z podróży.",
+      "people": "Każdy w podróży widzi wszystko, co w niej jest, i to, którzy jej uczestnicy mają konto, ale nie widzi cudzych adresów e-mail. Adres e-mail z zaproszenia widzą tylko administratorzy podróży. Kto ma link z zaproszeniem, widzi podróż tylko do odczytu, jako uczestnik, dla którego jest zaproszenie, dopóki ono działa.",
+      "providers": "Żeby Cię wpuścić, Google albo Microsoft, zależnie od tego, który wybierzesz, przekazuje nam swój identyfikator dla Ciebie, potwierdzony adres e-mail i Twoje imię: nigdy Twoje hasło, zdjęcie ani dostęp do czegokolwiek innego na Twoim koncie u niego. Są niezależnymi administratorami danych, a nie naszymi podmiotami przetwarzającymi: wybrany dostawca dowiaduje się, że wchodzisz do Owe Yeah, i przetwarza to, także poza Europejskim Obszarem Gospodarczym, na własnych zasadach ({google}, {microsoft}).",
+      "google": "Polityka prywatności Google",
+      "microsoft": "Oświadczenie Microsoft dotyczące prywatności",
       "cloudflare": "Cloudflare, Inc. przekazuje każde zapytanie do serwera, więc widzi Twój adres IP i to, co wysyła aplikacja, łącznie z zawartością podróży. Działa jako nasz podmiot przetwarzający na podstawie swojej {dpa}. Gdy Cloudflare przekazuje dane do Stanów Zjednoczonych, opiera się na ramach ochrony danych UE–USA (EU–US Data Privacy Framework), a awaryjnie na standardowych klauzulach umownych.",
       "dpa": "umowy powierzenia przetwarzania danych",
       "push": "Jeśli włączysz powiadomienia, dostarcza je usługa powiadomień Twojej przeglądarki (na przykład Google dla Chrome, Mozilla dla Firefoksa, Apple dla Safari, Microsoft dla Edge), którą wybiera przeglądarka, nie my. Wiadomości są szyfrowane dla Twojej przeglądarki: usługa widzi, dokąd i kiedy idzie wiadomość, ale nie jej treść. Może działać poza Europejskim Obszarem Gospodarczym.",
@@ -780,27 +791,34 @@
     },
     "retention": {
       "title": "Jak długo je przechowujemy",
-      "test": "To środowisko testowe: jego dane mogą zostać usunięte w dowolnej chwili bez uprzedzenia, a cała testowa baza danych jest czyszczona co najmniej raz na 12 miesięcy. Do tego czasu podróże są przechowywane z każdą wersją.",
+      "test": "To środowisko testowe: jego dane mogą zostać usunięte w dowolnej chwili bez uprzedzenia, a cała testowa baza danych jest czyszczona co najmniej raz na 12 miesięcy. Do tego czasu konto przechowujemy, dopóki nie poprosisz o jego usunięcie, a podróże z każdą wersją.",
+      "sessions": "Sesja kończy się, gdy wyjdziesz z konta na jej urządzeniu albo 180 dni po ostatniej synchronizacji tego urządzenia, i jest usuwana w ciągu doby, razem ze swoimi subskrypcjami powiadomień.",
+      "invitations": "Zaproszenie usuwamy razem z adresem e-mail, gdy przestaje działać: gdy zostanie cofnięte albo jego link wymieniony, gdy ktoś przez nie dołączy albo gdy jego uczestnik zostanie usunięty. Odrzucenie zaproszenia usuwa z niego Twój adres. Adres e-mail zostaje na liście dopuszczonych, dopóki nie poprosisz o jego usunięcie.",
       "backups": "Przed każdą aktualizacją aplikacji serwer kopiuje swoją bazę danych. Przechowujemy 5 ostatnich kopii, a dane usunięte z bazy zostają w nich, dopóki nie zastąpią ich nowsze kopie.",
-      "notifications": "Subskrypcję powiadomień usuwamy, gdy wyłączysz powiadomienia, zapomnisz podróż albo usługa powiadomień przeglądarki zgłosi, że subskrypcja już nie istnieje.",
+      "notifications": "Subskrypcję powiadomień usuwamy, gdy wyłączysz powiadomienia, skończy się jej sesja, opuścisz podróż albo ktoś Cię z niej usunie, albo gdy usługa powiadomień przeglądarki zgłosi, że subskrypcja już nie istnieje.",
       "ip": "Adresy IP do ograniczania zapytań serwer trzyma tylko w pamięci, przez kilka minut. Cloudflare przechowuje swoje logi zgodnie z własnymi zasadami.",
-      "device": "Na Twoim urządzeniu podróż zostaje, dopóki jej nie zapomnisz, nie wyczyścisz danych strony albo nie odinstalujesz aplikacji."
+      "logs": "Serwer zapisuje w logach tylko to, co się nie udało, i nigdy adresu e-mail, imienia, identyfikatora nadanego przez dostawcę konta, sesji ani linku z zaproszeniem.",
+      "device": "Na Twoim urządzeniu Twoje podróże zostają, dopóki nie wyjdziesz z konta, nie opuścisz ich albo w nich nie przestaniesz być, nie wyczyścisz danych strony albo nie odinstalujesz aplikacji."
     },
     "rights": {
       "title": "Twoje prawa",
       "list": "Masz prawo dostępu do swoich danych i otrzymania ich kopii, ich sprostowania lub usunięcia, ograniczenia ich przetwarzania, wniesienia sprzeciwu (art. 21 RODO) oraz przenoszenia danych.",
-      "how": "Nie ma kont, więc podróż znajdujemy tylko po jej linku do podróży. Napisz na {email}, wyślij link do podróży i napisz, czego chcesz: posiadanie linku pokazuje, że możesz pytać o tę podróż. Odpowiadamy w ciągu miesiąca.",
-      "noLink": "Jeśli ktoś dodał Cię do podróży, ale nie masz jej linku, poproś o niego kogoś z podróży: bez niego możemy nie być w stanie znaleźć Twoich danych (art. 11 RODO).",
-      "inApp": "Wydatki możesz samodzielnie zmieniać i usuwać w aplikacji, ale każda wersja zostaje: żeby ją usunąć, napisz do nas.",
+      "how": "Napisz na {email} z adresu e-mail swojego konta i napisz, czego chcesz: prośbę dotyczącą konta albo adresu e-mail spełniamy tylko wtedy, gdy przyszła z tego adresu. Prośba dotycząca podróży przychodzi z konta, które w niej jest, albo zawiera link z działającym zaproszeniem do niej. Odpowiadamy w ciągu miesiąca.",
+      "noAccount": "Jeśli ktoś dodał Cię do podróży, ale nie masz w niej konta, poproś któregoś z jej administratorów o zaproszenie: dopóki zaproszenie nie wskaże, że jesteś tym uczestnikiem, możemy nie być w stanie znaleźć Twoich danych (art. 11 RODO).",
+      "erasure": "Usunięcie konta usuwa też jego sesje, subskrypcje powiadomień i adres z listy dopuszczonych, a Twój adres e-mail znika z zaproszeń. Twoi uczestnicy zostają w swoich podróżach, z imionami i wydatkami, jako uczestnicy bez konta, tak jak po opuszczeniu podróży, żeby salda pozostałych nadal się zgadzały: najpierw zmień swoje imię tam, gdzie chcesz. Podróż, której jesteś właścicielem, przechodzi na administratora, który dołączył do niej najwcześniej, a bez niego na konto, które dołączyło najwcześniej; podróż bez innego konta zostaje usunięta razem z Twoim. Całą podróż usuwamy tylko na prośbę jej właściciela albo gdy wymaga tego jej treść lub nakaz organu (zobacz {terms}).",
+      "inApp": "W aplikacji możesz zmienić swoje imię, zmieniać i usuwać wydatki oraz opuścić podróż, ale każda wersja zostaje: żeby usunąć wcześniejsze, napisz do nas.",
       "complaint": "Możesz złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa, {uodo}) albo do organu ochrony danych tam, gdzie mieszkasz lub pracujesz."
     },
     "storage": {
       "title": "Co aplikacja zapisuje na Twoim urządzeniu",
-      "intro": "Owe Yeah nie ustawia plików cookie i nie używa analityki. Zapisuje na Twoim urządzeniu tylko to, czego potrzebuje do działania, więc nie prosi o zgodę:",
-      "indexedDb": "IndexedDB: podróże na tym urządzeniu z ich linkami do podróży, to, którym uczestnikiem jesteś w każdej z nich, jeszcze niezsynchronizowane zmiany i kursy walut, żeby aplikacja działała offline.",
-      "localStorage": "Pamięć lokalna (local storage): tryb jasny lub ciemny, jeśli go wybierzesz, to, że odrzucono propozycję instalacji aplikacji, oraz to, czy ten serwer jest środowiskiem testowym.",
+      "intro": "Owe Yeah nie używa analityki. Ustawia tylko pliki cookie, których wymaga wejście na konto, i zapisuje na Twoim urządzeniu tylko to, czego potrzebuje do działania, więc nie prosi o zgodę:",
+      "sessionCookie": "Plik cookie sesji, __Host-owe-yeah-session: losowy identyfikator, dzięki któremu to urządzenie pozostaje na Twoim koncie. Jest ważny do 180 dni po ostatniej synchronizacji urządzenia, a wyjście z konta go usuwa.",
+      "signInCookie": "Plik cookie wejścia, __Host-owe-yeah-sign-in: to, czym sprawdzamy rozpoczęte wejście, gdy jesteś u dostawcy konta. Jest ważny 10 minut i usuwany, gdy wrócisz.",
+      "indexedDb": "IndexedDB: konto, na które weszło to urządzenie (jego identyfikator, imię i adres e-mail), jego podróże z kursami walut, jeszcze niezsynchronizowane zmiany oraz komunikaty na ekranie Moje podróże, żeby aplikacja działała offline.",
+      "localStorage": "Pamięć lokalna (local storage): tryb jasny lub ciemny, jeśli go wybierzesz; to, czy to urządzenie jest na koncie i których dostawców kont oferuje serwer, żeby aplikacja otwierała się offline; to, że odrzucono propozycję instalacji aplikacji; oraz to, czy ten serwer jest środowiskiem testowym.",
+      "sessionStorage": "Pamięć sesji (session storage), tylko w tej karcie: strona, z której zaczęło się wejście, dopóki nie wrócisz, oraz zaproszenie, przez które widzisz podróż tylko do odczytu, z jego linkiem, dopóki nie zamkniesz karty.",
       "serviceWorker": "Service worker i jego pamięć podręczna: pliki samej aplikacji, żeby otwierała się offline, oraz kod, który pokazuje powiadomienia.",
-      "remove": "Żeby usunąć podróż z tego urządzenia, zapomnij ją na jej karcie Podróż. Żeby usunąć wszystko, wyczyść dane tej strony w ustawieniach przeglądarki albo odinstaluj aplikację."
+      "remove": "Żeby usunąć z tego urządzenia swoje podróże i konto, wyjdź z konta na stronie Twoje konto. Żeby usunąć wszystko, wyczyść dane tej strony w ustawieniach przeglądarki albo odinstaluj aplikację."
     },
     "changes": {
       "title": "Zmiany",
@@ -809,8 +827,8 @@
   },
   "terms": {
     "title": "Regulamin",
-    "updated": "Ostatnia aktualizacja: 4 listopada 2026 r.",
-    "intro": "Ten regulamin określa zasady korzystania z Owe Yeah pod tym adresem, usługi świadczonej drogą elektroniczną. Przeczytaj go, zanim utworzysz podróż albo do niej dołączysz. To środowisko testowe: nie wpisuj niczego wrażliwego.",
+    "updated": "Ostatnia aktualizacja: 30 listopada 2026 r.",
+    "intro": "Ten regulamin określa zasady korzystania z Owe Yeah pod tym adresem, usługi świadczonej drogą elektroniczną. Przeczytaj go, zanim założysz konto. To środowisko testowe: nie wpisuj niczego wrażliwego.",
     "provider": {
       "title": "Kto świadczy usługę",
       "who": "Usługę świadczy {name} ({business}), przedsiębiorca wpisany do Centralnej Ewidencji i Informacji o Działalności Gospodarczej (CEIDG), NIP {nip}.",
@@ -821,24 +839,25 @@
       "title": "Usługa",
       "intro": "Owe Yeah zapisuje, ile kilka osób wydaje wspólnie, i wylicza, kto komu ile oddaje. Pozwala:",
       "trips": "tworzyć podróże, dodawać ich uczestników oraz zapisywać wydatki i spłaty, w walucie podróży albo w innej;",
-      "share": "udostępniać podróż linkiem do podróży i synchronizować ją między urządzeniami wszystkich, którzy go mają;",
+      "share": "zapraszać osoby do podróży zaproszeniem i synchronizować ją między urządzeniami wszystkich, którzy w niej są;",
       "balances": "widzieć salda wszystkich i sugerowane spłaty, które je wyrównują;",
       "notifications": "dostawać powiadomienia o zmianach wprowadzonych przez innych uczestników i wysyłać przypomnienia;",
       "offline": "korzystać z aplikacji offline i zainstalować ją jak zwykłą aplikację.",
-      "free": "Usługa jest bezpłatna. Nie ma kont: każdy, kto ma link do podróży, widzi wszystko w tej podróży i może to zmienić."
+      "free": "Usługa jest bezpłatna. Korzystasz z niej przez konto, wchodząc przez Google albo osobiste konto Microsoft: podróż widzą i zmieniają tylko konta, które w niej są, a jej osobami opiekują się jej właściciel i administratorzy."
     },
     "requirements": {
       "title": "Wymagania techniczne",
       "intro": "Do korzystania z Owe Yeah potrzebujesz:",
       "browser": "aktualnej wersji przeglądarki, takiej jak Chrome, Edge, Firefox czy Safari, z włączonym JavaScriptem i zgodą na zapisywanie danych stron;",
+      "account": "konta Google albo osobistego konta Microsoft (np. outlook.com), przez które wejdziesz;",
       "connection": "połączenia z internetem przy pierwszym otwarciu i do synchronizacji; potem aplikacja działa też offline;",
       "notifications": "do powiadomień: przeglądarki obsługującej powiadomienia push, a na iPhonie i iPadzie aplikacji dodanej do ekranu początkowego.",
-      "cookies": "Owe Yeah nie ustawia plików cookie. Co zapisuje na Twoim urządzeniu, opisuje {privacy}."
+      "cookies": "Owe Yeah ustawia tylko pliki cookie, których wymaga wejście na konto. Jakie to pliki i co zapisuje na Twoim urządzeniu, opisuje {privacy}."
     },
     "agreement": {
       "title": "Zawarcie i rozwiązanie umowy",
-      "start": "Umowa o świadczenie usługi zostaje zawarta na czas nieokreślony, gdy po raz pierwszy tworzysz podróż albo otwierasz link do podróży.",
-      "endYou": "Możesz ją rozwiązać w każdej chwili, bez podawania przyczyny: przestań korzystać z Owe Yeah i zapomnij swoje podróże na urządzeniu. Jak usunąć swoje dane z serwera, opisuje {privacy}.",
+      "start": "Umowa o świadczenie usługi zostaje zawarta na czas nieokreślony, gdy zakładasz konto, wchodząc po raz pierwszy.",
+      "endYou": "Możesz ją rozwiązać w każdej chwili, bez podawania przyczyny, prosząc o usunięcie swojego konta: napisz na {email} z adresu e-mail swojego konta. Co usunięcie usuwa, a co zostaje, opisuje {privacy}.",
       "endUs": "Ponieważ to środowisko testowe, możemy w każdej chwili przestać świadczyć usługę; gdy to możliwe, uprzedzamy o tym w aplikacji. Możemy też zablokować dostęp do podróży, której treść narusza prawo albo ten regulamin (zobacz niżej)."
     },
     "content": {
@@ -847,20 +866,20 @@
       "unlawful": "treści o charakterze bezprawnym ani naruszających prawa innych osób, na przykład ich dobra osobiste lub prywatność;",
       "offensive": "obelg, gróźb ani mowy nienawiści, również w imionach i tytułach;",
       "sensitive": "szczególnych kategorii danych osobowych (o zdrowiu, przekonaniach, życiu seksualnym i podobnych) ani numerów dokumentów tożsamości czy kart płatniczych;",
-      "misuse": "niczego, co zakłóca działanie usługi: nie próbuj się do niej włamać ani jej przeciążyć i nie otwieraj podróży, do których nikt nie dał Ci linku do podróży.",
+      "misuse": "niczego, co zakłóca działanie usługi: nie próbuj się do niej włamać ani jej przeciążyć i nie próbuj dostać się do podróży, do których nikt Cię nie zaprosił.",
       "others": "Dodawaj do podróży tylko osoby, które biorą w niej udział."
     },
     "moderation": {
       "title": "Jak egzekwujemy zasady",
       "notMonitored": "Nie czytamy ani nie monitorujemy podróży i nie moderujemy ich żadnymi automatycznymi narzędziami. Działamy na podstawie zgłoszeń nielegalnych treści (niżej), nakazów organów i tego, czego dowiemy się w inny sposób.",
       "actions": "Jeśli po sprawdzeniu przez człowieka uznamy, że treść jest nielegalna albo narusza ten regulamin, możemy ją usunąć albo zablokować dostęp do podróży, w której się znajduje. Działamy starannie, obiektywnie i proporcjonalnie, z należytym uwzględnieniem praw wszystkich zainteresowanych, w tym wolności wypowiedzi.",
-      "reasons": "Nie mamy jak skontaktować się z osobami z podróży, więc nie możemy sami powiadomić ich o decyzji. Kto napisze na {email} i poda link do podróży, dostanie uzasadnienie decyzji w sprawie tej podróży i może ją zakwestionować reklamacją (niżej) albo w sądzie."
+      "reasons": "Uzasadnienie decyzji w sprawie podróży wysyłamy każdemu kontu, które w niej jest, na jego adres e-mail. Decyzję można zakwestionować reklamacją (niżej) albo w sądzie."
     },
     "report": {
       "title": "Zgłaszanie nielegalnych treści",
       "how": "Jeśli uważasz, że coś w Owe Yeah jest nielegalne, zgłoś to na {email}. Zgłoszenie powinno zawierać:",
       "reasons": "wystarczająco uzasadnione wyjaśnienie, dlaczego uważasz tę treść za nielegalną;",
-      "location": "dokładne wskazanie, gdzie ona jest: link do podróży i który wydatek, spłata albo uczestnik (tytuł lub imię oraz data);",
+      "location": "dokładne wskazanie, gdzie ona jest: adres podróży i który wydatek, spłata albo uczestnik (tytuł lub imię oraz data);",
       "contact": "Twoje imię i nazwisko oraz adres e-mail, chyba że treść dotyczy niegodziwego traktowania lub wykorzystywania seksualnego dzieci (art. 3–7 dyrektywy 2011/93/UE);",
       "goodFaith": "oświadczenie, że w dobrej wierze uważasz zawarte w nim informacje i twierdzenia za prawidłowe i kompletne.",
       "after": "Potwierdzamy otrzymanie zgłoszenia, rozpatrujemy je bez zbędnej zwłoki i informujemy Cię o decyzji oraz o tym, jak możesz ją zakwestionować. Zgłoszeń nie przetwarzamy ani nie rozstrzygamy automatycznie."
@@ -873,7 +892,7 @@
     },
     "complaints": {
       "title": "Reklamacje",
-      "how": "Jeśli Owe Yeah nie działa tak, jak opisuje ten regulamin, albo nie zgadzasz się z naszą decyzją w sprawie treści, napisz na {email}. Opisz, co się stało i kiedy oraz czego oczekujesz, a jeśli sprawa dotyczy podróży, podaj jej link do podróży.",
+      "how": "Jeśli Owe Yeah nie działa tak, jak opisuje ten regulamin, albo nie zgadzasz się z naszą decyzją w sprawie treści, napisz na {email}. Opisz, co się stało i kiedy oraz czego oczekujesz, a jeśli sprawa dotyczy podróży, podaj jej adres.",
       "answer": "Odpowiadamy w ciągu 14 dni na adres e-mail, z którego napisano."
     },
     "test": {

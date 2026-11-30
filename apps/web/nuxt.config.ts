@@ -184,14 +184,15 @@ export default defineNuxtConfig({
     prerender: { routes: ['/'] },
   },
   hooks: {
-    // A sign-in the rate limiter stops returns to the page it started from, which says so
-    // (`server/error/sign-in-rate-limited.ts`): its handler comes before Nuxt's own, which
-    // answers every other error.
+    // Error handlers of the app's own come before Nuxt's, which logs an unhandled error and
+    // answers every other: one takes a failed query's values out of the error first
+    // (`server/error/without-query-values.ts`), and a sign-in the rate limiter stops returns to
+    // the page it started from, which says so (`server/error/sign-in-rate-limited.ts`).
     'nitro:config'(config) {
-      const signInRateLimited = fileURLToPath(
-        new URL('./server/error/sign-in-rate-limited.ts', import.meta.url),
+      const own = ['without-query-values', 'sign-in-rate-limited'].map((handler) =>
+        fileURLToPath(new URL(`./server/error/${handler}.ts`, import.meta.url)),
       );
-      config.errorHandler = [signInRateLimited, ...[config.errorHandler ?? []].flat()];
+      config.errorHandler = [...own, ...[config.errorHandler ?? []].flat()];
     },
   },
   devtools: { enabled: true },
