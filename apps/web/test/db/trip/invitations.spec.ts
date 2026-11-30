@@ -174,6 +174,35 @@ describeDb('Invitations', () => {
     expect(await invitations.open(created.id, created.token)).toMatchObject({ you: kasia });
   });
 
+  it('shows the whole Trip read-only to whoever holds the link, as its Participant, without emails', async () => {
+    const { trip, anias, ania, kasia, ferry } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+
+    const seen = await invitations.readOnly(created.id, created.token);
+    expect(seen).toEqual({ tripId: trip.id, you: kasia.id });
+    // The Trip as its Accounts pull it, with the Invitation's Participant as you.
+    const asKasia = await sync.pull(seen!.tripId, seen!.you);
+    expect(asKasia.you).toBe(kasia.id);
+    expect(asKasia.trip).toEqual((await sync.pull(trip.id, ania.id)).trip);
+    expect(asKasia.trip?.expenses).toMatchObject([{ id: ferry.id, mainPayerId: kasia.id }]);
+    expect(JSON.stringify(asKasia)).not.toContain('@');
+
+    // Joined, the link shows nothing more, as it shows nothing for any Invitation that died.
+    await invitations.join(created.id, created.token, await accountWith(email));
+    expect(await invitations.readOnly(created.id, created.token)).toBeNull();
+    const linkOnly = await invite(trip.id, ania.id, {
+      participant: someoneNew(participant('Bartek')),
+      email: null,
+    });
+    expect(await invitations.readOnly(linkOnly.id, linkOnly.token)).toMatchObject({
+      tripId: trip.id,
+    });
+    await invitations.revoke(trip.id, ania.id, linkOnly.id);
+    expect(await invitations.readOnly(linkOnly.id, linkOnly.token)).toBeNull();
+    expect((await pulled(trip.id, anias)).you).toBe(ania.id);
+  });
+
   it('lets only an Admin invite, and only a Participant of the Trip without an Account', async () => {
     const { trip, anias, ania, kasia } = await croatia();
     const ola = participant('Ola');
@@ -329,9 +358,12 @@ describeDb('Invitations', () => {
     expect(await invitations.open(created.id, 'a'.repeat(43))).toBeNull();
     expect(await invitations.open(uuidv7(), created.token)).toBeNull();
     expect(await invitations.open('not-an-id', created.token)).toBeNull();
+    expect(await invitations.readOnly(created.id, 'a'.repeat(43))).toBeNull();
+    expect(await invitations.readOnly('not-an-id', created.token)).toBeNull();
 
     await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, trip.id));
     expect(await invitations.open(created.id, created.token)).toBeNull();
+    expect(await invitations.readOnly(created.id, created.token)).toBeNull();
     expect(await invitations.join(created.id, created.token, kasias)).toBeNull();
   });
 });

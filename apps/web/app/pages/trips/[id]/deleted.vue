@@ -6,10 +6,11 @@ import { toExpense, type LocalExpense } from '~/sync/local-trip';
 // deleted first (deletions not synced yet on top), each with its total on the right like every
 // list, who deleted it and when, and Restore. Nothing removes them for good, so the page says
 // they stay until restored. Restoring saves the Expense again, on top of its deletion, so it can cause a
-// Conflict; one in Conflict opens the Conflict screen, and one not synced yet is marked.
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// Conflict; one in Conflict opens the Conflict screen, and one not synced yet is marked. Seen
+// read-only, there is no Restore.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, everyone, saveExpense } = useOpenTrip();
+const { trip, you, everyone, saveExpense, readOnly } = useOpenTrip();
 const { t, locale } = useI18n();
 const toast = useToast();
 
@@ -97,6 +98,7 @@ useHead({ title: () => t('deleted.title') });
               {{ row.deleted }}
             </span>
             <UButton
+              v-if="!readOnly"
               variant="soft"
               :label="$t('deleted.restore')"
               :aria-label="$t('deleted.restoreTitle', { title: row.expense.title })"

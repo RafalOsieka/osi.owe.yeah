@@ -14,10 +14,11 @@ import type { FormError } from '@nuxt/ui';
 // and Revoke Invitation (the red confirm), or Invite when they have none. It is online only:
 // offline it says the details need a connection instead. Last, on its own, Remove from Trip for
 // someone without an Account, which queues offline too and is refused while an Expense
-// references them. A Participant the Trip no longer has leaves for the People page.
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// references them. A Participant the Trip no longer has leaves for the People page. Seen
+// read-only, the page only says who they are.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, addParticipant, removeParticipant } = useOpenTrip();
+const { trip, you, addParticipant, removeParticipant, readOnly } = useOpenTrip();
 const invitations = useTripInvitations();
 const { admin, online, failed } = invitations;
 const route = useRoute();
@@ -155,7 +156,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </p>
       </div>
 
-      <div class="card p-4">
+      <div v-if="!readOnly" class="card p-4">
         <ParticipantNameForm
           :name="person.name"
           :label="$t('people.nameInTrip')"
@@ -243,7 +244,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       </section>
 
       <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
-      <div v-if="!hasAccount" class="card mt-7 overflow-hidden">
+      <div v-if="!hasAccount && !readOnly" class="card mt-7 overflow-hidden">
         <button type="button" :class="row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />

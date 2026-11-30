@@ -11,10 +11,11 @@ import { toExpense } from '~/sync/local-trip';
 // opens the Conflict screen, Edit stepping back meanwhile; a rejected change is fixed with Edit
 // or discarded, and one the server couldn't read is saved again from Edit or discarded. Edit
 // opens the Expense form. Delete moves it to Recently deleted, with Undo
-// for a moment. Should the Expense go (deleted, or a discarded new one), so does the page.
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// for a moment. Should the Expense go (deleted, or a discarded new one), so does the page. Seen
+// read-only, there is neither Edit nor Delete, only its History.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, everyone, discardChanges, deleteExpense, saveExpense } = useOpenTrip();
+const { trip, you, everyone, discardChanges, deleteExpense, saveExpense, readOnly } = useOpenTrip();
 const { t, locale } = useI18n();
 const toast = useToast();
 const route = useRoute();
@@ -125,7 +126,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
 
 <template>
   <NuxtLayout name="form" :title="expense?.title ?? ''" :parent="tripPage" title-hidden>
-    <template v-if="expense" #actions>
+    <template v-if="expense && !readOnly" #actions>
       <UButton
         :color="conflict ? 'neutral' : 'primary'"
         :variant="conflict ? 'ghost' : 'soft'"
@@ -160,6 +161,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </NuxtLink>
         <button
+          v-if="!readOnly"
           type="button"
           class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-3 text-start text-error transition-colors hover:bg-error/5"
           @click="remove"

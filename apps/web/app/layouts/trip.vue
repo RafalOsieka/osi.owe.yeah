@@ -6,9 +6,11 @@
 // to tell (`TripNotices`) above the tab, the tab bar at the bottom and an optional `#action`
 // floating just above it. Pulling a tab down syncs the Trip. While the session is expired
 // (#317 B-14), the sync status is an amber cloud with an alert, its popover says the device's
-// changes wait for signing in again, and a strip under the header says so too. Only for pages
-// under `pages/trips/[id].vue`, which provides the open Trip.
-const { trip, you, unsynced, lastFailure, sync } = useOpenTrip();
+// changes wait for signing in again, and a strip under the header says so too. Seen read-only
+// through an Invitation (#317 A-05), there is no sync status, a card on top of every tab says
+// so (`ReadOnlyCard`), and back returns to the Invitation's page. Only for pages under
+// `pages/trips/[id].vue`, which provides the open Trip.
+const { trip, you, unsynced, lastFailure, sync, readOnly } = useOpenTrip();
 const { expired, waiting, sheetOpen } = useExpiredSession();
 const { t } = useI18n();
 const back = useBack();
@@ -46,8 +48,8 @@ const tabs = computed(() => {
         icon="i-lucide-chevron-left"
         color="neutral"
         variant="ghost"
-        :aria-label="$t('trip.backToMyTrips')"
-        @click="back('/')"
+        :aria-label="readOnly ? $t('readOnly.back') : $t('trip.backToMyTrips')"
+        @click="back(readOnly?.invitation ?? '/')"
       />
       <div class="min-w-0 flex-1 leading-tight">
         <h1 class="truncate text-base font-semibold text-highlighted">{{ trip.name }}</h1>
@@ -63,6 +65,7 @@ const tabs = computed(() => {
         </p>
       </div>
       <UButton
+        v-if="!readOnly"
         color="neutral"
         variant="ghost"
         :aria-label="syncStatus"
@@ -110,7 +113,7 @@ const tabs = computed(() => {
         </p>
       </div>
     </div>
-    <ExpiredSessionStrip />
+    <ExpiredSessionStrip v-if="!readOnly" />
   </header>
   <div
     v-if="pulled > 0 || refreshing"
@@ -128,6 +131,7 @@ const tabs = computed(() => {
   </div>
   <!-- At the end, the last card stops 1rem above the floating action (4rem tabs + 1rem + 3rem). -->
   <main class="px-4 pt-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
+    <ReadOnlyCard v-if="readOnly" :access="readOnly" class="mb-4" />
     <TripNotices />
     <slot />
   </main>

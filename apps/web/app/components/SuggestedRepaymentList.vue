@@ -7,9 +7,10 @@ import type { VNode } from 'vue';
 // other's avatar) over the amount, then the `action` slot (an icon button, e.g. Remind) and
 // Record, which opens the Repayment form filled with it. Record is solid only on what you pay,
 // your own to-do, and tinted otherwise. With `amountShown` off, where the amount is already
-// the headline just above, it is read out but not shown. The suggestion `highlight` names
-// (`payerId→recipientId`, as `suggestionKey` writes it), e.g. the one a tapped Reminder is
-// about, is marked and scrolled to. Bare rows: the caller puts them on a card.
+// the headline just above, it is read out but not shown. Without `recordable` (a Trip seen
+// read-only), there is no Record. The suggestion `highlight` names (`payerId→recipientId`, as
+// `suggestionKey` writes it), e.g. the one a tapped Reminder is about, is marked and scrolled
+// to. Bare rows: the caller puts them on a card.
 const {
   suggestions,
   participants,
@@ -18,6 +19,7 @@ const {
   you = null,
   highlight = null,
   amountShown = true,
+  recordable = true,
 } = defineProps<{
   suggestions: readonly SuggestedRepayment[];
   participants: readonly Participant[];
@@ -26,6 +28,7 @@ const {
   you?: string | null;
   highlight?: string | null;
   amountShown?: boolean;
+  recordable?: boolean;
 }>();
 defineSlots<{ action?: (props: { suggestion: SuggestedRepayment }) => VNode[] }>();
 
@@ -107,6 +110,7 @@ watch(
       </span>
       <slot name="action" :suggestion="row.suggestion" />
       <UButton
+        v-if="recordable"
         :to="row.record"
         :variant="row.yours ? 'solid' : 'soft'"
         :label="$t('balances.record')"

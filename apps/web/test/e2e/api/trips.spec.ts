@@ -5,6 +5,7 @@ import {
   newInvitationSchema,
   pullResponseSchema,
   reminderMessageSchema,
+  revisionsResponseSchema,
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
   tripInvitationsResponseSchema,
@@ -193,6 +194,11 @@ function invitationHeaders(token?: string, cookie?: string): Headers {
 /** Opens the Invitation `id` as its link does, sending `token` in its header. */
 function openInvitation(id: string, token?: string): Promise<Response> {
   return fetch(`/api/invitations/${id}`, { headers: invitationHeaders(token) });
+}
+
+/** Asks for `path` of the read-only view of the Invitation `id`, signed out, with `token`. */
+function seeReadOnly(id: string, path: string, token?: string): Promise<Response> {
+  return fetch(`/api/invitations/${id}/${path}`, { headers: invitationHeaders(token) });
 }
 
 /** Joins the Trip through the Invitation `id`, as the device signed in with `cookie`. */
@@ -580,6 +586,60 @@ describeApi('Trip API', () => {
     // Replaced, the old link is dead too.
     await invite(trip.id, kasias, { participant: { kind: 'existing', id: ania.id }, email: null });
     expect(await answers(openInvitation(id, token))).toEqual(wrongToken);
+  });
+
+  it("shows the Trip read-only to whoever holds an Invitation's token, as its Participant, without emails", async () => {
+    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const ferry = plainExpense(kasia, [kasia, ania], { title: 'Ferry' });
+    await push(trip.id, kasias, change(ferry));
+    const created = await invite(trip.id, kasias, {
+      participant: { kind: 'existing', id: ania.id },
+      email: 'ania@example.com',
+    });
+    const { id, token } = newInvitationSchema.parse(await created.json());
+
+    const seen = await seeReadOnly(id, 'trip', token);
+    expect(seen.status).toBe(200);
+    const body = await seen.text();
+    expect(body).not.toContain('@');
+    const pull = pullResponseSchema.parse(JSON.parse(body));
+    expect(pull.you).toBe(ania.id);
+    expect(pull.trip).toEqual(await pulled(trip.id, kasias));
+
+    const history = await seeReadOnly(id, `expenses/${ferry.id}/revisions`, token);
+    expect(history.status).toBe(200);
+    const { revisions } = revisionsResponseSchema.parse(await history.json());
+    expect(revisions).toMatchObject([{ version: 1, expense: { title: 'Ferry' } }]);
+  });
+
+  it('answers the read-only routes with the one 404 of an Invitation that does not work', async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const created = await invite(trip.id, kasias, {
+      participant: { kind: 'existing', id: ania.id },
+      email: null,
+    });
+    const { id, token } = newInvitationSchema.parse(await created.json());
+    const answers = async (response: Promise<Response>) => {
+      const answer = await response;
+      const { url: _, ...body } = await answer.json();
+      return { status: answer.status, body };
+    };
+    const dead = await answers(openInvitation(id, 'a'.repeat(43)));
+    expect(dead.status).toBe(404);
+
+    for (const path of ['trip', `expenses/${uuidv7()}/revisions`]) {
+      expect(await answers(seeReadOnly(id, path, 'a'.repeat(43)))).toEqual(dead);
+      expect(await answers(seeReadOnly(id, path))).toEqual(dead);
+      expect(await answers(seeReadOnly(uuidv7(), path, token))).toEqual(dead);
+      // In the address, the token counts for nothing.
+      expect(
+        await answers(
+          fetch(`/api/invitations/${id}/${path}?token=${token}`, { headers: deviceHeaders() }),
+        ),
+      ).toEqual(dead);
+    }
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, trip.id));
+    expect(await answers(seeReadOnly(id, 'trip', token))).toEqual(dead);
   });
 
   it('lets only an Admin of the Trip create an Invitation, online', async () => {

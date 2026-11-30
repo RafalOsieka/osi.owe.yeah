@@ -6,8 +6,8 @@ import { findExpense } from '~/sync/local-trip';
 // what it did, for an edit what it changed, and the total after it, with what it was
 // before when the change moved it; the version the
 // Expense is at is marked Current. Read-only; each Revision opens (chevron) as the whole old
-// Expense, where it can be restored. Needs a connection.
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// Expense, where it can be restored (except in a Trip seen read-only). Needs a connection.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, everyone } = useOpenTrip();
 const { t, locale } = useI18n();

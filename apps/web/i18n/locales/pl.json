@@ -59,7 +59,8 @@
     "workAccount": {
       "title": "Konta służbowe i szkolne nie mogą jeszcze wejść",
       "body": "Na razie Owe Yeah przyjmuje osobiste konta Microsoft, np. outlook.com lub hotmail.com. Nic nie zostało zapisane."
-    }
+    },
+    "readOnly": "Nadal możesz zobaczyć podróż {trip} jako {name}, tylko do odczytu."
   },
   "trip": {
     "create": {
@@ -173,7 +174,24 @@
     "signIn": "Wejdź",
     "loadFailed": "Nie udało się wczytać zaproszenia",
     "tryAgain": "Spróbuj ponownie",
-    "loading": "Wczytywanie zaproszenia"
+    "loading": "Wczytywanie zaproszenia",
+    "or": "lub",
+    "continueWithout": "Kontynuuj bez konta",
+    "continueReadOnly": "Kontynuuj tylko do odczytu",
+    "readOnlyHelp": "Zobacz podróż tylko do odczytu, jako {name}. Nic nie zostaje na tym telefonie."
+  },
+  "readOnly": {
+    "as": "Tylko do odczytu, jako {name}",
+    "signInToEdit": "Wejdź jako {email}, aby dodawać i edytować",
+    "join": "Dołącz",
+    "joinTitle": "Dołącz do podróży {trip} jako {name}",
+    "joinHelp": "Wejdź z adresem {email}, aby dołączyć. Wydatki wpisane za ciebie jako {name} zostają twoje, a do tego możesz dodawać i edytować.",
+    "notNow": "Nie teraz",
+    "offline": "Oglądanie tej podróży wymaga połączenia z internetem",
+    "offlineHelp": "Dostęp tylko do odczytu nie zostaje na tym telefonie. Połącz się z internetem, a podróż otworzy się ponownie.",
+    "loadFailed": "Nie udało się wczytać podróży",
+    "loading": "Wczytywanie podróży",
+    "back": "Wróć do zaproszenia"
   },
   "expense": {
     "list": "Wydatki",

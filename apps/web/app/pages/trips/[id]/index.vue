@@ -5,11 +5,12 @@ import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
 // While there are none, a welcome offers Add Expense, and to Admins Invite under it (online
 // only: offline it is disabled, saying why); to anyone else nothing more. Opened from a notification,
 // `?highlight=<id>` marks the Expense it was about (#41), until the tab is opened again: the
-// address loses it at once, so a reload doesn't mark it again.
-definePageMeta({ scrollToTop: false });
+// address loses it at once, so a reload doesn't mark it again. Seen read-only, it offers
+// nothing to add.
+definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
 
-const { trip, you } = useOpenTrip();
+const { trip, you, readOnly } = useOpenTrip();
 // Invite adds someone new, so not once the Trip has as many Participants as it can.
 const canInvite = computed(
   () =>
@@ -59,6 +60,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
       </p>
       <p class="mt-2 max-w-72 text-balance text-muted">{{ $t('expense.emptyHelp') }}</p>
       <UButton
+        v-if="!readOnly"
         icon="i-lucide-plus"
         :label="$t('expense.add')"
         :disabled="!canAdd"
@@ -84,7 +86,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
     </div>
 
     <!-- While the list is empty, the empty state offers the button instead. -->
-    <template v-if="trip.expenses.length > 0" #action>
+    <template v-if="trip.expenses.length > 0 && !readOnly" #action>
       <UButton
         icon="i-lucide-plus"
         :label="$t('expense.addShort')"

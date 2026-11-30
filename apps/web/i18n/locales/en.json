@@ -59,7 +59,8 @@
     "workAccount": {
       "title": "Work and school accounts can't sign in yet",
       "body": "Owe Yeah takes personal Microsoft accounts, such as outlook.com or hotmail.com, for now. Nothing was saved."
-    }
+    },
+    "readOnly": "You can still see {trip} as {name}, read-only."
   },
   "trip": {
     "create": {
@@ -173,7 +174,24 @@
     "signIn": "Sign in",
     "loadFailed": "The Invitation couldn't load",
     "tryAgain": "Try again",
-    "loading": "Loading the Invitation"
+    "loading": "Loading the Invitation",
+    "or": "or",
+    "continueWithout": "Continue without an account",
+    "continueReadOnly": "Continue read-only",
+    "readOnlyHelp": "See the Trip read-only, as {name}. Nothing is kept on this phone."
+  },
+  "readOnly": {
+    "as": "Read-only, as {name}",
+    "signInToEdit": "Sign in as {email} to add and edit",
+    "join": "Join",
+    "joinTitle": "Join {trip} as {name}",
+    "joinHelp": "Sign in with {email} to join. The Expenses entered for {name} stay theirs, and you can add and edit too.",
+    "notNow": "Not now",
+    "offline": "Seeing this Trip needs a connection",
+    "offlineHelp": "Read-only access isn't kept on this phone. Connect to the internet and it opens again.",
+    "loadFailed": "The Trip couldn't load",
+    "loading": "Loading the Trip",
+    "back": "Back to the Invitation"
   },
   "expense": {
     "list": "Expenses",

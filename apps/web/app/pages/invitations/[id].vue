@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import {
-  INVITATION_TOKEN_HEADER,
-  NO_SUCH_INVITATION,
   invitationResponseSchema,
   invitationTokenSchema,
   joinResponseSchema,
   type InvitationResponse,
 } from '@osi/owe-yeah-domain';
-import { z } from 'zod';
 import type { AvatarColor } from '~/utils/avatar';
 
 // An Invitation's link (`/invitations/:id#<token>`), the one page a signed-out device opens
@@ -16,12 +13,14 @@ import type { AvatarColor } from '~/utils/avatar';
 // Invitation is for, and a card to join as them by signing in with its email, which returns
 // here with the token kept (`useSignIn`). Signed in, it joins, and the Trip opens; an Account
 // in the Trip already opens it as itself. Signed in with another email, it stays, saying so.
-// A sign-in the server refused shows why in the page's place, with the way back to it. An
-// Invitation that doesn't work shows one neutral screen whatever the reason (S-07); offline,
-// the page says it needs a connection, and any other failure offers to try again.
+// Under the card, "Continue without an account" (or, signed in, "Continue read-only") opens the
+// Trip read-only as the Invitation's Participant (#311). A sign-in the server refused shows why
+// in the page's place, with the way back to it and, first, the read-only view. An Invitation
+// that doesn't work shows one neutral screen whatever the reason (S-07); offline, the page says
+// it needs a connection, and any other failure offers to try again.
 const route = useRoute();
 const { t } = useI18n();
-const { status, refusal, account, providers } = useSignIn();
+const { status, refusal, account, providers, dismissRefusal } = useSignIn();
 const online = useOnline();
 
 const id = String(route.params.id);
@@ -34,29 +33,6 @@ type Shown =
   | { is: 'invitation'; invitation: InvitationResponse; otherEmail: boolean };
 
 const shown = ref<Shown>({ is: 'loading' });
-
-/** The body of the server's own 404 for an Invitation that doesn't work. */
-const noSuchInvitationSchema = z.object({ statusMessage: z.literal(NO_SUCH_INVITATION) });
-
-/**
- * Asks the server about the Invitation at `path`, with its token: the answer, or `null` when
- * none came back (e.g. no signal).
- */
-function ask(path: string, method: 'GET' | 'POST', invitationToken: string) {
-  const headers = { [INVITATION_TOKEN_HEADER]: invitationToken };
-  return syncApi.raw(path, { method, headers, ignoreResponseError: true }).catch(() => null);
-}
-
-/**
- * What a failed answer shows: the server's own 404 says the Invitation doesn't work; no answer
- * offline says a connection is needed; anything else, such as the rate limiter, can be tried
- * again.
- */
-function failure(response: { status: number; _data?: unknown } | null): Shown {
-  if (!response) return { is: navigator.onLine ? 'failed' : 'offline' };
-  const dead = response.status === 404 && noSuchInvitationSchema.safeParse(response._data).success;
-  return { is: dead ? 'dead' : 'failed' };
-}
 
 // Each load that started, so an answer to an older one, e.g. from before signing in, is dropped.
 let loads = 0;
@@ -72,25 +48,43 @@ async function load(): Promise<void> {
   if (status.value === 'checking') return show({ is: 'loading' });
   show({ is: 'loading' });
 
-  const asked = await ask(`/api/invitations/${id}`, 'GET', token.value);
+  const asked = await askInvitation(`/api/invitations/${id}`, token.value);
   const invitation = asked?.ok && invitationResponseSchema.safeParse(asked._data).data;
-  if (!invitation) return show(failure(asked?.ok ? { status: 500 } : asked));
+  if (!invitation) return show({ is: invitationFailure(asked?.ok ? { status: 500 } : asked) });
   if (status.value !== 'signedIn') return show({ is: 'invitation', invitation, otherEmail: false });
 
-  const joining = await ask(`/api/invitations/${id}/join`, 'POST', token.value);
+  const joining = await askInvitation(`/api/invitations/${id}/join`, token.value, 'POST');
   const joined = joining?.ok && joinResponseSchema.safeParse(joining._data).data;
   if (joined) {
-    if (current === loads) await navigateTo(`/trips/${joined.tripId}`, { replace: true });
+    if (current !== loads) return;
+    endReadOnlyView();
+    await navigateTo(`/trips/${joined.tripId}`, { replace: true });
     return;
   }
   // Signed in with another email, or a session the server no longer has.
   if (joining?.status === 403 || joining?.status === 401) {
     return show({ is: 'invitation', invitation, otherEmail: joining.status === 403 });
   }
-  show(failure(joining?.ok ? { status: 500 } : joining));
+  show({ is: invitationFailure(joining?.ok ? { status: 500 } : joining) });
 }
 
 watch([online, token, status], load, { immediate: true });
+
+/** Opens the Invitation's Trip read-only, in this tab only, so Back returns here. */
+async function continueReadOnly(): Promise<void> {
+  if (shown.value.is !== 'invitation' || !token.value) return;
+  const tripId = shown.value.invitation.trip.id;
+  startReadOnlyView({ invitationId: id, token: token.value, tripId });
+  // From the refused sign-in screen too, which Back to this page no longer shows.
+  dismissRefusal();
+  await navigateTo(`/trips/${tripId}`);
+}
+// What the refused sign-in screen offers instead, once the Invitation is known.
+const readOnlyOffer = computed(() =>
+  shown.value.is === 'invitation'
+    ? { tripName: shown.value.invitation.trip.name, name: shown.value.invitation.you.name }
+    : null,
+);
 
 const you = computed(() => (shown.value.is === 'invitation' ? shown.value.invitation.you : null));
 // The first faces of the Trip, the Invitation's Participant always among them.
@@ -110,7 +104,7 @@ useHead({ title: () => t('invitation.title') });
 </script>
 
 <template>
-  <SignInScreen v-if="refused" />
+  <SignInScreen v-if="refused" :read-only="readOnlyOffer" @continue-read-only="continueReadOnly" />
   <NuxtLayout v-else name="default">
     <UEmpty
       v-if="shown.is === 'offline'"
@@ -210,6 +204,30 @@ useHead({ title: () => t('invitation.title') });
           {{ $t('invitation.withoutEmail') }}
         </p>
       </section>
+
+      <div class="my-6 flex items-center gap-3 text-sm text-muted" aria-hidden="true">
+        <span class="h-px flex-1 bg-(--ui-border)" />
+        {{ $t('invitation.or') }}
+        <span class="h-px flex-1 bg-(--ui-border)" />
+      </div>
+      <UButton
+        :label="
+          status === 'signedIn'
+            ? $t('invitation.continueReadOnly')
+            : $t('invitation.continueWithout')
+        "
+        icon="i-lucide-eye"
+        color="neutral"
+        variant="outline"
+        size="xl"
+        block
+        aria-describedby="read-only-help"
+        class="h-13 justify-center bg-default font-semibold"
+        @click="continueReadOnly"
+      />
+      <p id="read-only-help" class="mt-2 text-center text-sm text-balance text-muted">
+        {{ $t('invitation.readOnlyHelp', { name: you.name }) }}
+      </p>
 
       <p v-if="shown.invitation.email" class="mt-auto pt-8 text-center text-sm text-muted">
         {{ $t('invitation.emailAdded') }}
