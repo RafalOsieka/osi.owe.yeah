@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import { runMigrations } from '@osi/owe-yeah-migrator';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { beforeEach, expect, it } from 'vitest';
+import { DAY_MS } from '../../../server/accounts/accounts';
 import { createDatabaseClient, type Database } from '../../../server/db/client';
 import {
   accounts,
@@ -16,11 +16,10 @@ import {
   sessions,
   trips,
 } from '../../../server/db/schema';
+import { hashToken } from '../../../server/utils/token';
 import { describeWithDocker, provisionEmptyDatabase, runRequest } from '../harness/postgres';
 
 const describeDb = describeWithDocker();
-
-const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 // When each Account joined its Trips, in order: the earliest first.
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 1, 12, minute));
@@ -80,19 +79,19 @@ async function seed(db: Database) {
       tripId: gdansk!.id,
       participantId: people.zosiaInGdansk.id,
       email: 'ola@example.com',
-      tokenHash: hash('zosia-token'),
+      tokenHash: hashToken('zosia-token'),
     },
     {
       tripId: krakow!.id,
       participantId: people.kasiaInKrakow.id,
       email: 'kasia@example.com',
-      tokenHash: hash('kasia-token'),
+      tokenHash: hashToken('kasia-token'),
     },
     {
       tripId: lisbon!.id,
       participantId: people.tomekInLisbon.id,
       email: 'tomek@example.com',
-      tokenHash: hash('tomek-token'),
+      tokenHash: hashToken('tomek-token'),
     },
   ]);
   const [expense] = await db
@@ -116,9 +115,9 @@ async function seed(db: Database) {
   const [session] = await db
     .insert(sessions)
     .values({
-      tokenHash: hash('ola-session'),
+      tokenHash: hashToken('ola-session'),
       accountId: ola!.id,
-      expiresAt: new Date(Date.now() + 86_400_000),
+      expiresAt: new Date(Date.now() + DAY_MS),
     })
     .returning({ id: sessions.id });
   await db.insert(notificationSubscriptions).values({
@@ -225,38 +224,43 @@ describeDb("the operator's request scripts", () => {
 
   it("export.sql exports an email's Account, its sessions and Trips, and its pending Invitations, with no one else's email and no token hash", async () => {
     const { output } = runRequest(url, 'export.sql', { email: 'Kasia@example.com' }, ['-At']);
-    const exported = JSON.parse(output);
+    const exported: unknown = JSON.parse(output);
 
-    expect(exported.account).toMatchObject({ email: 'kasia@example.com', name: 'kasia' });
-    expect(exported.allowlist).toMatchObject({ email: 'kasia@example.com' });
-    expect(exported.trips).toHaveLength(1);
-    expect(exported.trips[0].trip).toMatchObject({ name: 'Lisbon' });
-    expect(exported.trips[0].participants).toContainEqual(
-      expect.objectContaining({ name: 'Kasia', account_id: seeded.accounts.kasia, role: 'admin' }),
-    );
-    expect(exported.trips[0].invitations).toEqual([
-      expect.objectContaining({ participant_id: seeded.people.tomekInLisbon.id }),
-    ]);
-    expect(exported.invitations).toEqual([
-      expect.objectContaining({ trip: 'Kraków', participant: 'Kasia K.' }),
-    ]);
-    for (const secret of ['ola@', 'piotr@', 'tomek@', 'token_hash', hash('tomek-token')]) {
+    expect(exported).toMatchObject({
+      account: { email: 'kasia@example.com', name: 'kasia' },
+      sessions: [],
+      allowlist: { email: 'kasia@example.com' },
+      trips: [
+        {
+          trip: { name: 'Lisbon' },
+          participants: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'Kasia',
+              account_id: seeded.accounts.kasia,
+              role: 'admin',
+            }),
+          ]),
+          invitations: [{ participant_id: seeded.people.tomekInLisbon.id }],
+        },
+      ],
+      invitations: [{ trip: 'Kraków', participant: 'Kasia K.' }],
+    });
+    for (const secret of ['ola@', 'piotr@', 'tomek@', 'token_hash', hashToken('tomek-token')]) {
       expect(output).not.toContain(secret);
     }
   });
 
   it('export.sql exports a Trip with its Invitations, and the subscriptions by push service only, with no email and no token hash', async () => {
     const { output } = runRequest(url, 'export.sql', { id: seeded.trips.lisbon }, ['-At']);
-    const exported = JSON.parse(output);
+    const exported: unknown = JSON.parse(output);
 
-    expect(exported.trip).toMatchObject({ name: 'Lisbon' });
-    expect(exported.invitations).toHaveLength(1);
-    expect(exported.notification_subscriptions).toEqual([
-      expect.objectContaining({
-        account_id: seeded.accounts.ola,
-        push_service: 'https://fcm.googleapis.com',
-      }),
-    ]);
+    expect(exported).toMatchObject({
+      trip: { name: 'Lisbon' },
+      invitations: [{ participant_id: seeded.people.tomekInLisbon.id }],
+      notification_subscriptions: [
+        { account_id: seeded.accounts.ola, push_service: 'https://fcm.googleapis.com' },
+      ],
+    });
     for (const secret of ['@example.com', 'token_hash', 'ola-endpoint', 'ola-p256dh']) {
       expect(output).not.toContain(secret);
     }

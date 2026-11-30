@@ -1,5 +1,5 @@
 -- Everything stored about the Trip with the id `id`, blocked or not, or about the email
--- `email`, as one JSON document.
+-- `email` (given both, the email), as one JSON document.
 --
 --   psql -U postgres -d owe_yeah -At -v id=<id> < export.sql > trip.json
 --   psql -U postgres -d owe_yeah -At -v email=<email> < export.sql > account.json

@@ -166,12 +166,12 @@ Each Expense's earlier Revisions still hold its old values. Erase them with `era
 
 #### What stays elsewhere
 
-Container logs hold only what failed, and the server never logs an email, a name, a provider's subject, a session or an Invitation token: a failed query is logged without the values it was sent with. Logs leave the host's journal and the central log store when those stores' limits drop them. The last 5 [dumps](#dumps) still hold what was erased: it leaves them once 5 more deploys have dumped the database after the erasure, and leaves the copy off the host when that copy is next mirrored. Say so in the answer, and erase it again after restoring a dump.
+Container logs hold only what failed, and the server never logs an email, a name, a provider's subject, a session or an Invitation token: an error it didn't expect is logged with a failed query's SQL but not the values it was sent with, and its own warnings say what failed, not whose. Logs leave the host's journal and the central log store when those stores' limits drop them. The last 5 [dumps](#dumps) still hold what was erased: it leaves them once 5 more deploys have dumped the database after the erasure, and leaves the copy off the host when that copy is next mirrored. Say so in the answer, and erase it again after restoring a dump.
 
 ### Other rights
 
 - **Rectification** (Art. 16): every Account in the Trip can correct it in the app. An Account's name and email come from its provider and are refreshed at every sign-in, so they are corrected there. The old values stay in earlier Revisions until `erase-revisions.sql` erases them, as above.
-- **Restriction** (Art. 18) **or objection** (Art. 21) about a Trip: block the Trip (see below) while the request is decided. If the objection holds, erase the Trip. About an Account, there is no block: an objection that holds is met by erasing the Account.
+- **Restriction** (Art. 18) **or objection** (Art. 21) about a Trip: block the Trip (see below) while the request is decided. If the objection holds, the requester's own part goes, as in [Part of a Trip](#part-of-a-trip), and the whole Trip only when its Owner asks, as in [A whole Trip](#a-whole-trip). About an Account, there is no block: an objection that holds is met by erasing the Account.
 
 ### Illegal-content notices (DSA Art. 16, 17)
 

@@ -93,17 +93,27 @@ export async function provisionEmptyDatabase(): Promise<string> {
   }
 }
 
+/** The operator's request scripts, in `deploy/osieka-dev/requests`. */
+export type RequestScript =
+  | 'allow.sql'
+  | 'block.sql'
+  | 'erase.sql'
+  | 'erase-account.sql'
+  | 'erase-revisions.sql'
+  | 'export.sql'
+  | 'find.sql';
+
 /** What an operator's request script printed: its output, and the notices it raised. */
 export type RequestOutput = { output: string; notices: string };
 
 /**
- * Runs the operator's request script `script` (`deploy/osieka-dev/requests/<script>`) on the
- * database at `databaseUrl` as the operator does: fed to `psql` in the container, with `vars` as
- * its variables and `flags` before them. Throws with what `psql` said when the script fails.
+ * Runs the operator's request script `script` on the database at `databaseUrl` as the operator
+ * does: fed to `psql` in the container, with `vars` as its variables and `flags` before them.
+ * Throws with what `psql` said when the script fails.
  */
 export function runRequest(
   databaseUrl: string,
-  script: string,
+  script: RequestScript,
   vars: Readonly<Record<string, string>>,
   flags: readonly string[] = [],
 ): RequestOutput {
