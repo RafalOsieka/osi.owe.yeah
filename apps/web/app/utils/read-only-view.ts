@@ -17,6 +17,12 @@ const readOnlyViewSchema = z.object({
  */
 export type ReadOnlyView = z.infer<typeof readOnlyViewSchema>;
 
+/**
+ * What a refused sign-in through an Invitation offers instead (`SignInScreen`): seeing the
+ * Trip called `tripName` read-only, as `name`, the Participant the Invitation is for.
+ */
+export type ReadOnlyOffer = { tripName: string; name: string };
+
 /** Starts seeing the Trip of an Invitation read-only in this tab, in place of any other. */
 export function startReadOnlyView(view: ReadOnlyView): void {
   sessionStorage.setItem(READ_ONLY_KEY, JSON.stringify(view));
@@ -35,4 +41,12 @@ export function readOnlyViewOf(tripId: string): ReadOnlyView | null {
 /** Ends the read-only view of this tab, e.g. once its Invitation joined the Account. */
 export function endReadOnlyView(): void {
   sessionStorage.removeItem(READ_ONLY_KEY);
+}
+
+/**
+ * Whether the read-only view's Join sheet is open (`ReadOnlyCard`), shared with the refused
+ * sign-in screen, whose Sign in with another account opens it again.
+ */
+export function useReadOnlyJoin(): Ref<boolean> {
+  return useState('read-only:join', () => false);
 }

@@ -1,6 +1,9 @@
 import { INVITATION_TOKEN_HEADER, NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
 import { z } from 'zod';
 
+/** The server's answer about an Invitation, as far as a failure reads it; `null` for none. */
+export type InvitationAnswer = { status: number; _data?: unknown } | null;
+
 /** The body of the server's own 404 for an Invitation that doesn't work. */
 const noSuchInvitationSchema = z.object({ statusMessage: z.literal(NO_SUCH_INVITATION) });
 
@@ -18,9 +21,7 @@ export function askInvitation(path: string, token: string, method: 'GET' | 'POST
  * doesn't work (`dead`); no answer offline says a connection is needed; anything else, such as
  * the rate limiter, can be tried again (`failed`), and never reads as a dead Invitation.
  */
-export function invitationFailure(
-  response: { status: number; _data?: unknown } | null,
-): 'offline' | 'dead' | 'failed' {
+export function invitationFailure(response: InvitationAnswer): 'offline' | 'dead' | 'failed' {
   if (!response) return navigator.onLine ? 'failed' : 'offline';
   const dead = response.status === 404 && noSuchInvitationSchema.safeParse(response._data).success;
   return dead ? 'dead' : 'failed';

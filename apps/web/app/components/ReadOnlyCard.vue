@@ -4,8 +4,8 @@ import type { ReadOnlyAccess } from '~/composables/useOpenTrip';
 // On top of every tab of a Trip seen read-only through an Invitation (#317 A-05, A-09): who
 // you are seen as, and, when the Invitation names an email, the email that joins with Join,
 // which opens a sheet with a button per provider. Signing in returns to the page shown now,
-// where the view joins through the Invitation. Signed in with another email, it says so instead
-// of Join; an Invitation without an email says to ask an Admin to add one. Offline, the
+// where the view joins through the Invitation. An Invitation without an email says to ask an
+// Admin to add one; signed in with another email, it says so instead of Join. Offline, the
 // buttons are disabled under a note saying why; a sign-in the rate limiter stopped opens the
 // sheet again under a note saying so.
 const { access } = defineProps<{ access: ReadOnlyAccess }>();
@@ -13,7 +13,7 @@ const { trip, you } = useOpenTrip();
 const { providers, refusal, account } = useSignIn();
 const online = useOnline();
 
-const joining = ref(false);
+const joining = useReadOnlyJoin();
 useCloseOnBack(joining);
 const rateLimited = computed(() => refusal.value?.refused === 'rateLimited');
 watch(rateLimited, (limited) => limited && (joining.value = true), { immediate: true });
@@ -35,17 +35,15 @@ watch(rateLimited, (limited) => limited && (joining.value = true), { immediate: 
         {{ $t('readOnly.as', { name: you?.name ?? '' }) }}
       </span>
       <span class="block text-muted wrap-break-word">
-        <template v-if="access.otherEmail">
+        <template v-if="!access.email">{{ $t('invitation.withoutEmail') }}</template>
+        <template v-else-if="access.otherEmail">
           {{
             account
               ? $t('invitation.otherEmail', { email: account.email })
               : $t('invitation.otherEmailUnknown')
           }}
         </template>
-        <template v-else-if="access.email">
-          {{ $t('readOnly.signInToEdit', { email: access.email }) }}
-        </template>
-        <template v-else>{{ $t('invitation.withoutEmail') }}</template>
+        <template v-else>{{ $t('readOnly.signInToEdit', { email: access.email }) }}</template>
       </span>
     </p>
     <UButton

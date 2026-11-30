@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ReadOnlyOffer } from '~/utils/read-only-view';
+
 // What a signed-out device shows in place of every page but the privacy notice and the terms
 // (#317 A-01 to A-03), under the address that was opened, so signing in lands there. My Trips'
 // welcome with a button per provider the server offers in place of New Trip; offline, they are
@@ -6,13 +8,19 @@
 // place, with a way to sign in with another account, or with the provider the email already
 // signs in with. One the rate limiter stopped keeps the welcome, under a note. A refused
 // sign-in that came through an Invitation offers its Trip read-only first (#317 A-10), as the
-// main action (`readOnly`: the Trip's name and whom the Invitation is for).
-const { readOnly = null } = defineProps<{ readOnly?: { tripName: string; name: string } | null }>();
-const emit = defineEmits<{ continueReadOnly: [] }>();
+// main action; Sign in with another account then says so (`anotherAccount`) as it dismisses
+// the refusal.
+const { readOnly = null } = defineProps<{ readOnly?: ReadOnlyOffer | null }>();
+const emit = defineEmits<{ continueReadOnly: []; anotherAccount: [] }>();
 const { refusal, providers, dismissRefusal } = useSignIn();
 const refused = computed(() => (refusal.value?.refused === 'rateLimited' ? null : refusal.value));
 
 const online = useOnline();
+
+function anotherAccount(): void {
+  dismissRefusal();
+  emit('anotherAccount');
+}
 </script>
 
 <template>
@@ -99,7 +107,7 @@ const online = useOnline();
           :color="readOnly ? 'neutral' : 'primary'"
           :variant="readOnly ? 'outline' : 'solid'"
           class="justify-center"
-          @click="dismissRefusal"
+          @click="anotherAccount"
         />
         <div v-else class="space-y-2.5">
           <ProviderButton

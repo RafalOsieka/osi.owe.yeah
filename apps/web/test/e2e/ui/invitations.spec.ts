@@ -176,6 +176,13 @@ test('a sign-in through an Invitation the Allowlist refuses keeps the way back t
   await main.getByRole('button', { name: 'Continue without an account' }).click();
   await expect(phone).toHaveURL(address);
   await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
+
+  // Refused from the read-only view's Join, another account is a Join away again.
+  await main.getByRole('button', { name: 'Join' }).click();
+  await phone.getByRole('dialog').getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(main).toContainText('You can still see Rügen 2026 as Ola, read-only.');
+  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await expect(phone.getByRole('dialog', { name: 'Join Rügen 2026 as Ola' })).toBeVisible();
   await phone.context().close();
 });
 
@@ -501,18 +508,17 @@ test('signed in with another email, the read-only view stays and says so; a link
   );
   await expect(card.getByRole('button', { name: 'Join' })).toHaveCount(0);
   await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
-  await phone.context().close();
 
+  // Signed in, a link without an email only says to ask for one.
   const linkOnly = await invitationLink(page, address, 'Ewa', null);
-  const other = await phoneOf(browser, invited('Ewa', 'ewa.krk@example.com'));
-  await other.goto(linkOnly);
-  await other.getByRole('button', { name: 'Continue without an account' }).click();
-  const ewasCard = other.getByRole('main').getByRole('region', { name: 'Read-only, as Ewa' });
+  await phone.goto(linkOnly);
+  await main.getByRole('button', { name: 'Continue read-only' }).click();
+  const ewasCard = main.getByRole('region', { name: 'Read-only, as Ewa' });
   await expect(ewasCard).toContainText(
     'This link only shows the Trip. To join, ask an Admin to add your email to the Invitation.',
   );
   await expect(ewasCard.getByRole('button', { name: 'Join' })).toHaveCount(0);
-  await other.context().close();
+  await phone.context().close();
 });
 
 test('the read-only view needs a connection: nothing of it is kept on the phone @webkit', async ({

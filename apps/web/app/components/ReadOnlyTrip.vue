@@ -8,6 +8,8 @@ import {
 } from '@osi/owe-yeah-domain';
 import { NOTIFICATIONS_OFF, type Notice } from '~/sync/db';
 import { localTrip, type LocalTrip } from '~/sync/local-trip';
+import type { InvitationAnswer } from '~/utils/invitation-api';
+import type { ReadOnlyOffer } from '~/utils/read-only-view';
 
 // A Trip seen read-only through an Invitation (#311, #317 A-05 to A-09), in place of the
 // device's under `pages/trips/[id].vue`: the Trip's own pages, offered the Trip as the server
@@ -17,14 +19,16 @@ import { localTrip, type LocalTrip } from '~/sync/local-trip';
 // nothing show (`readOnly` in their page meta); any other address of the Trip opens its
 // Expenses. Signed in, it joins through the Invitation first (`joined`), as its email's Account
 // does; another email keeps the view and says so. A sign-in the server refused shows why, with
-// the way back to the view first. An Invitation that no longer works shows its neutral screen;
-// any other failure, such as the rate limiter, offers to try again.
+// the way back to the view first, and signing in with another account opens the Join sheet
+// again. An Invitation that no longer works shows its neutral screen; any other failure, such
+// as the rate limiter, offers to try again, or keeps the Trip shown when it was a refresh.
 const { view } = defineProps<{ view: ReadOnlyView }>();
 const emit = defineEmits<{ joined: [] }>();
 const route = useRoute();
 const { status, refusal, dismissRefusal } = useSignIn();
 const online = useOnline();
 const refused = computed(() => (refusal.value?.refused === 'rateLimited' ? null : refusal.value));
+const joining = useReadOnlyJoin();
 
 /** What the view shows, once online. */
 type Shown =
@@ -44,8 +48,11 @@ async function load(): Promise<void> {
   const show = (next: Shown) => {
     if (current === loads) shown.value = next;
   };
-  const showFailure = (answer: { status: number; _data?: unknown } | null) =>
-    show({ is: invitationFailure(answer) === 'dead' ? 'dead' : 'failed' });
+  const showFailure = (answer: InvitationAnswer) => {
+    const dead = invitationFailure(answer) === 'dead';
+    // A refresh that didn't get through keeps the Trip as it was.
+    if (dead || shown.value.is !== 'trip') show({ is: dead ? 'dead' : 'failed' });
+  };
   // Offline, the page says a connection is needed, and loads once back.
   if (!online.value || status.value === 'checking') return;
 
@@ -132,13 +139,19 @@ watch(
 
 // What the refused sign-in screen offers instead.
 const readOnlyOffer = computed(
-  () => loaded.value && { tripName: loaded.value.trip.name, name: loaded.value.you.name },
+  (): ReadOnlyOffer | null =>
+    loaded.value && { tripName: loaded.value.trip.name, name: loaded.value.you.name },
 );
 useHead({ title: () => loaded.value?.trip.name ?? '' });
 </script>
 
 <template>
-  <SignInScreen v-if="refused" :read-only="readOnlyOffer" @continue-read-only="dismissRefusal" />
+  <SignInScreen
+    v-if="refused"
+    :read-only="readOnlyOffer"
+    @continue-read-only="dismissRefusal"
+    @another-account="joining = true"
+  />
   <NuxtPage v-else-if="online && loaded && shownPage" />
   <NuxtLayout v-else name="default">
     <UEmpty

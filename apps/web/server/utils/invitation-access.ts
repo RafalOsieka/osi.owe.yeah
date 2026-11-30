@@ -1,7 +1,7 @@
 import { INVITATION_TOKEN_HEADER, NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
 import { createError, getRequestHeader, getRouterParam, type RequestEvent } from 'nuxt/server';
 import { invitations } from '../trip';
-import type { NotAdmin, ReadOnlyAccess } from '../trip/invitations';
+import type { NotAdmin, SeenReadOnly } from '../trip/invitations';
 
 /**
  * The Invitation token the request carries in its header (`INVITATION_TOKEN_HEADER`): never in
@@ -30,7 +30,7 @@ export function managed<T extends object>(result: T | NotAdmin | null): T {
  * whoever holds its token (`Invitations.readOnly`), and its Participant, "you" there. They need
  * no session. Refused with the one 404 for an Invitation that doesn't work, whatever the reason.
  */
-export async function requireReadOnly(event: RequestEvent): Promise<ReadOnlyAccess> {
+export async function requireReadOnly(event: RequestEvent): Promise<SeenReadOnly> {
   const access = await invitations().readOnly(
     getRouterParam(event, 'id') ?? '',
     invitationToken(event),
