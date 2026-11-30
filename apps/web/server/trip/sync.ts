@@ -117,9 +117,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   /**
    * Adds, renames, removes or brings back a Participant, last write wins. Removing one that has
    * an Account, or that an Expense references (deleted ones aside), is refused, and so is
-   * removing by anyone but an Admin (`notAdmin`), an id another Trip uses, and adding or
-   * bringing back one past `PARTICIPANT_LIMIT`. A removed Participant's live Invitation dies
-   * with the removal.
+   * removing or bringing one back by anyone but an Admin (`notAdmin`), an id another Trip uses,
+   * and adding or bringing back one past `PARTICIPANT_LIMIT`. A removed Participant's live
+   * Invitation dies with the removal.
    */
   async function applyParticipantChange(
     change: ParticipantChange,
@@ -135,7 +135,11 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       if (removed && withAccount) {
         return { changeId, status: 'rejected', problems: ['participantHasAccount'] };
       }
-      if (removed && !isAdminIn(trip.participants, acting)) {
+      // A rename queued offline must not undo an Admin's removal.
+      const bringsBack = trip.participants.some(
+        ({ id, removed }) => id === participant.id && removed,
+      );
+      if ((removed || bringsBack) && !isAdminIn(trip.participants, acting)) {
         return { changeId, status: 'rejected', problems: ['notAdmin'] };
       }
       const live = trip.expenses.filter(({ deleted }) => !deleted);

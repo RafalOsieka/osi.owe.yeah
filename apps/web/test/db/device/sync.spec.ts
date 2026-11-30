@@ -1208,6 +1208,25 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(view?.trip?.participants).toContainEqual(ola);
   });
 
+  it('drops a rename of a Participant an Admin removed meanwhile, noting it', async () => {
+    const { croatia, trip, ania, ola } = await setUp();
+    const anias = await joined(trip, ania);
+    // Offline, Ania's device renames Ola, while Kasia's removes her.
+    anias.connection.offline = true;
+    await anias.croatia.addParticipant({ ...ola, name: 'Ola K.' });
+    expect(await croatia.removeParticipant(ola)).toBe(0);
+
+    anias.connection.offline = false;
+    await anias.croatia.sync();
+
+    const view = await anias.device.read(trip.id);
+    expect(view?.unsynced).toBe(0);
+    expect(view?.notices).toMatchObject([
+      { kind: 'removedMeanwhile', participant: { id: ola.id } },
+    ]);
+    expect(view?.trip?.removedParticipants).toEqual([ola]);
+  });
+
   it('drops changes of the Trip details and a removal queued by an Account no longer an Admin, noting each', async () => {
     const { trip, kasia, ania, ola } = await setUp();
     const anias = await joined(trip, ania, { asAdmin: true });

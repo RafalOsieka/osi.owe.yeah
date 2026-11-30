@@ -23,7 +23,8 @@ import { migrations } from './migrations';
  * they dismiss it: a removed Participant an Expense of theirs brought back, a removal the
  * server refused as an Expense references them (`removalRefused`), as they have an Account
  * by now (`participantHasAccount`) or as you're no longer an Admin (`removalNotAdmin`), a
- * change of the Trip name, the Trip currency or both (`changed`) it refused as you're no longer
+ * change to a Participant an Admin removed meanwhile, which only an Admin brings back
+ * (`removedMeanwhile`), a change of the Trip name, the Trip currency or both (`changed`) it refused as you're no longer
  * an Admin, a new Trip currency it refused because the Trip has a Repayment now, a change of
  * the Trip details or of a Participant the server couldn't read and that is lost (`about` says
  * what it changed), or a Participant it refused because the Trip has as many as it can have.
@@ -33,6 +34,7 @@ export type Notice = { id: string } & (
   | { kind: 'removalRefused'; participant: Participant }
   | { kind: 'participantHasAccount'; participant: Participant }
   | { kind: 'removalNotAdmin'; participant: Participant }
+  | { kind: 'removedMeanwhile'; participant: Participant }
   | { kind: 'tripChangeNotAdmin'; changed: 'name' | 'currency' | 'both' }
   | { kind: 'currencyChangeRefused'; currency: TripCurrency }
   | { kind: 'tooManyParticipants'; participant: Participant }

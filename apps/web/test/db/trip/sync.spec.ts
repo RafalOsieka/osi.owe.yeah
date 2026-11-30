@@ -455,6 +455,38 @@ describeDb('Trip sync', () => {
     });
   });
 
+  it('refuses a change bringing back a removed Participant from an Account that is no Admin', async () => {
+    const { trip, kasias, anias, kasia, ania } = await tripWithKasiaAndAnia();
+    const ola = participant('Ola');
+    await push(trip.id, kasias, participantChange(ola));
+    // Ania's device renamed Ola offline, while Kasia removed her.
+    await push(trip.id, kasias, participantChange(ola, true));
+    const renameOla = participantChange({ ...ola, name: 'Ola K.' });
+
+    expect(await push(trip.id, anias, renameOla)).toEqual<ChangeResult[]>([
+      { changeId: renameOla.id, status: 'rejected', problems: ['notAdmin'] },
+    ]);
+    expect(await pulled(trip.id, kasias)).toMatchObject({
+      participants: [kasia, ania],
+      removedParticipants: [ola],
+    });
+  });
+
+  it('brings back a removed Participant an Admin renames', async () => {
+    const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
+    const ola = participant('Ola');
+    await push(trip.id, kasias, participantChange(ola), participantChange(ola, true));
+    const renameOla = participantChange({ ...ola, name: 'Ola K.' });
+
+    expect(await push(trip.id, kasias, renameOla)).toEqual<ChangeResult[]>([
+      { changeId: renameOla.id, status: 'accepted', version: null },
+    ]);
+    expect(await pulled(trip.id, kasias)).toMatchObject({
+      participants: [kasia, ania, { ...ola, name: 'Ola K.' }],
+      removedParticipants: [],
+    });
+  });
+
   it('creates an Expense at version 1, and pulls it', async () => {
     const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
     const created = change(plainExpense(kasia, [kasia, ania]));
