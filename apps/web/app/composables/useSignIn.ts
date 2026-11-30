@@ -183,29 +183,20 @@ export function useSignIn() {
       refusal.value = null;
     },
 
-    /**
-     * Signs out (`Device.signOut`), resolving to how it went: once signed out, the device shows
-     * the sign-in screen.
-     */
+    /** `Device.signOut`, after which the app shows the sign-in screen. */
     async signOut(options?: { discardHeld?: boolean }): Promise<'signedOut' | 'held'> {
       const result = await useDevice().signOut(options);
       if (result === 'signedOut') signedOut();
       return result;
     },
 
-    /**
-     * Delete and continue, over another Account's unsent changes (`Device.otherAccount`): the
-     * device forgets them and syncs as the Account signed in now.
-     */
+    /** `Device.continueAsOtherAccount`, after which the app is signed in. */
     async continueAsOtherAccount(): Promise<void> {
       await useDevice().continueAsOtherAccount();
       signedIn();
     },
 
-    /**
-     * Cancel, over another Account's unsent changes: the device signs the Account signed in now
-     * out again and keeps them, waiting for their own Account as for an expired session.
-     */
+    /** `Device.keepPreviousAccount`, after which the app stays expired. */
     async keepPreviousAccount(): Promise<void> {
       await useDevice().keepPreviousAccount();
       account.value = null;

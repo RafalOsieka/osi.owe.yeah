@@ -12,7 +12,7 @@ export const providersResponseSchema = z.object({ providers: z.array(providerSch
 
 export type ProvidersResponse = z.infer<typeof providersResponseSchema>;
 
-/** The signed-in Account as `/api/me` gives it to its own device, with the provider it signs in with. */
+/** The signed-in Account as `/api/me` gives it to its own device, with its provider. */
 export const meResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),

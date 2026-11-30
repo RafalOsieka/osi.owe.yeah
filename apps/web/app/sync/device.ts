@@ -122,7 +122,7 @@ export type Transport = {
    * `OfflineError` or a `SignedOutError`.
    */
   me(): Promise<DeviceAccount>;
-  /** Ends the session, and with it its push subscriptions. Rejects when that isn't done, e.g. offline. */
+  /** Ends the session, and with it its push subscriptions. Rejects when not done, e.g. offline. */
   signOut(): Promise<void>;
 };
 
@@ -243,6 +243,8 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   // the session's Account, and whether sync may go on as it (`confirmAccount`).
   let accountCheck: Promise<{ account: DeviceAccount; confirmed: boolean }> | null = null;
   const otherAccount = shallowRef<OtherAccount | null>(null);
+  // Everything the device holds of one Account, which a different Account or signing out clears.
+  const accountTables = [db.account, db.trips, db.outbox, db.notices];
   // Whether the device is signing out, or signed out in this run of the app: nothing syncs.
   let signingOut = false;
 
@@ -300,8 +302,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
   async function checkAccountOnce(): Promise<{ account: DeviceAccount; confirmed: boolean }> {
     const account = await transport.me();
-    const tables = [db.account, db.trips, db.outbox, db.notices];
-    const confirmed = await db.transaction('rw', tables, async () => {
+    const confirmed = await db.transaction('rw', accountTables, async () => {
       const previous = await db.account.toCollection().first();
       const unsent = await db.outbox.count();
       if (previous && previous.id !== account.id && unsent > 0) {
@@ -319,7 +320,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
    * Account, everything the device held of the one before forgotten.
    */
   async function keepAccount(account: DeviceAccount): Promise<void> {
-    await db.transaction('rw', [db.account, db.trips, db.outbox, db.notices], async () => {
+    await db.transaction('rw', accountTables, async () => {
       const previous = await db.account.toCollection().first();
       if (previous && previous.id !== account.id) await forgetAccount();
       await db.account.clear();
@@ -329,7 +330,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
   /** Forgets the Account's data on the device: its Trips, outbox, Notices and its copy. */
   async function forgetAccount(): Promise<void> {
-    await db.transaction('rw', [db.account, db.trips, db.outbox, db.notices], async () => {
+    await db.transaction('rw', accountTables, async () => {
       await Promise.all([db.trips.clear(), db.outbox.clear(), db.notices.clear()]);
       await db.account.clear();
     });
@@ -349,11 +350,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     }
   }
 
-  /**
-   * Answers the device's question about another Account's unsent changes (`otherAccount`) with
-   * Delete and continue: everything the device held of the Account before is forgotten, unsent
-   * changes included, and sync goes on as the Account signed in now, bringing its Trips.
-   */
+  /** Delete and continue: forgets the Account before, unsent changes included, and syncs on. */
   async function continueAsOtherAccount(): Promise<void> {
     const asked = otherAccount.value;
     if (!asked) return;
@@ -364,11 +361,9 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   /**
-   * Answers the device's question about another Account's unsent changes (`otherAccount`) with
-   * Cancel: the Account signed in now is signed out again, and the device keeps everything
-   * for the Account before, its changes waiting as for an expired session (`signedOut`) until
-   * it signs in again. Should the server not end the session, e.g. offline, the device asks
-   * again the next time the app opens.
+   * Cancel: signs the Account signed in now out again, keeping everything for the Account before,
+   * waiting as for an expired session (`signedOut`). Should the server not end the session, e.g.
+   * offline, the device asks again the next time the app opens.
    */
   async function keepPreviousAccount(): Promise<void> {
     if (!otherAccount.value) return;
@@ -377,11 +372,6 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     await transport.signOut().catch(() => {});
   }
 
-  /**
-   * Signs out (`Device.signOut`): sends every Trip's outbox first; then, unless changes are held
-   * and not to be discarded, the server ends the session, and only then does the device forget
-   * the Account.
-   */
   async function signOut(discardHeld: boolean): Promise<'signedOut' | 'held'> {
     const withChanges = new Set((await db.outbox.toArray()).map(({ tripId }) => tripId));
     await Promise.all([...withChanges].map((tripId) => sync(tripId)));
@@ -1113,11 +1103,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     readAccount: async (): Promise<DeviceAccount | null> =>
       (await db.account.toCollection().first()) ?? null,
     checkAccount,
-    /**
-     * A different Account that signed in over the unsent changes of the one whose data the
-     * device holds, while sync waits for the answer: `continueAsOtherAccount` (Delete and
-     * continue) or `keepPreviousAccount` (Cancel). `null` otherwise.
-     */
+    /** The question sync waits on, while one is asked: see `OtherAccount`. */
     otherAccount: computed(() => otherAccount.value),
     continueAsOtherAccount,
     keepPreviousAccount,

@@ -4,8 +4,8 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 // App pages (My Trips, a page that doesn't exist): the app mark with the page's `title` as its
 // large heading (or the app's name, e.g. on a first visit), and, signed in, the Account's avatar,
 // which opens Your Account and has an amber dot while the session is expired; signed out, a "⋯"
-// menu holding the color mode instead. An optional `#action` floats at the bottom right; the page's last element can sit at the
-// bottom (`mt-auto`), just above the action or the safe area. The page fills what the header
+// menu holding the color mode instead. An optional `#action` floats at the bottom right; the
+// page's last element can sit at the bottom (`mt-auto`), just above the action or the safe area. The page fills what the header
 // (and a test environment's banner) leave of the screen, so that bottom stays on screen. While
 // the session is expired, a strip under the header says sync waits (`ExpiredSessionStrip`).
 const { title = null } = defineProps<{
