@@ -4,8 +4,8 @@ These files are built for one instance: Owe Yeah run by osieka.dev at `owe-yeah-
 
 ## How a build reaches test
 
-1. A push to `main` runs CI. Once every job is green, `publish` pushes `ghcr.io/rafalosieka/owe-yeah` (the app) and `ghcr.io/rafalosieka/owe-yeah-migrator`, tagged by commit SHA. Pull requests run every job but `publish` and `verify-deploy`.
-2. It renders [`compose.yaml`](compose.yaml) with both images pinned by digest. `MIGRATOR_IMAGE` and `APP_IMAGE` are the only variables it fills in, and it fails if anything else changed. It commits the result to the `deploy` branch as `test/compose.yaml`, creating the branch if it's missing, one `Deploy <commit> to test` commit per deploy. A newer push to `main` cancels an older run still in progress, so deploys land in order.
+1. A deploy starts by hand: **Run workflow** on `PR CI` in the Actions tab, on `main` (or `gh workflow run ci.yml --ref main`). That run goes through every job, and once they are green, `publish` pushes `ghcr.io/rafalosieka/owe-yeah` (the app) and `ghcr.io/rafalosieka/owe-yeah-migrator`, tagged by commit SHA. A push to `main` and a pull request run every job but `publish` and `verify-deploy`, so merging deploys nothing.
+2. It renders [`compose.yaml`](compose.yaml) with both images pinned by digest. `MIGRATOR_IMAGE` and `APP_IMAGE` are the only variables it fills in, and it fails if anything else changed. It commits the result to the `deploy` branch as `test/compose.yaml`, creating the branch if it's missing, one `Deploy <commit> to test` commit per deploy. A newer deploy cancels an older one still in progress, so deploys land in order; a push to `main` never cancels a deploy.
 3. The host's stack polls `deploy` every ~5 minutes and redeploys on a change: `db`, then `backup` and `migrate` to completion, then `app`, with `cloudflared` alongside. A failed dump or migration keeps `app` down (see [Dumps](#dumps)).
 4. `verify-deploy` polls `$TEST_URL/healthz` every 30 seconds until it reports the new commit, or fails the run after ~15 minutes. It's skipped while the repository variable `TEST_URL` is unset (see [Opening test to the public](#opening-test-to-the-public)).
 

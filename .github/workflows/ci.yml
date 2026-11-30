@@ -7,9 +7,12 @@ on:
   pull_request:
     branches:
       - main
+  # Runs every gate on the chosen ref; on `main` it also deploys to test (see `publish`).
+  workflow_dispatch:
 
+# The event name keeps a deploy out of the push group: a push to `main` must not cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -365,12 +368,13 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
-  # Ships a green `main` to test (ADR 0005): pushes both images to GHCR, then commits the
-  # osieka.dev compose, pinned to their digests, to the `deploy` branch, which the host polls.
-  # The per-ref concurrency above cancels an older run on `main` before a newer one commits.
+  # Ships a green `main` to test (ADR 0005), only when the workflow is run by hand: pushes both
+  # images to GHCR, then commits the osieka.dev compose, pinned to their digests, to the
+  # `deploy` branch, which the host polls. A push to `main` runs every gate but deploys nothing.
+  # The concurrency above cancels an older manual run on `main` before a newer one commits.
   publish:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [lint, format, type-check, unit, nuxt, build, images, db, api, ui]
     permissions:
       contents: write
