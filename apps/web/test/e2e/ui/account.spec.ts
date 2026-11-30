@@ -78,6 +78,7 @@ test('signing out sends the changes left, then the phone forgets the Trips until
   // Signed out: the sign-in screen, the session gone, and nothing of the Account on the phone.
   await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
   await expect(page).toHaveURL('/');
+  await expect(header.getByRole('button', { name: 'More' })).toBeVisible();
   expect((await page.request.get('/api/me', { headers: apiHeaders })).status()).toBe(401);
   expect(await deviceStoreOf(page)).toEqual({ trips: 0, outbox: 0, account: 0 });
 
