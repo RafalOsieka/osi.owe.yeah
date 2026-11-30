@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One paragraph or list item of a legal page, by message key. The message may place the
 // operator's details (`{name}`, `{business}`, `{nip}`, `{email}`) and the links of the
-// authorities, registers and documents it cites (`{dpa}`, `{uodo}`, `{ceidg}`, `{privacy}`,
-// `{licenses}`) by name.
+// authorities, registers and documents it cites (`{dpa}`, `{google}`, `{microsoft}`, `{uodo}`,
+// `{ceidg}`, `{privacy}`, `{terms}`, `{licenses}`) by name.
 defineProps<{ keypath: string; tag: 'p' | 'li' }>();
 
 const link = 'text-primary underline underline-offset-2';
@@ -33,6 +33,21 @@ const licenses = '/licenses.txt';
         {{ $t('privacy.recipients.dpa') }}
       </a>
     </template>
+    <template #google>
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener" :class="link">
+        {{ $t('privacy.recipients.google') }}
+      </a>
+    </template>
+    <template #microsoft>
+      <a
+        href="https://privacy.microsoft.com/privacystatement"
+        target="_blank"
+        rel="noopener"
+        :class="link"
+      >
+        {{ $t('privacy.recipients.microsoft') }}
+      </a>
+    </template>
     <template #uodo>
       <a :href="uodo.href" target="_blank" rel="noopener" :class="link">{{ uodo.host }}</a>
     </template>
@@ -41,6 +56,9 @@ const licenses = '/licenses.txt';
     </template>
     <template #privacy>
       <NuxtLink to="/privacy" :class="link">{{ $t('legal.privacyLink') }}</NuxtLink>
+    </template>
+    <template #terms>
+      <NuxtLink to="/terms" :class="link">{{ $t('legal.termsLink') }}</NuxtLink>
     </template>
     <template #licenses>
       <a :href="licenses" :class="link">{{ licenses }}</a>

@@ -738,12 +738,13 @@
   "legal": {
     "title": "Legal",
     "privacyLink": "privacy notice",
+    "termsLink": "terms of service",
     "contents": "On this page",
     "backToContents": "Back to contents"
   },
   "privacy": {
     "title": "Privacy notice",
-    "updated": "Last updated on 11 November 2026.",
+    "updated": "Last updated on 30 November 2026.",
     "intro": "Owe Yeah keeps track of what a group of people spends together and works out who owes whom. This notice says what personal data it processes, why, for how long, and what your rights are. This is a test environment: don't enter anything sensitive.",
     "controller": {
       "title": "Who is responsible",
@@ -752,27 +753,37 @@
     },
     "data": {
       "title": "What is processed",
-      "intro": "There are no accounts: Owe Yeah never asks for your email address, phone number or a password. It processes:",
-      "trips": "Trips: their name and Trip currency, the names of their Participants, their Expenses and Repayments (titles, amounts, dates and times, who paid and how each one is split), and every Revision of each Expense.",
-      "device": "A random id each device makes up for itself, and which Participant you say you are on it. Both are sent with every change you make, so the Trip shows who changed what.",
-      "notifications": "If you turn Notifications on: your browser's push subscription (its address at your browser's push service and the keys that encrypt messages for it), and which Participant you are.",
+      "intro": "Owe Yeah processes:",
+      "account": "Your Account, once you sign in: the identifier your sign-in provider gives you, the email it verified, the name it gives, and when the Account was created and last signed in. For each device you sign in on, a session: when it started, was last used and expires.",
+      "trips": "Trips: their name and Trip currency, the names of their Participants, which of them have an Account and which Account each one is, who the Owner and the Admins are, the Expenses and Repayments (titles, amounts, dates and times, who paid and how each one is split), and every Revision of each Expense, with the Participant who made it.",
+      "invitations": "Invitations: the Participant each one is for, the email an Admin gave it, if any, and when it was made.",
+      "allowlist": "The Allowlist: the emails that may create an Account while this is a test environment, and when each was added.",
+      "notifications": "If you turn Notifications on: your browser's push subscription (its address at your browser's push service and the keys that encrypt messages for it), with the Trip and the session it belongs to.",
       "reminders": "When one Participant last sent a Reminder to another.",
       "ip": "Your IP address, which every request to the server carries.",
       "none": "There is no analytics, advertising or profiling, and no decision about you is made automatically."
     },
     "namedByOthers": {
-      "title": "If someone else added you to a Trip",
-      "body": "Participants are usually added by someone else in the Trip, and may never open the app. Then your name, and the Expenses and Repayments you take part in, come from the other Participants of that Trip. We know nothing else about you and have no way to reach you, so this public notice is how we inform you (Art. 14(5)(b) GDPR)."
+      "title": "If someone else added you",
+      "participant": "Participants are usually added to a Trip by someone else in it, and may never open the app. Then your name, and the Expenses and Repayments you take part in, come from the other Participants of that Trip.",
+      "invitation": "An Admin of a Trip may give your email to an Invitation for your Participant, so that you can join the Trip by signing in with it. It is used for nothing else: the app never emails you, and only the Trip's Admins see it. Opening an Invitation's link stores nothing about you.",
+      "allowlist": "We may put your email on the Allowlist, so that you can create an Account with it.",
+      "notice": "We may have no other way to reach you, so this public notice is how we inform you (Art. 14(5)(b) GDPR)."
     },
     "purposes": {
       "title": "Why, and on what legal basis",
-      "sync": "To store Trips and sync them between the devices of the people who share them, work out balances, and send the Notifications and Reminders they ask for. The legal basis is legitimate interests (Art. 6(1)(f) GDPR): the Participants' interest in keeping one shared record of what they spent, and ours in providing it.",
+      "account": "To give you an Account, sign you in on your devices so that your Trips follow you and only the Accounts in a Trip see it, and send the Notifications you turn on. The legal basis is the agreement you enter by creating an Account (Art. 6(1)(b) GDPR, see the {terms}).",
+      "sync": "To store Trips and sync them between the devices of the Accounts in them, work out Balances, and send the Reminders they ask for. The legal basis is legitimate interests (Art. 6(1)(f) GDPR): the Participants' interest in keeping one shared record of what they spent, and ours in providing it.",
+      "invitations": "To let an Admin invite someone to their Participant by email, and to keep this test environment to the people we let in, by the Allowlist. The legal basis is legitimate interests (Art. 6(1)(f) GDPR): the Admin's in bringing the people of their Trip into it, and ours in testing the app with people we chose.",
       "security": "To keep the service secure and available: the server limits how many requests one IP address can send, and Cloudflare protects it from attacks. The legal basis is our legitimate interest in the security of the service (Art. 6(1)(f) GDPR).",
-      "voluntary": "Entering data is voluntary, but without names and Expenses there is nothing to share."
+      "voluntary": "Giving your data is voluntary, but you need an Account to use Owe Yeah, and without names and Expenses there is nothing to share."
     },
     "recipients": {
       "title": "Who else sees it",
-      "tripLink": "Everyone who has a Trip's Trip link can see and change everything in that Trip. Share it only with the people in the Trip.",
+      "people": "Everyone in a Trip sees everything in it, and which of its Participants have an Account, but not each other's emails. An Invitation's email is seen only by the Trip's Admins. Whoever has an Invitation's link sees the Trip read-only, as its Participant, until the Invitation stops working.",
+      "providers": "To sign you in, Google or Microsoft, whichever you pick, sends us its identifier for you, the email it verified and your name: never your password, your picture, or access to anything else in your account. They are independent controllers, not our processors: the provider you pick learns that you sign in to Owe Yeah, and processes that, and transfers it outside the European Economic Area, under its own policy ({google}, {microsoft}).",
+      "google": "Google Privacy Policy",
+      "microsoft": "Microsoft Privacy Statement",
       "cloudflare": "Cloudflare, Inc. passes every request on to the server, so it sees your IP address and what the app sends, Trip contents included. It acts as our processor under its {dpa}. Where Cloudflare transfers data to the United States, it relies on the EU–US Data Privacy Framework, with the standard contractual clauses as a fallback.",
       "dpa": "data processing addendum",
       "push": "If you turn Notifications on, they are delivered by the push service your browser uses (for example Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge), which your browser picks, not us. Messages are encrypted for your browser: the push service sees where and when one goes, not what it says. It may be outside the European Economic Area.",
@@ -780,27 +791,34 @@
     },
     "retention": {
       "title": "How long it is kept",
-      "test": "This is a test environment: its data may be wiped at any time without notice, and the whole test database is wiped at least once every 12 months. Until then, Trips are kept with every Revision.",
+      "test": "This is a test environment: its data may be wiped at any time without notice, and the whole test database is wiped at least once every 12 months. Until then, an Account is kept until you ask for its erasure, and Trips with every Revision.",
+      "sessions": "A session ends when you sign out on its device, or 180 days after that device last synced, and is deleted within a day, with its push subscriptions.",
+      "invitations": "An Invitation is deleted, with its email, once it stops working: when it is revoked or replaced, someone joins through it, or its Participant is removed. Declining it clears your email from it. An email stays on the Allowlist until you ask for its erasure.",
       "backups": "Before each update of the app, the server copies its database. The last 5 copies are kept, and data erased from the database stays in them until newer copies replace them.",
-      "notifications": "A push subscription is deleted when you turn Notifications off, forget the Trip, or the push service says it no longer exists.",
+      "notifications": "A push subscription is deleted when you turn Notifications off, its session ends, you leave the Trip or are removed from it, or the push service says it no longer exists.",
       "ip": "The server keeps IP addresses for limiting requests only in memory, for a few minutes. Cloudflare keeps its logs as its own policies set.",
-      "device": "On your device, a Trip stays until you forget it, clear the site's data or uninstall the app."
+      "logs": "The server logs only what fails, and never an email, a name, the identifier a provider gives you, a session or an Invitation's link.",
+      "device": "On your device, your Trips stay until you sign out, leave them or are no longer in them, clear the site's data or uninstall the app."
     },
     "rights": {
       "title": "Your rights",
       "list": "You have the right to access your data and get a copy of it, to have it rectified or erased, to restrict its processing, to object to it (Art. 21 GDPR), and to data portability.",
-      "how": "There are no accounts, so we find a Trip only by its Trip link. Write to {email}, send the Trip link and say what you want: holding the link shows you may ask about that Trip. We answer within a month.",
-      "noLink": "If you were added to a Trip but don't have its link, ask someone in the Trip for it: without it, we may not be able to find your data (Art. 11 GDPR).",
-      "inApp": "You can change and delete Expenses in the app yourself, but every Revision is kept: to erase it, write to us.",
+      "how": "Write to {email} from your Account's email, and say what you want: we act on a request about an Account or an email only when it comes from that email. A request about a Trip comes from an Account in it, or sends the link of a live Invitation to it. We answer within a month.",
+      "noAccount": "If you were added to a Trip but have no Account in it, ask one of its Admins for an Invitation: until one identifies you as that Participant, we may not be able to find your data (Art. 11 GDPR).",
+      "erasure": "Erasing your Account also erases its sessions, push subscriptions and Allowlist entry, and clears your email from Invitations. Your Participants stay in their Trips, with their names and Expenses, as Participants without an Account, as when you leave, so the others' Balances still add up: rename yourself first wherever you want to. A Trip you own passes to the Admin who joined it first, else to the Account that did, and one with no other Account is erased with yours. A whole Trip is erased only at its Owner's request.",
+      "inApp": "In the app you can rename yourself, change and delete Expenses, and leave a Trip, but every Revision is kept: to erase earlier ones, write to us.",
       "complaint": "You can complain to the President of the Personal Data Protection Office (Prezes Urzędu Ochrony Danych Osobowych, ul. Stawki 2, 00-193 Warszawa, {uodo}), or to the data protection authority where you live or work."
     },
     "storage": {
       "title": "What the app keeps on your device",
-      "intro": "Owe Yeah sets no cookies and uses no analytics. It keeps on your device only what it needs to work, so it doesn't ask for consent:",
-      "indexedDb": "IndexedDB: the Trips on this device with their Trip links, which Participant you are in each, changes not synced yet, and exchange rates, so the app works offline.",
-      "localStorage": "Local storage: light or dark mode, if you pick one; that you dismissed the suggestion to install the app; and whether this server is a test environment.",
+      "intro": "Owe Yeah uses no analytics. It sets only the cookies signing in needs, and keeps on your device only what it needs to work, so it doesn't ask for consent:",
+      "sessionCookie": "The session cookie, __Host-owe-yeah-session: a random id that keeps this device signed in to your Account. It lasts until 180 days after the device last synced, and signing out deletes it.",
+      "signInCookie": "The sign-in cookie, __Host-owe-yeah-sign-in: what checks a sign-in you started, while you are at the provider. It lasts 10 minutes, and is deleted once you are back.",
+      "indexedDb": "IndexedDB: the Account signed in on this device (its id, name and email), its Trips with their exchange rates, changes not synced yet, and the Notices on My Trips, so the app works offline.",
+      "localStorage": "Local storage: light or dark mode, if you pick one; whether this device is signed in, and which sign-in providers the server offers, so the app opens offline; that you dismissed the suggestion to install the app; and whether this server is a test environment.",
+      "sessionStorage": "Session storage, in this tab only: the page a sign-in started from, until you are back, and the Invitation you see a Trip read-only through, with its link, until the tab closes.",
       "serviceWorker": "A service worker and its cache: the app's own files, so it opens offline, and the code that shows Notifications.",
-      "remove": "Forget a Trip in its Trip tab to remove it from this device. To remove everything, clear this site's data in your browser's settings, or uninstall the app."
+      "remove": "Sign out on Your Account page to remove your Trips and your Account from this device. To remove everything, clear this site's data in your browser's settings, or uninstall the app."
     },
     "changes": {
       "title": "Changes",
@@ -809,8 +827,8 @@
   },
   "terms": {
     "title": "Terms of service",
-    "updated": "Last updated on 4 November 2026.",
-    "intro": "These terms set the rules for using Owe Yeah at this address, a service provided by electronic means. Read them before you create or join a Trip. This is a test environment: don't enter anything sensitive.",
+    "updated": "Last updated on 30 November 2026.",
+    "intro": "These terms set the rules for using Owe Yeah at this address, a service provided by electronic means. Read them before you create an Account. This is a test environment: don't enter anything sensitive.",
     "provider": {
       "title": "Who provides the service",
       "who": "Owe Yeah is provided by {name} ({business}), a sole trader entered in the Polish Central Register and Information on Economic Activity (CEIDG), NIP {nip}.",
@@ -821,24 +839,25 @@
       "title": "The service",
       "intro": "Owe Yeah keeps track of what a group of people spends together and works out who owes whom. It lets you:",
       "trips": "create Trips, add their Participants, and record Expenses and Repayments, in the Trip currency or any other;",
-      "share": "share a Trip by its Trip link, and sync it between the devices of everyone who has the link;",
+      "share": "bring people into a Trip with an Invitation, and sync it between the devices of everyone in it;",
       "balances": "see everyone's balance, and the Suggested Repayments that even them out;",
       "notifications": "get Notifications about other Participants' changes, and send Reminders;",
       "offline": "use it offline, and install it as an app.",
-      "free": "The service is free. There are no accounts: whoever has a Trip link can see and change everything in that Trip."
+      "free": "The service is free. You use it with an Account, signed in through Google or a personal Microsoft account: only the Accounts in a Trip see and change it, and its Owner and Admins look after its people."
     },
     "requirements": {
       "title": "Technical requirements",
       "intro": "To use Owe Yeah, you need:",
       "browser": "a current version of a web browser such as Chrome, Edge, Firefox or Safari, with JavaScript on and site data allowed;",
+      "account": "a Google account or a personal Microsoft account (such as outlook.com) to sign in with;",
       "connection": "an internet connection to open it the first time and to sync; after that, it works offline too;",
       "notifications": "for Notifications, a browser that supports web push; on iPhone and iPad, the app added to the Home Screen.",
-      "cookies": "Owe Yeah sets no cookies. What it keeps on your device is described in the {privacy}."
+      "cookies": "Owe Yeah sets only the cookies signing in needs. What they are, and what it keeps on your device, is described in the {privacy}."
     },
     "agreement": {
       "title": "Starting and ending the agreement",
-      "start": "The agreement to provide the service is concluded, for an indefinite period, when you first create a Trip or open a Trip link.",
-      "endYou": "You can end it at any time, without giving a reason, by no longer using Owe Yeah and forgetting your Trips on your device. How to have your data removed from the server is described in the {privacy}.",
+      "start": "The agreement to provide the service is concluded, for an indefinite period, when you create an Account by signing in for the first time.",
+      "endYou": "You can end it at any time, without giving a reason, by asking for your Account to be erased: write to {email} from your Account's email. What erasure removes and what it keeps is described in the {privacy}.",
       "endUs": "As this is a test environment, we may stop providing the service at any time; when we can, we say so in the app beforehand. We may also block access to a Trip whose content breaks the law or these terms (see below)."
     },
     "content": {
@@ -847,20 +866,20 @@
       "unlawful": "content that is illegal, or that infringes other people's rights, such as their personal rights or privacy;",
       "offensive": "insults, threats or hate speech, names and titles included;",
       "sensitive": "special categories of personal data (about health, beliefs, sex life and the like), or numbers of identity documents or payment cards;",
-      "misuse": "anything that disrupts the service: don't try to break into it or overload it, or open Trips nobody gave you the Trip link to.",
+      "misuse": "anything that disrupts the service: don't try to break into it or overload it, or to reach Trips you weren't invited to.",
       "others": "Add to a Trip only the people who take part in it."
     },
     "moderation": {
       "title": "How the rules are enforced",
       "notMonitored": "We don't read or monitor Trips, and no automated tools moderate them. We act on notices of illegal content (below), on orders of authorities, and on what we learn otherwise.",
       "actions": "If, after a person has reviewed it, we find that content is illegal or breaks these terms, we may delete it, or block access to the Trip it's in. We act diligently, objectively and in proportion, with due regard to the rights of everyone involved, freedom of expression included.",
-      "reasons": "We have no way to reach the people in a Trip, so we can't tell them about a decision ourselves. Whoever writes to {email} with the Trip link gets the reasons for a decision about that Trip, and can contest it by a complaint (below) or in court."
+      "reasons": "We send the reasons for a decision about a Trip to every Account in it, at its email. They can contest it by a complaint (below) or in court."
     },
     "report": {
       "title": "Reporting illegal content",
       "how": "If you think something in Owe Yeah is illegal, report it to {email}. Your notice should hold:",
       "reasons": "a sufficiently substantiated explanation of why you think it is illegal;",
-      "location": "exactly where it is: the Trip link, and which Expense, Repayment or Participant (its title or name, and date);",
+      "location": "exactly where it is: the Trip's address, and which Expense, Repayment or Participant (its title or name, and date);",
       "contact": "your name and email address, unless the content concerns the sexual abuse or exploitation of children (Art. 3 to 7 of Directive 2011/93/EU);",
       "goodFaith": "a statement that you believe, in good faith, that the information and allegations in it are accurate and complete.",
       "after": "We confirm we've received your notice, review it without undue delay, and tell you our decision and how to contest it. No automated means process notices or decide on them."
@@ -873,7 +892,7 @@
     },
     "complaints": {
       "title": "Complaints",
-      "how": "If Owe Yeah doesn't work as these terms say, or you disagree with our decision about content, write to {email}. Say what happened and when, and what you ask for; if it's about a Trip, send its Trip link.",
+      "how": "If Owe Yeah doesn't work as these terms say, or you disagree with our decision about content, write to {email}. Say what happened and when, and what you ask for; if it's about a Trip, send its address.",
       "answer": "We answer within 14 days, to the email address you wrote from."
     },
     "test": {

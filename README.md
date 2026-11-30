@@ -23,7 +23,7 @@ Owe Yeah is a phone-first web app for a group of people travelling together. Eve
 
 ## Features
 
-- **No password.** People sign in with their Google or personal Microsoft account, and only emails on the Allowlist can create an Account while the app is being tested. A Trip is shared by its secret link or QR code. Each person picks which Participant they are on their device.
+- **No password.** People sign in with their Google or personal Microsoft account, and only emails on the Allowlist can create an Account while the app is being tested. An Admin brings people into a Trip with an Invitation for their Participant, by link or QR code, and everyone's changes are credited to their own Participant.
 - **Expenses your way.** Enter a single amount, or itemise a Receipt line by line, split Even, by Units or by exact Amounts, with discounts, Deposits and Deposit refunds.
 - **Several payers.** Contributions such as a cash tip sit next to the Main payer, and money received comes in as Income.
 - **Any currency.** Foreign Expenses convert to the Trip currency at the day's rate, looked up automatically, or at a Manual rate you type in.

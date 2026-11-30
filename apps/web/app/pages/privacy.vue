@@ -12,29 +12,74 @@ const sections = [
     id: 'data',
     blocks: [
       { p: 'intro' },
-      { ul: ['trips', 'device', 'notifications', 'reminders', 'ip'] },
+      {
+        ul: ['account', 'trips', 'invitations', 'allowlist', 'notifications', 'reminders', 'ip'],
+      },
       { p: 'none' },
     ],
   },
-  { id: 'namedByOthers', blocks: [{ p: 'body' }] },
-  { id: 'purposes', blocks: [{ p: 'sync' }, { p: 'security' }, { p: 'voluntary' }] },
+  {
+    id: 'namedByOthers',
+    blocks: [{ p: 'participant' }, { p: 'invitation' }, { p: 'allowlist' }, { p: 'notice' }],
+  },
+  {
+    id: 'purposes',
+    blocks: [
+      { p: 'account' },
+      { p: 'sync' },
+      { p: 'invitations' },
+      { p: 'security' },
+      { p: 'voluntary' },
+    ],
+  },
   {
     id: 'recipients',
-    blocks: [{ p: 'tripLink' }, { p: 'cloudflare' }, { p: 'push' }, { p: 'server' }],
+    blocks: [
+      { p: 'people' },
+      { p: 'providers' },
+      { p: 'cloudflare' },
+      { p: 'push' },
+      { p: 'server' },
+    ],
   },
   {
     id: 'retention',
-    blocks: [{ p: 'test' }, { p: 'backups' }, { p: 'notifications' }, { p: 'ip' }, { p: 'device' }],
+    blocks: [
+      { p: 'test' },
+      { p: 'sessions' },
+      { p: 'invitations' },
+      { p: 'backups' },
+      { p: 'notifications' },
+      { p: 'ip' },
+      { p: 'logs' },
+      { p: 'device' },
+    ],
   },
   {
     id: 'rights',
-    blocks: [{ p: 'list' }, { p: 'how' }, { p: 'noLink' }, { p: 'inApp' }, { p: 'complaint' }],
+    blocks: [
+      { p: 'list' },
+      { p: 'how' },
+      { p: 'noAccount' },
+      { p: 'erasure' },
+      { p: 'inApp' },
+      { p: 'complaint' },
+    ],
   },
   {
     id: 'storage',
     blocks: [
       { p: 'intro' },
-      { ul: ['indexedDb', 'localStorage', 'serviceWorker'] },
+      {
+        ul: [
+          'sessionCookie',
+          'signInCookie',
+          'indexedDb',
+          'localStorage',
+          'sessionStorage',
+          'serviceWorker',
+        ],
+      },
       { p: 'remove' },
     ],
   },
