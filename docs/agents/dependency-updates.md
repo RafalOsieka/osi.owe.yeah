@@ -42,7 +42,7 @@ Each session checks every entry in these three against its drop condition.
 ## Steps
 
 1. Start from a fresh `main`, `vp install`.
-2. Survey: `vp outdated -r --long`, open Dependabot alerts (`gh api repos/RafalOsieka/osi.owe.yeah/dependabot/alerts`), the image tags in the table above, and the holds.
+2. Survey: `vp outdated -r --long`, `vp pm audit`, open Dependabot alerts (`gh api repos/RafalOsieka/osi.owe.yeah/dependabot/alerts`), the image tags in the table above, and the holds.
 3. Hand the user the [toolchain steps](#toolchain-steps-are-the-users) and wait.
 4. Read the release notes, and the migration guide if there is one, for every minor and major bump before making it. Note what touches our code.
 5. Move in groups, one commit each so a failing group can be reverted on its own:
@@ -50,6 +50,7 @@ Each session checks every entry in these three against its drop condition.
    2. `vp update -r --latest`. Revert any `devEngines` major the user didn't pick.
    3. The pinned images.
 6. `vp dedupe`, then explain every new peer warning in the PR body (fix it, or say why it is harmless).
+7. Run `vp pm audit` again. For each advisory left, find the path with `vp why <package>` and bump the package that pulls it in. When no fixed parent exists yet, add an override (with the usual comment), or leave it and say why in the PR body: a dev-only tool that never sees untrusted input is often not exposed.
 
 ### Vite+
 
@@ -70,7 +71,6 @@ Each session checks every entry in these three against its drop condition.
 - every suite in `AGENTS.md` [Testing](../../AGENTS.md#testing), including the `@webkit` journeys
 - `vp run db:generate` writes no new migration (a drizzle-kit bump can change the output)
 - `docker build .` and `docker build --target migrator .`
-- `vp pm audit`
 
 Updates can break these without a type error, so check that their tests ran:
 
@@ -81,4 +81,4 @@ Updates can break these without a type error, so check that their tests ran:
 
 ## The pull request
 
-One PR: `chore(deps): ...`, naming the notable moves in plain words. The body lists the breaking changes found and how each was handled, the packages held back and why, and the peer warnings left.
+One PR: `chore(deps): ...`, naming the notable moves in plain words. The body lists the breaking changes found and how each was handled, the packages held back and why, the peer warnings left, and the audit advisories left with why each is acceptable.
