@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
+
 // The Expenses tab: the Trip's Expenses, each opening its detail page, and "+ Expense".
 // While there are none, a welcome offers Add Expense, and to Admins Invite under it (online
 // only: offline it is disabled, saying why); to anyone else nothing more. Opened from a notification,
@@ -8,7 +10,12 @@ definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
 const { trip, you } = useOpenTrip();
-const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
+// Invite adds someone new, so not once the Trip has as many Participants as it can.
+const canInvite = computed(
+  () =>
+    isAdmin(trip.value.accounts, you.value?.id) &&
+    trip.value.participants.length < PARTICIPANT_LIMIT,
+);
 const online = useOnline();
 const route = useRoute();
 const router = useRouter();
@@ -59,7 +66,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         size="xl"
         class="mt-8 px-6"
       />
-      <template v-if="admin">
+      <template v-if="canInvite">
         <UButton
           icon="i-lucide-send"
           :label="$t('invite.action')"

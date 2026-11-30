@@ -25,7 +25,21 @@ const online = useOnline();
 const route = useRoute();
 
 // The Participant without an Account it is for, when opened for one.
-const invited = computed(() => trip.value.participants.find(({ id }) => id === route.query.for));
+const invited = computed(() =>
+  trip.value.participants.find(
+    ({ id }) =>
+      id === route.query.for &&
+      !trip.value.accounts.some(({ participantId }) => participantId === id),
+  ),
+);
+// Opened for a Participant the Trip no longer has, or who has an Account by now: back to People.
+watch(
+  invited,
+  (now) => {
+    if (route.query.for && !now) void back(`/trips/${trip.value.id}/people`);
+  },
+  { immediate: true },
+);
 const parent = computed(() =>
   invited.value ? `/trips/${trip.value.id}/people` : `/trips/${trip.value.id}/settings`,
 );

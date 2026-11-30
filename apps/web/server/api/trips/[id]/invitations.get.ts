@@ -1,6 +1,7 @@
 import type { TripInvitationsResponse } from '@osi/owe-yeah-domain';
-import { createError, defineEventHandler } from 'nuxt/server';
+import { defineEventHandler } from 'nuxt/server';
 import { invitations } from '../../../trip';
+import { managed } from '../../../utils/invitation-access';
 import { requireTrip } from '../../../utils/trip-access';
 
 /**
@@ -9,7 +10,5 @@ import { requireTrip } from '../../../utils/trip-access';
  */
 export default defineEventHandler(async (event): Promise<TripInvitationsResponse> => {
   const { trip, you } = await requireTrip(event);
-  const listed = await invitations().list(trip.id, you);
-  if ('refused' in listed) throw createError({ status: 403, statusText: 'Not an Admin' });
-  return { invitations: listed };
+  return { invitations: managed(await invitations().list(trip.id, you)) };
 });

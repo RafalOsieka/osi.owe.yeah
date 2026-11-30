@@ -12,7 +12,7 @@ import { v7 as uuidv7 } from 'uuid';
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
 const { trip, you, addParticipant } = useOpenTrip();
-const { admin, online, invitations, of } = useTripInvitations();
+const { admin, online, invitations, invitationOf } = useTripInvitations();
 const { t } = useI18n();
 
 const parent = computed(() => `/trips/${trip.value.id}/settings`);
@@ -21,7 +21,7 @@ const full = computed(() => trip.value.participants.length >= PARTICIPANT_LIMIT)
 
 /** The line under a Participant without an Account, for Admins: their Invitation. */
 function invitationLine(participantId: string): string | null {
-  const invitation = of(participantId);
+  const invitation = invitationOf(participantId);
   if (!invitation) return null;
   return invitation.email
     ? t('people.invitedWithEmail', { email: invitation.email })
@@ -87,7 +87,7 @@ useHead({ title: () => t('people.title') });
           </NuxtLink>
           <!-- Only once the Invitations are known: before that, no one has "none". -->
           <UButton
-            v-if="invitations && !of(participant.id)"
+            v-if="invitations && !invitationOf(participant.id)"
             :to="`/trips/${trip.id}/invite?for=${participant.id}`"
             variant="soft"
             icon="i-lucide-send"

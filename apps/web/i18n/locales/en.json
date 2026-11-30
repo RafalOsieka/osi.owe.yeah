@@ -861,7 +861,6 @@
     "admin": "Admin",
     "nameInTrip": "Name in this Trip",
     "saveName": "Save",
-    "notFound": "{name} is no longer in the Trip.",
     "invitation": {
       "title": "Invitation",
       "offline": "Invitation details need a connection",

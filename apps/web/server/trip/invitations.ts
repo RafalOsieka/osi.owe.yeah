@@ -34,7 +34,7 @@ export type JoinRefusal = 'otherEmail';
 type Refused<R> = { refused: R };
 
 /** Why an Admin's change to an Invitation is refused: the acting Participant isn't an Admin. */
-type NotAdmin = Refused<'notAdmin'>;
+export type NotAdmin = Refused<'notAdmin'>;
 
 /**
  * Invitations (ADR 0007): the one server module that makes them, lists, replaces, changes and
@@ -67,14 +67,17 @@ export function createInvitations(db: Database) {
   }
 
   /**
-   * Runs `change` to the Trip's Invitations for its Admin `acting`, in one transaction that
-   * locks the Trip, and raises the Trip version when it changed one: refused for anyone else.
+   * Runs `change` to the Trip's Invitation `id` for its Admin `acting`, in one transaction that
+   * locks the Trip, and raises the Trip version when it changed it: refused for anyone else.
+   * `null` without running it for an `id` that isn't one.
    */
   async function manage<T>(
     tripId: string,
     acting: string,
+    id: string,
     change: (tx: Transaction) => Promise<T | null>,
   ): Promise<T | NotAdmin | null> {
+    if (!z.uuid().safeParse(id).success) return null;
     return db.transaction(async (tx) => {
       await lockTrip(tx, tripId);
       if (!(await isAdmin(tx, tripId, acting))) return { refused: 'notAdmin' } as const;
@@ -166,7 +169,7 @@ export function createInvitations(db: Database) {
       acting: string,
       id: string,
     ): Promise<NewInvitation | NotAdmin | null> {
-      return manage(tripId, acting, async (tx) => {
+      return manage(tripId, acting, id, async (tx) => {
         const [old] = await tx
           .delete(invitations)
           .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))
@@ -193,7 +196,7 @@ export function createInvitations(db: Database) {
       id: string,
       { email }: InvitationEmailRequest,
     ): Promise<TripInvitation | NotAdmin | null> {
-      return manage(tripId, acting, async (tx) => {
+      return manage(tripId, acting, id, async (tx) => {
         const [changed] = await tx
           .update(invitations)
           .set({ email })
@@ -216,7 +219,7 @@ export function createInvitations(db: Database) {
       acting: string,
       id: string,
     ): Promise<{ id: string } | NotAdmin | null> {
-      return manage(tripId, acting, async (tx) => {
+      return manage(tripId, acting, id, async (tx) => {
         const [revoked] = await tx
           .delete(invitations)
           .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))

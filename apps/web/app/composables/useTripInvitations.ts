@@ -30,6 +30,8 @@ export function useTripInvitations() {
       ).invitations;
       failed.value = false;
     } catch {
+      // What was known may be stale now, e.g. a replaced link: none is shown rather than that.
+      known.value = null;
       failed.value = true;
     }
   }
@@ -62,7 +64,7 @@ export function useTripInvitations() {
     refresh,
 
     /** The live Invitation of the Participant `participantId`, while the Invitations are known. */
-    of(participantId: string): TripInvitation | null {
+    invitationOf(participantId: string): TripInvitation | null {
       return (
         invitations.value?.find((invitation) => invitation.participantId === participantId) ?? null
       );

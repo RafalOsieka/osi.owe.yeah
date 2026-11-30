@@ -7,8 +7,10 @@ import {
   reminderMessageSchema,
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
+  tripInvitationsResponseSchema,
   type ChangeResult,
   type Expense,
+  type InvitationEmailRequest,
   type InvitationRequest,
   type Participant,
   type PushKeys,
@@ -595,6 +597,45 @@ describeApi('Trip API', () => {
     });
     expect(refused.status).toBe(409);
     expect((await pulled(trip.id, kasias)).participants).toHaveLength(2);
+  });
+
+  it('lets only an Admin of the Trip list, replace, change and revoke its Invitations', async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const bartek = participant('Bartek');
+    const created = newInvitationSchema.parse(
+      await (
+        await invite(trip.id, kasias, { participant: { kind: 'new', ...bartek }, email: null })
+      ).json(),
+    );
+    const anias = await joined(ania);
+    const listed = (cookie: string) =>
+      fetch(`/api/trips/${trip.id}/invitations`, { headers: deviceHeaders(cookie) });
+    const manage = (cookie: string, path: string, method: string, body?: InvitationEmailRequest) =>
+      fetch(`/api/trips/${trip.id}/invitations/${path}`, {
+        method,
+        headers: deviceHeaders(cookie),
+        body: body && JSON.stringify(body),
+      });
+
+    expect(tripInvitationsResponseSchema.parse(await (await listed(kasias)).json())).toEqual({
+      invitations: [{ id: created.id, participantId: bartek.id, email: null }],
+    });
+    expect((await listed(anias)).status).toBe(403);
+    expect((await manage(anias, created.id, 'DELETE')).status).toBe(403);
+
+    const changed = await manage(kasias, created.id, 'PATCH', { email: 'Bartek@Example.com' });
+    expect(await changed.json()).toEqual({
+      id: created.id,
+      participantId: bartek.id,
+      email: 'bartek@example.com',
+    });
+    const replaced = await manage(kasias, `${created.id}/replace`, 'POST');
+    const { id } = newInvitationSchema.parse(await replaced.json());
+    expect((await manage(kasias, id, 'DELETE')).status).toBe(204);
+    // Gone, never made, or no id at all: the one 404.
+    for (const gone of [id, uuidv7(), 'not-a-uuid']) {
+      expect((await manage(kasias, gone, 'DELETE')).status).toBe(404);
+    }
   });
 
   it("looks up the rate of a currency in the Trip's own on a date, before any Expense needs it", async () => {

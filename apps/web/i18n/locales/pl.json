@@ -861,7 +861,6 @@
     "admin": "Admin",
     "nameInTrip": "Imię w tej podróży",
     "saveName": "Zapisz",
-    "notFound": "{name} nie jest już w podróży.",
     "invitation": {
       "title": "Zaproszenie",
       "offline": "Szczegóły zaproszenia wymagają połączenia z internetem",

@@ -28,11 +28,12 @@ const back = useBack();
 const parent = computed(() => `/trips/${trip.value.id}/people`);
 const participantId = String(route.params.participantId);
 const person = computed(() => trip.value.participants.find(({ id }) => id === participantId));
-const role = computed(
-  () => trip.value.accounts.find((account) => account.participantId === participantId)?.role,
+// Their Account in the Trip, if they have one, and its role there.
+const account = computed(() =>
+  trip.value.accounts.find((account) => account.participantId === participantId),
 );
-const hasAccount = computed(() => role.value !== undefined);
-const invitation = computed(() => invitations.of(participantId));
+const hasAccount = computed(() => account.value !== undefined);
+const invitation = computed(() => invitations.invitationOf(participantId));
 
 // The same change as adding them, under their id: the last name saved wins (ADR 0002).
 async function rename(name: string): Promise<void> {
@@ -43,7 +44,7 @@ async function rename(name: string): Promise<void> {
 // One change to the Invitation at a time; a refused one says so, and the section shows the
 // Invitations as the server has them now.
 const busy = ref(false);
-async function changing(change: (current: TripInvitation) => Promise<void>): Promise<void> {
+async function changeInvitation(change: (current: TripInvitation) => Promise<void>): Promise<void> {
   const current = invitation.value;
   if (!current || busy.value) return;
   busy.value = true;
@@ -64,7 +65,7 @@ const linkOpen = ref(false);
 
 async function replace(): Promise<void> {
   replacing.value = false;
-  await changing(async (current) => {
+  await changeInvitation(async (current) => {
     const link = invitationLink(await invitations.replace(current));
     replaced.value = { name: person.value?.name ?? '', link, email: current.email };
     linkOpen.value = true;
@@ -76,7 +77,7 @@ useCloseOnBack(revoking);
 
 async function revoke(): Promise<void> {
   revoking.value = false;
-  await changing(async (current) => {
+  await changeInvitation(async (current) => {
     await invitations.revoke(current);
     toast.add({ title: t('people.invitation.revoked'), icon: 'i-lucide-check' });
   });
@@ -100,7 +101,7 @@ function validateEmail(form: Partial<typeof emailState>): FormError[] {
 async function saveEmail(): Promise<void> {
   const email = emailState.email.trim() ? invitationEmailSchema.parse(emailState.email) : null;
   editingEmail.value = false;
-  await changing(async (current) => {
+  await changeInvitation(async (current) => {
     await invitations.changeEmail(current, { email });
     toast.add({ title: t('people.invitation.emailSaved'), icon: 'i-lucide-check' });
   });
@@ -149,7 +150,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </p>
         <p class="mt-1.5 flex items-center gap-1.5">
           <YouBadge v-if="person.id === you?.id" class="ms-0" />
-          <RoleBadge :role="role" class="ms-0" />
+          <RoleBadge :role="account?.role" class="ms-0" />
           <span v-if="!hasAccount" class="text-sm text-muted">{{ $t('people.noAccount') }}</span>
         </p>
       </div>
