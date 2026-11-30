@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url';
+
 const dev = process.env.NODE_ENV === 'development';
 
 export default defineNuxtConfig({
@@ -132,16 +134,26 @@ export default defineNuxtConfig({
     commitSha: 'dev',
     // Signing in (ADR 0007, `server/accounts`). The app's public origin, which providers return
     // to at `<origin>/auth/<provider>/callback` (`NUXT_ORIGIN`, e.g. `https://example.com`).
-    // Google's OAuth client (`NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`), and its
-    // issuer (`NUXT_GOOGLE_ISSUER`), overridden only to point at a stand-in. The server refuses
-    // to start without a provider. Development signs in through the stand-in provider of
-    // `vp run dev:oidc` (`test/e2e/harness/oidc-provider.ts`, whose `STAND_IN_CLIENT` this is),
-    // as the ui and api suites do through their own settings.
+    // Each provider's OAuth client (`NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`,
+    // `NUXT_MICROSOFT_CLIENT_ID`, `NUXT_MICROSOFT_CLIENT_SECRET`), and its issuer
+    // (`NUXT_GOOGLE_ISSUER`, `NUXT_MICROSOFT_ISSUER`), overridden only to point at a stand-in.
+    // A provider without a client isn't offered, and the server refuses to start without any.
+    // Microsoft's issuer is the tenant of personal accounts, so work and school accounts can't
+    // sign in. Development signs in through the stand-in provider of `vp run dev:oidc`
+    // (`test/e2e/harness/oidc-provider.ts`, whose `STAND_IN_CLIENT` this is) for both, as the
+    // ui and api suites do through their own settings.
     origin: dev ? 'http://localhost:3000' : '',
     google: {
       clientId: dev ? 'owe-yeah' : '',
       clientSecret: dev ? 'stand-in-secret' : '',
       issuer: dev ? 'http://127.0.0.1:5556' : 'https://accounts.google.com',
+    },
+    microsoft: {
+      clientId: dev ? 'owe-yeah' : '',
+      clientSecret: dev ? 'stand-in-secret' : '',
+      issuer: dev
+        ? 'http://127.0.0.1:5556'
+        : 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
     },
     // Tests and development only: `NUXT_INSECURE_ISSUER` lets an issuer answer over plain http,
     // as the stand-in does, and `NUXT_INSECURE_COOKIES` sets cookies without `Secure` (and its
@@ -171,6 +183,17 @@ export default defineNuxtConfig({
     // for every page while offline.
     prerender: { routes: ['/'] },
   },
+  hooks: {
+    // A sign-in the rate limiter stops returns to the page it started from, which says so
+    // (`server/error/sign-in-rate-limited.ts`): its handler comes before Nuxt's own, which
+    // answers every other error.
+    'nitro:config'(config) {
+      const signInRateLimited = fileURLToPath(
+        new URL('./server/error/sign-in-rate-limited.ts', import.meta.url),
+      );
+      config.errorHandler = [signInRateLimited, ...[config.errorHandler ?? []].flat()];
+    },
+  },
   devtools: { enabled: true },
   security: {
     // CSRF tokens aren't needed: state-changing requests must come from the app's own pages
@@ -182,7 +205,8 @@ export default defineNuxtConfig({
     // front the header is missing, and every client shares one limit.
     // Off in development, so Vite's many module requests don't exhaust the shared bucket, and
     // for the e2e suites (`UI_E2E`, and the api suite built under Vitest), whose requests all
-    // come from one address.
+    // come from one address. The api suite turns it on with `NUXT_SECURITY_RATE_LIMITER` to
+    // stop a sign-in.
     rateLimiter:
       dev || process.env.UI_E2E || process.env.VITEST ? false : { ipHeader: 'cf-connecting-ip' },
     // The app loads and connects to its own origin only: rates come through its own server.

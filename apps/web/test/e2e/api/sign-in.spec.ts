@@ -1,6 +1,11 @@
 import { createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
+import {
+  SYNC_SCHEMA_HEADER,
+  SYNC_SCHEMA_VERSION,
+  providersResponseSchema,
+  type Provider,
+} from '@osi/owe-yeah-domain';
 import { createTest, fetch, startServer } from '@nuxt/test-utils/e2e';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { DEFAULT_PERSON, STAND_IN_CLIENT, startOidcProvider } from '../harness/oidc-provider';
@@ -41,12 +46,19 @@ const SESSION_COOKIE = '__Host-owe-yeah-session';
 const SIGN_IN_COOKIE = '__Host-owe-yeah-sign-in';
 
 /**
- * A browser's sign-in from its start to its callback, starting with `query` and the callback
- * reached with the stand-in's answer changed by `tamper`, on a browser with the `session`
- * cookie if given: the start's response, and the callback's.
+ * A browser's sign-in with `provider` from its start to its callback, starting with `query` and
+ * the callback reached with the stand-in's answer changed by `tamper`, on a browser with the
+ * `session` cookie if given: the start's response, and the callback's.
  */
-async function signIn(query = '', tamper = (callback: URL) => callback, session?: string) {
-  const start = await fetch(`/auth/google${query}`, { redirect: 'manual' });
+async function signIn(
+  query = '',
+  {
+    provider = 'google',
+    tamper = (callback: URL) => callback,
+    session,
+  }: { provider?: Provider; tamper?: (callback: URL) => URL; session?: string } = {},
+) {
+  const start = await fetch(`/auth/${provider}${query}`, { redirect: 'manual' });
   const signInCookie = setCookieOf(start, SIGN_IN_COOKIE);
   const authorize = await globalThis.fetch(start.headers.get('location') ?? '', {
     redirect: 'manual',
@@ -86,6 +98,9 @@ describeApi('Signing in', () => {
       NUXT_GOOGLE_CLIENT_ID: STAND_IN_CLIENT.id,
       NUXT_GOOGLE_CLIENT_SECRET: STAND_IN_CLIENT.secret,
       NUXT_GOOGLE_ISSUER: provider.issuer,
+      NUXT_MICROSOFT_CLIENT_ID: STAND_IN_CLIENT.id,
+      NUXT_MICROSOFT_CLIENT_SECRET: STAND_IN_CLIENT.secret,
+      NUXT_MICROSOFT_ISSUER: provider.issuer,
       NUXT_INSECURE_ISSUER: 'true',
     },
   });
@@ -174,9 +189,11 @@ describeApi('Signing in', () => {
   });
 
   it('signs no one in at a callback the browser did not start, or whose state is not its own', async () => {
-    const forged = await signIn('?returnTo=/trips/abc', (callback) => {
-      callback.searchParams.set('state', 'forged');
-      return callback;
+    const forged = await signIn('?returnTo=/trips/abc', {
+      tamper: (callback) => {
+        callback.searchParams.set('state', 'forged');
+        return callback;
+      },
     });
     const callback = (await signIn()).callback;
     const withoutCookie = await fetch(`${callback.pathname}${callback.search}`, {
@@ -189,8 +206,110 @@ describeApi('Signing in', () => {
     expect(setCookieOf(withoutCookie, SESSION_COOKIE)).toBeUndefined();
   });
 
-  it('offers no provider it is not configured with', async () => {
+  it('signs a personal Microsoft account in, back where it started', async () => {
+    allow(inject('databaseUrl')!, 'ola.nowak@outlook.com');
+    provider.signInAs({
+      looksLike: 'microsoft',
+      subject: 'ola-oid',
+      email: 'Ola.Nowak@Outlook.com',
+      emailVerified: true,
+      name: 'Ola',
+    });
+    onTestFinished(() => provider.signInAs(DEFAULT_PERSON));
+
+    const { start, back } = await signIn('?returnTo=/trips/abc', { provider: 'microsoft' });
+
+    const authorize = new URL(start.headers.get('location') ?? '');
+    expect(authorize.searchParams.get('redirect_uri')).toBe(`${origin}/auth/microsoft/callback`);
+    expect(back.headers.get('location')).toBe('/trips/abc');
+    const session = setCookieOf(back, SESSION_COOKIE);
+    expect(session).toMatch(/; SameSite=Strict/);
+    expect(await (await me(sentBack(session!))).json()).toMatchObject({
+      email: 'ola.nowak@outlook.com',
+      name: 'Ola',
+    });
+  });
+
+  it('refuses a Microsoft sign-in with no email, as unverified', async () => {
+    provider.signInAs({
+      looksLike: 'microsoft',
+      subject: 'no-email-oid',
+      email: 'unverified@outlook.com',
+      emailVerified: false,
+      name: 'Unverified',
+    });
+    onTestFinished(() => provider.signInAs(DEFAULT_PERSON));
+
+    const { back } = await signIn('', { provider: 'microsoft' });
+
+    expect(back.headers.get('location')).toBe('/#refused=noVerifiedEmail');
+    expect(setCookieOf(back, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('refuses a sign-in whose email another Account has, naming the provider it signs in with', async () => {
+    await sessionCookie();
+    provider.signInAs({ ...DEFAULT_PERSON, looksLike: 'microsoft', subject: 'alex-oid' });
+    onTestFinished(() => provider.signInAs(DEFAULT_PERSON));
+
+    const { back } = await signIn('?returnTo=/trips/abc', { provider: 'microsoft' });
+
+    expect(back.headers.get('location')).toBe(
+      '/trips/abc#refused=emailTaken&email=alex%40example.com&provider=google',
+    );
+    expect(setCookieOf(back, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('offers each provider it is configured with, and no other', async () => {
+    const offered = async () =>
+      providersResponseSchema.parse(
+        await (await fetch('/api/providers', { headers: appHeaders })).json(),
+      );
+    expect(await offered()).toEqual({ providers: ['google', 'microsoft'] });
+
+    onTestFinished(() => startServer());
+    await startServer({ env: { NUXT_MICROSOFT_CLIENT_ID: '' } });
+
+    expect(await offered()).toEqual({ providers: ['google'] });
     expect((await fetch('/auth/microsoft', { redirect: 'manual' })).status).toBe(404);
+  });
+
+  it('sends a sign-in the rate limiter stops back where it started, saying so', async () => {
+    onTestFinished(() => startServer());
+    // The limiter is off in the suite: on, every address gets 3 requests a minute.
+    await startServer({
+      env: {
+        NUXT_SECURITY_RATE_LIMITER: JSON.stringify({ tokensPerInterval: 3, interval: 60_000 }),
+      },
+    });
+    const start = await fetch('/auth/google?returnTo=/trips/abc', { redirect: 'manual' });
+    const signInCookie = sentBack(setCookieOf(start, SIGN_IN_COOKIE)!);
+    const authorize = await globalThis.fetch(start.headers.get('location') ?? '', {
+      redirect: 'manual',
+    });
+    const callback = new URL(authorize.headers.get('location') ?? '');
+    // Starting again uses up what is left, until the limiter stops it.
+    const startAgain = () => fetch('/auth/google?returnTo=/trips/abc', { redirect: 'manual' });
+    let stopped = await startAgain();
+    for (
+      let tries = 1;
+      tries < 5 && stopped.headers.get('location')?.startsWith(provider.issuer);
+      tries++
+    ) {
+      stopped = await startAgain();
+    }
+    expect(stopped.status).toBe(302);
+    expect(stopped.headers.get('location')).toBe('/trips/abc#refused=rateLimited');
+
+    const back = await fetch(`${callback.pathname}${callback.search}`, {
+      redirect: 'manual',
+      headers: { cookie: signInCookie },
+    });
+
+    expect(back.status).toBe(302);
+    expect(back.headers.get('location')).toBe('/#refused=rateLimited');
+    expect(setCookieOf(back, SESSION_COOKIE)).toBeUndefined();
+    // Anything else it stops is an error, as before.
+    expect((await fetch('/api/me', { headers: appHeaders })).status).toBe(429);
   });
 
   it('says who is signed in only with a live session', async () => {
@@ -201,7 +320,7 @@ describeApi('Signing in', () => {
   it('signing in again on a device ends the session it had', async () => {
     const before = await sessionCookie();
 
-    const { back } = await signIn('', undefined, before);
+    const { back } = await signIn('', { session: before });
 
     expect((await me(before)).status).toBe(401);
     expect((await me(sentBack(setCookieOf(back, SESSION_COOKIE)!))).status).toBe(200);
@@ -242,7 +361,8 @@ describeApi('Signing in', () => {
   it('refuses to start without a sign-in provider', async () => {
     onTestFinished(() => startServer());
 
-    await expect(startServer({ env: { NUXT_GOOGLE_CLIENT_ID: '' } })).rejects.toThrow(
+    const noProvider = { NUXT_GOOGLE_CLIENT_ID: '', NUXT_MICROSOFT_CLIENT_ID: '' };
+    await expect(startServer({ env: noProvider })).rejects.toThrow(
       /No sign-in provider is configured/,
     );
   });

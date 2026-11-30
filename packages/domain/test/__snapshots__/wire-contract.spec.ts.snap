@@ -1394,6 +1394,25 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
       "type": "object",
     },
+    "providers": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "providers": {
+          "items": {
+            "enum": [
+              "google",
+              "microsoft",
+            ],
+            "type": "string",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "providers",
+      ],
+      "type": "object",
+    },
     "pull": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

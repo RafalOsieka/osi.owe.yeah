@@ -10,6 +10,6 @@ import { createSignIn } from './sign-in';
 export const accounts = lazy(() => createAccounts(getDb()));
 
 export const signIn = lazy(() => {
-  const { origin, google, insecureIssuer } = useRuntimeConfig();
-  return createSignIn({ origin, providers: { google }, insecureIssuer });
+  const { origin, google, microsoft, insecureIssuer } = useRuntimeConfig();
+  return createSignIn({ origin, providers: { google, microsoft }, insecureIssuer });
 });

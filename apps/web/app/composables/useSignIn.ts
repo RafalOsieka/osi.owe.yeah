@@ -1,4 +1,10 @@
-import { signInRefusalSchema, type SignInRefusal } from '@osi/owe-yeah-domain';
+import {
+  PROVIDERS,
+  providersResponseSchema,
+  signInRefusalSchema,
+  type Provider,
+  type SignInRefusal,
+} from '@osi/owe-yeah-domain';
 import { z } from 'zod';
 
 /**
@@ -14,10 +20,33 @@ const SIGNED_IN_KEY = 'owe-yeah:signed-in';
 // sees (a Trip link's token, ADR 0001): kept in this tab until the sign-in returns.
 const STARTED_FROM_KEY = 'owe-yeah:sign-in-from';
 const startedFromSchema = z.object({ path: z.string(), hash: z.string() });
+// The providers the server last offered, so the sign-in screen has its buttons offline too.
+const PROVIDERS_KEY = 'owe-yeah:providers';
 
 const status = ref<SignInStatus>('checking');
 const refusal = ref<SignInRefusal | null>(null);
+const providers = ref<readonly Provider[]>([]);
 let checked = false;
+
+/**
+ * The providers the server offered when last asked, or every one before it ever answered, so
+ * the sign-in screen has buttons while it asks, and offline.
+ */
+function rememberedProviders(): readonly Provider[] {
+  try {
+    return providersResponseSchema.parse(JSON.parse(localStorage.getItem(PROVIDERS_KEY) ?? ''))
+      .providers;
+  } catch {
+    return PROVIDERS;
+  }
+}
+
+/** Asks the server which providers it offers (`/api/providers`), and remembers the answer. */
+async function askProviders(): Promise<void> {
+  const answer = providersResponseSchema.parse(await syncApi('/api/providers'));
+  providers.value = answer.providers;
+  localStorage.setItem(PROVIDERS_KEY, JSON.stringify(answer));
+}
 
 /** The refusal the sign-in callback put in the address's fragment, if it did. */
 function refusalIn(hash: string): SignInRefusal | null {
@@ -40,12 +69,16 @@ function takeStartedFrom(): z.infer<typeof startedFromSchema> | null {
 
 /**
  * Checks the device once, on app open: takes a sign-in refusal from the address, and asks the
- * server (`/api/me`) whether the device is signed in. Until it answers, the device is what it
- * last heard, or `checking` the first time; offline, or without an answer, it stays what it
- * last heard. Back from a sign-in, the address gets the fragment it started with again.
+ * server (`/api/me`) whether the device is signed in, and which providers it offers. Until it
+ * answers, the device is what it last heard, or `checking` the first time; offline, or without
+ * an answer, it stays what it last heard. Back from a sign-in, the address gets the fragment
+ * it started with again.
  */
 async function check(): Promise<void> {
   const router = useRouter();
+  providers.value = rememberedProviders();
+  // Offline, or a server that can't answer: the remembered providers stand.
+  void askProviders().catch(() => {});
   const remembered = localStorage.getItem(SIGNED_IN_KEY) === 'true';
   status.value = remembered ? 'signedIn' : navigator.onLine ? 'checking' : 'signedOut';
 
@@ -78,8 +111,8 @@ async function check(): Promise<void> {
 
 /**
  * Signing in, for the app's screens: whether the device is signed in (`SignInStatus`), why the
- * last sign-in was refused, and where a provider's button starts one. The first call checks
- * the device (`check`); the app makes it as it opens.
+ * last sign-in was refused, the providers the server offers, and where a provider's button
+ * starts a sign-in. The first call checks the device (`check`); the app makes it as it opens.
  */
 export function useSignIn() {
   if (!checked) {
@@ -92,11 +125,17 @@ export function useSignIn() {
   return {
     status: readonly(status),
     refusal: readonly(refusal),
+    providers: readonly(providers),
 
     /** The address that starts a sign-in with `provider`, returning to the page shown now. */
-    startHref(provider: 'google'): string {
+    startHref(provider: Provider): string {
       const returnTo = router.resolve({ path: route.path, query: route.query }).fullPath;
       return `/auth/${provider}?${new URLSearchParams({ returnTo })}`;
+    },
+
+    /** Forgets why the last sign-in was refused, so the sign-in screen offers every provider. */
+    dismissRefusal(): void {
+      refusal.value = null;
     },
 
     /** Keeps the fragment of the page shown now for when the sign-in returns to it. */
