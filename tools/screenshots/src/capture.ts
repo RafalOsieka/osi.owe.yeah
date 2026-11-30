@@ -1,8 +1,8 @@
 // The app's screenshot set for design reviews (the council skill's design branch): seeds three
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 68
-// screens walked, 46 captured (11 of them in dark too), in three review groups: a (signing in,
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 70
+// screens walked, 48 captured (12 of them in dark too), in three review groups: a (signing in,
 // the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //
@@ -151,22 +151,32 @@ const SCREENS = {
   ],
   'a24-trip-tab': [
     'Trip tab',
-    'The Trip tab: Participants with Add Participant, notifications, name and Trip currency, Recently deleted, Forget.',
+    'The Trip tab: the People card with the first faces, the counts and Invite, name and Trip currency, Recently deleted, notifications, Forget.',
     'both',
+  ],
+  'a30-people': [
+    'People',
+    'The People page of an Admin: you with an Account, the Owner; the Participants without an Account, each with Invite; Add Participant and Invite at the bottom.',
+    'both',
+  ],
+  'a33-person': [
+    'Person',
+    "A Participant without an Account's page for an Admin: Name in this Trip, the Invitation section with Invite, and Remove from Trip.",
+    'light',
   ],
   'a25-add-participant': [
     'Add Participant',
-    'The Add Participant sheet with a name typed in.',
+    "The People page's Add Participant sheet with a name typed in.",
     'light',
   ],
   'a26-participant-on-expenses': [
     'Participant on Expenses',
-    "A Participant tapped who is on Expenses: the sheet says they can't be removed.",
+    "Remove from Trip on the page of a Participant on Expenses: the sheet says they can't be removed.",
     'light',
   ],
   'a27-participant-removable': [
     'Participant on no Expense',
-    'A Participant tapped who is on no Expense: the sheet offers Remove from Trip.',
+    'Remove from Trip on the page of a Participant on no Expense: the sheet offers it.',
     'none',
   ],
   'a28-forget-trip': [
@@ -1041,22 +1051,31 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   // The Trip tab and the pages under it.
   const settings = async (remote: { page: string }) => {
     await go(`${remote.page}/settings`);
-    await page.getByRole('region', { name: 'Participants' }).waitFor();
+    await page.getByRole('region', { name: 'People' }).waitFor();
   };
-  const participant = (name: string) =>
-    page
-      .getByRole('region', { name: 'Participants' })
-      .getByRole('button', { name: new RegExp(`^${name}`) });
+  /** Opens the People page of the Trip, then the page of the Participant called `name`. */
+  const person = async (remote: { page: string }, name: string) => {
+    await go(`${remote.page}/people`);
+    await main.getByRole('link', { name: new RegExp(`^${name}`) }).click();
+    await page.getByLabel('Name in this Trip').waitFor();
+  };
   await settings(croatia);
   await snap('a24-trip-tab', true);
+  await go(`${croatia.page}/people`);
+  await link('Invite Tomek').waitFor();
+  await snap('a30-people', true);
   await button('Add Participant').click();
   await page.getByRole('dialog', { name: 'Add Participant' }).getByLabel('Name').fill('Zofia');
   await snap('a25-add-participant');
   await close();
-  await participant('Tomek').click();
-  await page.getByRole('dialog', { name: 'Tomek' }).getByText("can't be removed").waitFor();
+  await person(croatia, 'Tomek');
+  await text('No Invitation yet').waitFor();
+  await snap('a33-person', true);
+  await button('Remove from Trip').click();
+  await sheet.getByText("can't be removed").waitFor();
   await snap('a26-participant-on-expenses');
   await close();
+  await settings(croatia);
   await button('Forget this Trip').click();
   await page.getByRole('dialog', { name: 'Forget this Trip' }).waitFor();
   await snap('a28-forget-trip');
@@ -1132,15 +1151,15 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await go(mazury.page);
   await text('No Expenses yet').waitFor();
   await snap('a14-expenses-empty', true);
-  await settings(mazury);
-  await participant('Bartek').click();
-  const bartek = page.getByRole('dialog', { name: 'Bartek' });
-  await bartek.getByRole('button', { name: 'Remove from Trip' }).waitFor();
+  await person(mazury, 'Bartek');
+  await button('Remove from Trip').click();
+  await sheet.getByRole('button', { name: 'Remove from Trip' }).waitFor();
   await snap('a27-participant-removable');
   await offline();
-  await bartek.getByRole('button', { name: 'Remove from Trip' }).click();
-  await bartek.waitFor({ state: 'hidden' });
-  await participant('Bartek').waitFor({ state: 'detached' });
+  await sheet.getByRole('button', { name: 'Remove from Trip' }).click();
+  await page.waitForURL(`**${mazury.page}/people`);
+  await main.getByRole('link', { name: /^Bartek/ }).waitFor({ state: 'detached' });
+  await settings(mazury);
   await button('Forget this Trip').click();
   await text('1 change on this device').waitFor();
   await snap('a29-forget-trip-unsynced');

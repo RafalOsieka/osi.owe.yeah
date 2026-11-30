@@ -141,7 +141,8 @@
     "emailInvalid": "Enter an email address, or leave it empty.",
     "create": "Create Invitation",
     "offline": "Needs a connection",
-    "failed": "The Invitation couldn't be created. Try again."
+    "failed": "The Invitation couldn't be created. Try again.",
+    "titleFor": "Invite {name}"
   },
   "invitationLink": {
     "title": "Invitation for {name}",
@@ -842,6 +843,46 @@
     "law": {
       "title": "Governing law",
       "body": "These terms are governed by Polish law. If you are a consumer, you keep the protection the mandatory law of the country you live in gives you."
+    }
+  },
+  "people": {
+    "title": "People",
+    "count": "No Participants | 1 Participant | {count} Participants",
+    "withAccountCount": "No one with an Account | 1 with an Account | {count} with an Account",
+    "invitedCount": "{count} invited",
+    "withAccount": "With an Account",
+    "withoutAccount": "Without an Account",
+    "withoutAccountHelp": "Others enter Expenses for them.",
+    "withoutAccountHelpAdmin": "Others enter Expenses for them. An Invitation lets one of them join with their Expenses.",
+    "invitedWithEmail": "Invited · {email}",
+    "invitedReadOnly": "Invited · read-only link",
+    "noAccount": "No Account",
+    "owner": "Owner",
+    "admin": "Admin",
+    "nameInTrip": "Name in this Trip",
+    "saveName": "Save",
+    "invitation": {
+      "title": "Invitation",
+      "offline": "Invitation details need a connection",
+      "loading": "Loading the Invitation…",
+      "loadFailed": "The Invitation couldn't load.",
+      "retry": "Try again",
+      "none": "No Invitation yet. One lets {name} join with the Expenses entered for them.",
+      "withEmail": "Signing in as {email} joins as {name}. Anyone else with the link sees the Trip read-only.",
+      "withoutEmail": "No email: the link only shows the Trip read-only, as {name}. Add an email to let them join.",
+      "replace": "Replace link",
+      "replaceTitle": "Replace the link?",
+      "replaceHelp": "The current link to {name}'s Invitation stops working, and you get a new one to send.",
+      "addEmail": "Add email",
+      "changeEmail": "Change email",
+      "emailKeepsLink": "The link stays the same, so there's nothing new to send.",
+      "saveEmail": "Save email",
+      "emailSaved": "Email saved",
+      "revoke": "Revoke Invitation",
+      "revokeTitle": "Revoke {name}'s Invitation?",
+      "revokeHelp": "The link stops working: no one can join as {name} or see the Trip through it.",
+      "revoked": "Invitation revoked",
+      "failed": "That didn't work. Try again."
     }
   }
 }

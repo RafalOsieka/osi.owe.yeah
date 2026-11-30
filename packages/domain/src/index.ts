@@ -164,16 +164,22 @@ export type { MeResponse, Provider, ProvidersResponse, SignInRefusal } from './s
 export {
   INVITATION_TOKEN_HEADER,
   NO_SUCH_INVITATION,
+  invitationEmailRequestSchema,
   invitationEmailSchema,
   invitationRequestSchema,
   invitationResponseSchema,
   invitationTokenSchema,
   joinResponseSchema,
   newInvitationSchema,
+  tripInvitationSchema,
+  tripInvitationsResponseSchema,
 } from './invitation.ts';
 export type {
+  InvitationEmailRequest,
   InvitationRequest,
   InvitationResponse,
   JoinResponse,
   NewInvitation,
+  TripInvitation,
+  TripInvitationsResponse,
 } from './invitation.ts';

@@ -69,6 +69,21 @@ exports[`the wire contract > changes only together with a decision about the syn
       ],
       "type": "object",
     },
+    "invitationEmailBody": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "email": {
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+      },
+      "required": [
+        "email",
+      ],
+      "type": "object",
+    },
     "pullQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -5287,6 +5302,44 @@ exports[`the wire contract > changes only together with a decision about the syn
       },
       "required": [
         "revisions",
+      ],
+      "type": "object",
+    },
+    "tripInvitations": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "invitations": {
+          "items": {
+            "properties": {
+              "email": {
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string",
+              },
+              "participantId": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "participantId",
+              "email",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "invitations",
       ],
       "type": "object",
     },

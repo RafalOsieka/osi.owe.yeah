@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import { computed, nextTick, ref } from 'vue';
 import NewTrip from '../../app/pages/trips/new.vue';
-import Settings from '../../app/pages/trips/[id]/settings.vue';
+import People from '../../app/pages/trips/[id]/people/index.vue';
 import { withOpenTrip } from './open-trip';
 
 // The Trip's live Participants, as each test sets them.
@@ -16,7 +16,7 @@ function everyone(count: number): Participant[] {
   }));
 }
 
-// The Settings tab and its layout read the open Trip only.
+// The People page and its layout read the open Trip only.
 const openTrip = withOpenTrip({
   trip: computed(() => ({
     id: '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b',
@@ -59,10 +59,10 @@ describe('New Trip', () => {
   });
 });
 
-describe('Settings', () => {
+describe('People', () => {
   const addParticipant = async (count: number) => {
     participants.value = everyone(count);
-    const page = await mountSuspended(Settings, openTrip);
+    const page = await mountSuspended(People, openTrip);
     return { page, button: page.findAll('button').find((b) => b.text() === 'Add Participant')! };
   };
 

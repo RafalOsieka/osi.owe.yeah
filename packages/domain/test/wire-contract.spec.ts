@@ -5,6 +5,7 @@ import {
   SYNC_SCHEMA_VERSION,
   environmentResponseSchema,
   INVITATION_TOKEN_HEADER,
+  invitationEmailRequestSchema,
   invitationRequestSchema,
   invitationResponseSchema,
   joinResponseSchema,
@@ -23,6 +24,7 @@ import {
   reminderStatusSchema,
   revisionsResponseSchema,
   subscriptionRequestSchema,
+  tripInvitationsResponseSchema,
 } from '@osi/owe-yeah-domain';
 import { pushMessageSchema } from '../src/push.ts';
 import { pushRequestSchema } from '../src/sync.ts';
@@ -63,6 +65,7 @@ describe('the wire contract', () => {
         subscriptionBody: subscriptionRequestSchema,
         reminderBody: reminderRequestSchema,
         invitationBody: invitationRequestSchema,
+        invitationEmailBody: invitationEmailRequestSchema,
       }),
       // Sent by the server, parsed by the app or its service worker.
       responses: accepted({
@@ -78,6 +81,7 @@ describe('the wire contract', () => {
         me: meResponseSchema,
         newInvitation: newInvitationSchema,
         invitation: invitationResponseSchema,
+        tripInvitations: tripInvitationsResponseSchema,
         join: joinResponseSchema,
         webPush: pushMessageSchema,
       }),
