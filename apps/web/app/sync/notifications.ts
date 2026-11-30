@@ -70,10 +70,10 @@ export function createNotifications(
       wanted?.endpoint === registered?.endpoint && wanted?.claimId === registered?.claimId;
     if (same && (!wanted || subscribedThisRun.has(tripId))) return;
     if (subscription && wanted) {
-      await transport.subscribe(tripId, device.token, deviceId, { ...subscription, ...wanted });
+      await transport.subscribe(tripId, deviceId, { ...subscription, ...wanted });
       subscribedThisRun.add(tripId);
     } else {
-      await transport.unsubscribe(tripId, device.token, deviceId);
+      await transport.unsubscribe(tripId, deviceId);
     }
     // What the server has now: a change made meanwhile is sent on the next sync.
     await set(tripId, { registered: wanted });
@@ -91,8 +91,8 @@ export function createNotifications(
     }
   }
 
-  async function removeForgotten({ tripId, token }: ForgottenTrip): Promise<void> {
-    await transport.unsubscribe(tripId, token, deviceId);
+  async function removeForgotten({ tripId }: ForgottenTrip): Promise<void> {
+    await transport.unsubscribe(tripId, deviceId);
     await db.forgotten.delete(tripId);
   }
 

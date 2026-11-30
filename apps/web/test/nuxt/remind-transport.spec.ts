@@ -1,10 +1,11 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime';
 import { v7 as uuidv7 } from 'uuid';
 import { afterEach, describe, expect, it } from 'vitest';
-import { httpTransport } from '../../app/composables/useDevice';
+import { createHttpTransport } from '../../app/composables/useDevice';
 
 const tripId = uuidv7();
 const request = { from: uuidv7(), to: uuidv7() };
+const httpTransport = createHttpTransport(async () => 'the-token');
 
 let unregister: (() => void) | undefined;
 
@@ -30,7 +31,7 @@ describe('sending a Reminder over HTTP', () => {
   it('is sent when the server takes it', async () => {
     answerReminder(() => new Response(null, { status: 204 }));
 
-    expect(await httpTransport.remind(tripId, 'the-token', request)).toBe('sent');
+    expect(await httpTransport.remind(tripId, request)).toBe('sent');
   });
 
   it.each([
@@ -40,7 +41,7 @@ describe('sending a Reminder over HTTP', () => {
   ] as const)('is refused as %s when the server names it', async (refused, status) => {
     answerReminder(() => json({ refused }, status));
 
-    expect(await httpTransport.remind(tripId, 'the-token', request)).toBe(refused);
+    expect(await httpTransport.remind(tripId, request)).toBe(refused);
   });
 
   it.each([
@@ -82,6 +83,6 @@ describe('sending a Reminder over HTTP', () => {
   ])('rejects on %s, which is not the server refusing', async (_, answer) => {
     answerReminder(answer);
 
-    await expect(httpTransport.remind(tripId, 'the-token', request)).rejects.toThrow();
+    await expect(httpTransport.remind(tripId, request)).rejects.toThrow();
   });
 });

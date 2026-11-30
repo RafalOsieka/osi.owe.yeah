@@ -18,6 +18,7 @@ import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
+import { createTripLinks, type TripLinks } from '../../../server/trip/links';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore, type TripStore } from '../../../server/trip/store';
 import { createTripSync, type TripSync } from '../../../server/trip/sync';
@@ -70,12 +71,14 @@ async function eventually(check: () => void | Promise<void>): Promise<void> {
 
 describeDb('the device, syncing with the real Trip sync', () => {
   const db = useMigratedDatabase();
+  let links: TripLinks;
   let sync: TripSync;
   let store: TripStore;
   let rates: Rates;
   let subscriptions: Subscriptions;
 
   beforeAll(() => {
+    links = createTripLinks(db());
     store = createTripStore(db());
     rates = createRates(db(), frankfurter.url);
     subscriptions = createSubscriptions(db(), { anyEndpoint: false });
@@ -98,8 +101,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
   function newDevice() {
     const deviceId = uuidv7();
     const deviceDb = new DeviceDb(uuidv7());
-    const connection = new Connection(sync, store, rates, subscriptions);
-    return { device: createDevice(deviceDb, connection, deviceId), deviceDb, connection, deviceId };
+    const connection = new Connection(links, sync, store, rates, subscriptions);
+    const device = createDevice(deviceDb, connection.connect, deviceId);
+    return { device, deviceDb, connection, deviceId };
   }
 
   /**
@@ -119,8 +123,8 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   /** Another window of `kasias`' device: the same device store, with a sync of its own. */
   function anotherWindow({ deviceDb, deviceId }: { deviceDb: DeviceDb; deviceId: string }) {
-    const connection = new Connection(sync, store, rates, subscriptions);
-    return createDevice(new DeviceDb(deviceDb.name), connection, deviceId);
+    const connection = new Connection(links, sync, store, rates, subscriptions);
+    return createDevice(new DeviceDb(deviceDb.name), connection.connect, deviceId);
   }
 
   /**
@@ -154,9 +158,10 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   /** The Trip as the server has it now. */
   async function onServer(trip: TripWithParticipants, token: string): Promise<ServerTrip> {
-    const pulled = await sync.pull(trip.id, token);
-    if (pulled === 'invalidLink' || !pulled.trip) throw new Error('The Trip link was refused');
-    return pulled.trip;
+    const opened = await links.open(trip.id, token);
+    if (!opened) throw new Error('The Trip link was refused');
+    // Without `since`, the pull always carries the Trip.
+    return (await sync.pull(opened.id)).trip!;
   }
 
   /** The titles of an Expense's Revisions on the server, newest first, with their versions. */
@@ -744,7 +749,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
     expect(await device.readAll()).toEqual([]);
     expect(connection.pushes).toEqual([]);
-    expect(await sync.pull(trip.id, token)).toBe('invalidLink');
+    expect(await links.open(trip.id, token)).toBeNull();
   });
 
   it('removes a Participant softly, refusing while an Expense references them', async () => {
@@ -1005,7 +1010,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await croatia.sync();
 
     // Opened again: the server may have dropped it meanwhile, as its push service said gone.
-    const reopened = createDevice(deviceDb, connection, deviceId);
+    const reopened = createDevice(deviceDb, connection.connect, deviceId);
     await reopened.trip(trip.id).sync();
     await reopened.trip(trip.id).sync();
     expect(connection.subscribeCalls).toBe(2);

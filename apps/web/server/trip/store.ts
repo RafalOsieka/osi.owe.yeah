@@ -4,7 +4,6 @@ import {
   participantSchema,
   revisionSchema,
   storedExpenseSchema,
-  tripIdSchema,
   tripSchema,
   tripVersionSchema,
   type Revision,
@@ -14,9 +13,9 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, participants, revisions, trips } from '../db/schema';
-import { hashTripToken } from '../utils/trip-token';
 
-const storedTripSchema = tripSchema.extend({ version: tripVersionSchema });
+/** How a Trip's details and version are read back from the database. */
+export const storedTripSchema = tripSchema.extend({ version: tripVersionSchema });
 
 /** A Trip as the server keeps it: its details and its current version. */
 export type StoredTrip = z.infer<typeof storedTripSchema>;
@@ -160,27 +159,6 @@ export function createTripStore(db: Database | Transaction) {
           edited: { by: claimId, at: createdAt.toISOString() },
         }),
       );
-    },
-
-    /**
-     * The Trip `tripId` names, if `token` is its Trip link's token: the only credential
-     * (ADR 0001). A wrong token, an unknown Trip and an id that is no Trip id all give
-     * `null` alike. Only a push creating a Trip can still tell that its id is taken (Trip
-     * sync's `InvalidLink`), which is left as it is: guessing a UUIDv7 Trip id is infeasible.
-     */
-    async tripByLink(tripId: string, token: string): Promise<StoredTrip | null> {
-      const id = tripIdSchema.safeParse(tripId);
-      if (!id.success) return null;
-      const [trip] = await db
-        .select({
-          id: trips.id,
-          name: trips.name,
-          currency: trips.currency,
-          version: trips.version,
-        })
-        .from(trips)
-        .where(and(eq(trips.id, id.data), eq(trips.tokenHash, hashTripToken(token))));
-      return trip ? storedTripSchema.parse(trip) : null;
     },
   };
 }

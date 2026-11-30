@@ -1,16 +1,14 @@
 import { pullQuerySchema, type PullResponse } from '@osi/owe-yeah-domain';
 import { defineEventHandler, getValidatedQuery } from 'nuxt/server';
 import { tripSync } from '../../trip';
-import { invalidTripLink, tripLinkOf } from '../../utils/trip-access';
+import { requireTrip } from '../../utils/trip-access';
 
 /**
- * The whole-Trip pull over HTTP (`TripSync.pull`), for the request's Trip link (`tripLinkOf`)
- * and `since`, the Trip version the device has. Refused with 401 without a valid Trip link.
+ * The whole-Trip pull over HTTP (`TripSync.pull`), for the Trip the request may reach
+ * (`requireTrip`) and `since`, the Trip version the device has.
  */
 export default defineEventHandler(async (event): Promise<PullResponse> => {
   const { since } = await getValidatedQuery(event, pullQuerySchema);
-  const link = tripLinkOf(event);
-  const response = link ? await tripSync().pull(link.id, link.token, since) : 'invalidLink';
-  if (response === 'invalidLink') throw invalidTripLink();
-  return response;
+  const trip = await requireTrip(event);
+  return tripSync().pull(trip.id, since);
 });

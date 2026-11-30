@@ -1,6 +1,5 @@
 import { pushEnvelopeSchema, type PushResponse } from '@osi/owe-yeah-domain';
 import {
-  createError,
   defineEventHandler,
   getRequestHeader,
   readValidatedBody,
@@ -8,7 +7,7 @@ import {
 } from 'nuxt/server';
 import { tripSync } from '../../../trip';
 import { LruMap } from '../../../utils/lru-map';
-import { invalidTripLink, tripLinkOf } from '../../../utils/trip-access';
+import { requireTrip } from '../../../utils/trip-access';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -32,26 +31,19 @@ function mayCreateTrip(address: string, limit: number): boolean {
 }
 
 /**
- * The sync push over HTTP (`TripSync.push`), for the request's Trip link (`tripLinkOf`). Only
- * the envelope is read here: a push whose envelope or change ids are unreadable is refused as
- * a whole with 400, and one without a valid Trip link with 401. Trip sync reads each change.
- * A push that would create a Trip gets 429 once its client address, keyed like the rate
- * limiter's (`CF-Connecting-IP`), has created `tripsPerHour` this hour; the device keeps it
- * queued and sends it again later.
+ * The sync push over HTTP (`TripSync.push`), for the Trip the request may reach, which a push
+ * that creates it creates first (`requireTrip`). Only the envelope is read here: a push whose
+ * envelope or change ids are unreadable is refused as a whole with 400. Trip sync reads each
+ * change. A push that would create a Trip gets 429 once its client address, keyed like the
+ * rate limiter's (`CF-Connecting-IP`), has created `tripsPerHour` this hour; the device keeps
+ * it queued and sends it again later.
  */
 export default defineEventHandler(async (event): Promise<PushResponse> => {
-  const request = await readValidatedBody(event, pushEnvelopeSchema);
-  const link = tripLinkOf(event);
+  const envelope = await readValidatedBody(event, pushEnvelopeSchema);
   // Without the header, as without Cloudflare in front, every request counts as one address.
   const address = getRequestHeader(event, 'cf-connecting-ip') ?? '';
   const { tripsPerHour } = useRuntimeConfig();
   const mayCreate = () => mayCreateTrip(address, tripsPerHour);
-  const response = link
-    ? await tripSync().push(link.id, link.token, request, mayCreate)
-    : 'invalidLink';
-  if (response === 'invalidLink') throw invalidTripLink();
-  if (response === 'tooManyTrips') {
-    throw createError({ status: 429, statusText: 'Too many new Trips' });
-  }
-  return response;
+  const trip = await requireTrip(event, { envelope, mayCreate });
+  return tripSync().push(trip.id, envelope);
 });

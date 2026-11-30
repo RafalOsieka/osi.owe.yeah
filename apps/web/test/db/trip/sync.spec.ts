@@ -18,6 +18,7 @@ import {
   expenses as expenseRows,
   participants as participantRows,
 } from '../../../server/db/schema';
+import { createTripLinks, type TripLinks } from '../../../server/trip/links';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
 import {
@@ -64,27 +65,32 @@ describeDb('Trip sync', () => {
       notified.push({ tripId, applied: [...applied] });
     },
   };
+  let links: TripLinks;
   let sync: TripSync;
   let rates: Rates;
 
   beforeAll(() => {
+    links = createTripLinks(db());
     sync = createTripSync(db(), (rates = createRates(db(), frankfurter.url)), recorder);
   });
 
-  /** Pushes changes and returns their results, expecting the push to be taken. */
+  /**
+   * Pushes changes under the Trip link, as the push route does, and returns their results,
+   * expecting the push to be taken.
+   */
   async function push(tripId: string, token: string, ...changes: PushEnvelope['changes']) {
-    const response = await sync.push(tripId, token, { changes });
-    if (response === 'invalidLink' || response === 'tooManyTrips') {
-      throw new Error(`The push was refused: ${response}`);
-    }
-    return response.results;
+    const envelope = { changes };
+    const trip = await links.openForPush(tripId, token, envelope);
+    if (trip === 'invalidLink' || trip === 'tooManyTrips')
+      throw new Error(`The push was refused: ${trip}`);
+    return (await sync.push(trip.id, envelope)).results;
   }
 
   /** Pulls the Trip, expecting the Trip link to be taken. */
   async function pull(tripId: string, token: string, since?: number): Promise<PullResponse> {
-    const response = await sync.pull(tripId, token, since);
-    if (response === 'invalidLink') throw new Error('The Trip link was refused');
-    return response;
+    const trip = await links.open(tripId, token);
+    if (!trip) throw new Error('The Trip link was refused');
+    return sync.pull(trip.id, since);
   }
 
   async function pulled(tripId: string, token: string): Promise<ServerTrip> {
@@ -164,37 +170,6 @@ describeDb('Trip sync', () => {
     expect(await pulledParticipants(trip.id, token)).toEqual(trip.participants);
   });
 
-  it("refuses to create a Trip under an id that is taken, keeping the first Trip's token", async () => {
-    const trip = newTrip();
-    const token = await createdToken(trip);
-
-    expect(await sync.push(trip.id, newToken(), { changes: creation(trip) })).toBe('invalidLink');
-    expect(await pull(trip.id, token)).toMatchObject({ trip: { id: trip.id } });
-  });
-
-  it('refuses a token too weak to be a Trip link, creating no Trip', async () => {
-    const trip = newTrip();
-    const weak = 'short-and-guessable';
-
-    expect(await sync.push(trip.id, weak, { changes: creation(trip) })).toBe('invalidLink');
-    expect(await sync.push(trip.id, newToken(), { changes: [] })).toBe('invalidLink');
-  });
-
-  it('refuses pulls and pushes without the right token, as if the Trip did not exist', async () => {
-    const trip = newTrip();
-    await createdToken(trip);
-    const otherToken = await createdToken(newTrip('Tatry'));
-    const ola = participantChange(participant('Ola'));
-
-    expect(await sync.pull(trip.id, newToken())).toBe('invalidLink');
-    expect(await sync.pull(trip.id, otherToken)).toBe('invalidLink');
-    expect(await sync.pull(uuidv7(), otherToken)).toBe('invalidLink');
-    expect(await sync.pull('not-a-uuid', otherToken)).toBe('invalidLink');
-    expect(await sync.push(trip.id, otherToken, { changes: [ola] })).toBe('invalidLink');
-    // A Trip the server doesn't have is only created by a push that creates it.
-    expect(await sync.push(uuidv7(), newToken(), { changes: [ola] })).toBe('invalidLink');
-  });
-
   it("refuses only a change it can't read, applying the rest of the push", async () => {
     const { trip, token, kasia } = await tripWithKasiaAndAnia();
     const ola = participantChange(participant('Ola'));
@@ -209,14 +184,6 @@ describeDb('Trip sync', () => {
     const { participants, expenses } = await pulled(trip.id, token);
     expect(participants.map(({ name }) => name)).toEqual(['Kasia', 'Ania', 'Ola']);
     expect(expenses).toEqual([stored(expense.expense, 1)]);
-  });
-
-  it('checks the Trip link before it reads any change', async () => {
-    const trip = newTrip();
-    await createdToken(trip);
-    const malformed = { id: uuidv7(), kind: 'expense' };
-
-    expect(await sync.push(trip.id, newToken(), { changes: [malformed] })).toBe('invalidLink');
   });
 
   it('applies each change of a retried push once, even after a later change by someone else', async () => {
