@@ -71,10 +71,13 @@ export async function startPostgres(): Promise<void> {
   throw new Error(`Postgres did not become ready in time: ${String(lastError)}`);
 }
 
-/** Stops and removes the disposable Postgres container, if it exists. */
+/**
+ * Stops and removes the disposable Postgres container, if it exists, with the anonymous volume
+ * the image creates for its data directory, so test runs don't fill the Docker disk.
+ */
 export function stopPostgres(): void {
   try {
-    execFileSync('docker', ['rm', '-f', CONTAINER_NAME], { stdio: 'ignore' });
+    execFileSync('docker', ['rm', '-f', '-v', CONTAINER_NAME], { stdio: 'ignore' });
   } catch {
     // Nothing to remove.
   }
