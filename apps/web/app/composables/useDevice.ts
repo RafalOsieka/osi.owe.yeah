@@ -1,6 +1,7 @@
 import {
   NO_SUCH_TRIP,
   joinResponseSchema,
+  meResponseSchema,
   myTripsResponseSchema,
   pullResponseSchema,
   pushResponseSchema,
@@ -127,6 +128,18 @@ export function createHttpTransport(): Transport {
     },
     async leave(tripId, you) {
       await syncApi(`/api/trips/${tripId}/accounts/${you}`, { method: 'DELETE' });
+    },
+    async me() {
+      const response = await syncApi
+        // A connection that hangs counts as none, so a first open isn't blank for minutes.
+        .raw('/api/me', { ignoreResponseError: true, timeout: 10_000 })
+        .catch(offline);
+      if (response.status === 401) throw new SignedOutError();
+      if (!response.ok) throw new Error(`Who is signed in failed with ${response.status}`);
+      return meResponseSchema.parse(response._data);
+    },
+    async signOut() {
+      await syncApi('/api/session', { method: 'DELETE' });
     },
   };
 }

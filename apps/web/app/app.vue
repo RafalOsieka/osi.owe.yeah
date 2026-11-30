@@ -29,7 +29,8 @@ useAppUpdatePrompt();
 // itself); the address stays, so signing in lands on the page that was opened. Nothing shows
 // while a device not known to be signed in asks. A device whose session expired keeps its
 // pages, and the sheet to sign in again; a sign-in again the server refused shows the sign-in
-// screen saying why, until dismissed (a rate limit says so in the sheet instead).
+// screen saying why, until dismissed (a rate limit says so in the sheet instead). A different
+// Account signing in over another's unsent changes is asked what to do with them first.
 const OPEN_PATHS = new Set(['/privacy', '/terms']);
 const { status, refusal } = useSignIn();
 const route = useRoute();
@@ -59,6 +60,7 @@ const shown = computed(() => {
         <NuxtPage v-if="shown === 'page'" />
         <SignInScreen v-else-if="shown === 'signedOut'" />
         <SignInAgainSheet v-if="status === 'expired'" />
+        <OtherAccountSheet />
       </div>
     </div>
   </UApp>

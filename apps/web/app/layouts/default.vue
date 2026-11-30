@@ -2,9 +2,10 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 
 // App pages (My Trips, a page that doesn't exist): the app mark with the page's `title` as its
-// large heading (or the app's name, e.g. on a first visit), and a "⋯" menu holding the color
-// mode. An optional `#action` floats at the bottom right; the page's last element can sit at the
-// bottom (`mt-auto`), just above the action or the safe area. The page fills what the header
+// large heading (or the app's name, e.g. on a first visit), and, signed in, the Account's avatar,
+// which opens Your Account and has an amber dot while the session is expired; signed out, a "⋯"
+// menu holding the color mode instead. An optional `#action` floats at the bottom right; the
+// page's last element can sit at the bottom (`mt-auto`), just above the action or the safe area. The page fills what the header
 // (and a test environment's banner) leave of the screen, so that bottom stays on screen. While
 // the session is expired, a strip under the header says sync waits (`ExpiredSessionStrip`).
 const { title = null } = defineProps<{
@@ -14,6 +15,11 @@ const { title = null } = defineProps<{
 
 const { t } = useI18n();
 const colorMode = useColorMode();
+const { status } = useSignIn();
+const device = useDevice();
+const kept = useLiveQuery(() => device.readAccount());
+// The Account whose data this phone holds, while signed in or expired.
+const account = computed(() => (status.value === 'signedOut' ? null : kept.value));
 
 const modes = [
   { mode: 'system', icon: 'i-lucide-monitor' },
@@ -52,9 +58,28 @@ const menu = computed<DropdownMenuItem[]>(() => [
         <AppBrandMark class="size-6 text-primary" />
         <span class="truncate">{{ $t('app.title') }}</span>
       </NuxtLink>
+      <NuxtLink
+        v-if="account"
+        to="/account"
+        class="relative grid size-11 shrink-0 place-items-center rounded-full"
+        :aria-label="status === 'expired' ? $t('account.openExpired') : $t('account.title')"
+      >
+        <span
+          class="grid size-9 place-items-center rounded-full bg-primary/12 font-semibold text-primary"
+          aria-hidden="true"
+        >
+          {{ initialOf(account.name) }}
+        </span>
+        <span
+          v-if="status === 'expired'"
+          class="absolute end-1 top-1 size-3 rounded-full bg-warning ring-2 ring-(--ui-bg)"
+          aria-hidden="true"
+        />
+      </NuxtLink>
       <!-- Kept off the screen's edge by the same gutter as the content: 48 px rows in the text
            colour under a smaller, muted section label. -->
       <UDropdownMenu
+        v-else
         :items="menu"
         :content="{ align: 'end', collisionPadding: 16 }"
         :ui="{

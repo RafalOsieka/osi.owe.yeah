@@ -146,6 +146,7 @@ describeApi('Signing in', () => {
     expect(await account.json()).toMatchObject({
       email: DEFAULT_PERSON.email,
       name: DEFAULT_PERSON.name,
+      provider: 'google',
     });
   });
 
@@ -227,6 +228,7 @@ describeApi('Signing in', () => {
     expect(await (await me(sentBack(session!))).json()).toMatchObject({
       email: 'ola.nowak@outlook.com',
       name: 'Ola',
+      provider: 'microsoft',
     });
   });
 

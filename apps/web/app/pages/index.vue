@@ -42,7 +42,7 @@ const rows = computed(() =>
       {
         id,
         name: local.name,
-        initial: Array.from(local.name)[0]?.toLocaleUpperCase() ?? '',
+        initial: initialOf(local.name),
         tint: tints.value.get(id) ?? avatarColor(id),
         unsynced,
         settled,

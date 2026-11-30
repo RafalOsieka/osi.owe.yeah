@@ -5,7 +5,12 @@ import App from '../../app/app.vue';
 describe('an unknown path', () => {
   // Signed in, so the app shows its pages rather than the sign-in screen.
   beforeAll(() => {
-    registerEndpoint('/api/me', () => ({ id: 'alex', name: 'Alex', email: 'alex@example.com' }));
+    registerEndpoint('/api/me', () => ({
+      id: '019a0000-0000-7000-8000-000000000001',
+      name: 'Alex',
+      email: 'alex@example.com',
+      provider: 'google',
+    }));
   });
 
   afterEach(async () => {

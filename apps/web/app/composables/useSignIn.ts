@@ -1,6 +1,5 @@
 import {
   PROVIDERS,
-  meResponseSchema,
   providersResponseSchema,
   signInRefusalSchema,
   type MeResponse,
@@ -29,7 +28,7 @@ const startedFromSchema = z.object({ path: z.string(), hash: z.string() });
 const PROVIDERS_KEY = 'owe-yeah:providers';
 
 const status = ref<SignInStatus>('checking');
-// The signed-in Account as the server last said it during this run of the app.
+// The Account the session is, as the server last said it during this run of the app.
 const account = ref<MeResponse | null>(null);
 const refusal = ref<SignInRefusal | null>(null);
 const providers = ref<readonly Provider[]>([]);
@@ -89,11 +88,12 @@ function takeStartedFrom(): z.infer<typeof startedFromSchema> | null {
 
 /**
  * Checks the device once, on app open: takes a sign-in refusal from the address, and asks the
- * server (`/api/me`) whether the device is signed in, and which providers it offers. Until it
- * answers, the device is what it last heard, or `checking` the first time; offline, or without
- * an answer, it stays what it last heard. A device that was signed in and is refused now is
- * `expired`, as it is once the device's sync is refused later on. Back from a sign-in, the
- * address gets the fragment it started with again.
+ * server whether the device is signed in, as which Account (`Device.checkAccount`), and which
+ * providers it offers. Until it answers, the device is what it last heard, or `checking` the
+ * first time; offline, or without an answer, it stays what it last heard. A device that was
+ * signed in and is refused now is `expired`, as it is once the device's sync is refused later
+ * on, and so is one asking what to do with another Account's unsent changes. Back from a
+ * sign-in, the address gets the fragment it started with again.
  */
 async function check(): Promise<void> {
   const router = useRouter();
@@ -121,39 +121,49 @@ async function check(): Promise<void> {
     await router.replace({ path: opened.path, query: opened.query, hash });
   }
 
-  // A connection that hangs counts as none, so a first open isn't blank for minutes.
-  const response = await syncApi
-    .raw('/api/me', { ignoreResponseError: true, timeout: 10_000 })
-    .catch(() => null);
-  if (response?.status === 401) {
+  const checked = await useDevice().checkAccount();
+  if (checked === 'signedOut') {
     if (remembered) return expire();
-    localStorage.removeItem(SIGNED_IN_KEY);
-    status.value = 'signedOut';
+    signedOut();
     return;
   }
-  if (!response?.ok) {
+  if (checked === 'unreachable') {
     status.value = remembered ?? 'signedOut';
     return;
   }
+  account.value = checked.account;
+  if (checked.status === 'otherAccount') return expire();
+  signedIn();
+}
+
+function signedIn(): void {
   localStorage.setItem(SIGNED_IN_KEY, 'true');
-  account.value = meResponseSchema.safeParse(response._data).data ?? null;
   status.value = 'signedIn';
 }
 
+function signedOut(): void {
+  localStorage.removeItem(SIGNED_IN_KEY);
+  account.value = null;
+  status.value = 'signedOut';
+}
+
 /**
- * Signing in, for the app's screens: whether the device is signed in (`SignInStatus`), the
- * signed-in Account once the server has said it in this run of the app (`null` before, and
- * offline), why the last sign-in was refused, the providers the server offers, and where a
- * provider's button starts a sign-in. The first call checks the device (`check`); the app
- * makes it as it opens.
+ * Signing in and out, for the app's screens: whether the device is signed in (`SignInStatus`),
+ * the Account the session is once the server has said it in this run of the app (`null` before,
+ * and offline; the Account whose data the device holds is `Device.readAccount`), why the last
+ * sign-in was refused, the providers the server offers, where a provider's button starts a
+ * sign-in, signing out, and the answers to another Account's unsent changes. The first call
+ * checks the device (`check`); the app makes it as it opens.
  */
 export function useSignIn() {
   if (!checked) {
     checked = true;
     void check();
   }
-  const route = useRoute();
   const router = useRouter();
+  // The router's own route rather than `useRoute()`, which outside a page (the sign-in screen
+  // in place of one) only follows a page that finished rendering.
+  const route = router.currentRoute;
 
   return {
     status: readonly(status),
@@ -163,7 +173,8 @@ export function useSignIn() {
 
     /** The address that starts a sign-in with `provider`, returning to the page shown now. */
     startHref(provider: Provider): string {
-      const returnTo = router.resolve({ path: route.path, query: route.query }).fullPath;
+      const { path, query } = route.value;
+      const returnTo = router.resolve({ path, query }).fullPath;
       return `/auth/${provider}?${new URLSearchParams({ returnTo })}`;
     },
 
@@ -172,10 +183,30 @@ export function useSignIn() {
       refusal.value = null;
     },
 
+    /** `Device.signOut`, after which the app shows the sign-in screen. */
+    async signOut(options?: { discardHeld?: boolean }): Promise<'signedOut' | 'held'> {
+      const result = await useDevice().signOut(options);
+      if (result === 'signedOut') signedOut();
+      return result;
+    },
+
+    /** `Device.continueAsOtherAccount`, after which the app is signed in. */
+    async continueAsOtherAccount(): Promise<void> {
+      await useDevice().continueAsOtherAccount();
+      signedIn();
+    },
+
+    /** `Device.keepPreviousAccount`, after which the app stays expired. */
+    async keepPreviousAccount(): Promise<void> {
+      await useDevice().keepPreviousAccount();
+      account.value = null;
+    },
+
     /** Keeps the fragment of the page shown now for when the sign-in returns to it. */
     keepFragment(): void {
-      if (!route.hash) return;
-      const startedFrom = { path: route.path, hash: route.hash };
+      const { path, hash } = route.value;
+      if (!hash) return;
+      const startedFrom = { path, hash };
       sessionStorage.setItem(STARTED_FROM_KEY, JSON.stringify(startedFrom));
     },
   };

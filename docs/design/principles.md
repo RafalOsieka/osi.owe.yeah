@@ -7,7 +7,7 @@ Words follow `GLOSSARY.md`. Copy that names a domain concept uses its canonical 
 ## Shape
 
 - **Phone first.** Every screen is designed at 390 px and works one-handed.
-- **Three layouts.** My Trips, the legal pages and the not-found page share a plain header. An open Trip has a header (the Trip, who you are, the sync status) and a bottom tab bar: Expenses, Balances, Trip. Forms and detail pages are full screen, with back or close, and the main action fixed at the bottom.
+- **Three layouts.** My Trips, the legal pages and the not-found page share a plain header, which holds the Account's avatar when signed in (it opens Your Account, which holds the color mode) and a ⋯ menu with the color mode when signed out. An open Trip has a header (the Trip, who you are, the sync status) and a bottom tab bar: Expenses, Balances, Trip. Forms and detail pages are full screen, with back or close, and the main action fixed at the bottom.
 - **Cards on a canvas.** Each screen is a soft canvas with cards on it (raised in dark mode). Related rows share a card; a section's label sits above its card.
 - **What each tab leads with.**
   - Expenses: the Expenses, newest day first, each day with what was spent.
@@ -19,7 +19,7 @@ Words follow `GLOSSARY.md`. Copy that names a domain concept uses its canonical 
 
 - **One primary.** A deep green, used for the main action and for what is in your favour (you are owed, you lent).
 - **Red only for what you owe**, and for a destructive confirm. Your Share is neutral, not red. Delete rows are quiet; only the confirm button in their sheet is red.
-- **Amber means "needs attention"**, always in the same note style (`AttentionNote`): a Conflict, value not assigned yet, a change that would be lost, a pending Line item. The one exception is an expired session's strip under the header ("Not syncing"), which stays on every screen until signing in again.
+- **Amber means "needs attention"**, always in the same note style (`AttentionNote`): a Conflict, value not assigned yet, a change that would be lost, a pending Line item. The one exception is an expired session's strip under the header ("Not syncing"), which stays on every screen until signing in again, and the amber dot it puts on the Account's avatar.
 - **No other hues** except Participants' identity tints, which keep clear of green, red and amber, and differ within a Trip.
 - **Both themes pass contrast.** Every text and control colour is checked in light and dark.
 

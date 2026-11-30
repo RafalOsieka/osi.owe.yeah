@@ -41,7 +41,7 @@ test('changes made once the session is gone wait on the phone, and send once sig
   await header.getByRole('button', { name: 'Sign in again' }).click();
   const sheet = page.getByRole('dialog', { name: 'Sign in again to sync' });
   await expect(sheet).toContainText(
-    "Use the account you signed in with before. Your 2 unsent changes stay on this phone and send once you're back.",
+    /Use the account you signed in with before \(alex-.+@example\.com\)\. Your 2 unsent changes stay on this phone and send once you're back\./,
   );
   await sheet.getByRole('link', { name: 'Continue with Google' }).click();
 

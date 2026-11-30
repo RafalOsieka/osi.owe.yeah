@@ -153,6 +153,16 @@ export const toV10 = {
 } satisfies Migration;
 
 /**
+ * v10 → v11: the Account whose data the device holds, kept for the Account page offline and the
+ * check for a different Account signing in.
+ */
+export const toV11 = {
+  trip: (trip) => trip,
+  entry: (entry) => entry,
+  tables: { account: 'id' },
+} satisfies Migration;
+
+/**
  * The chain, oldest first: link `i` takes the store to version `i + 2`. A link is never
  * changed or removed once released, as a device may come back after any number of releases
  * (ADR 0002); a new schema appends one.
@@ -167,6 +177,7 @@ export const migrations: readonly Migration[] = [
   toV8,
   toV9,
   toV10,
+  toV11,
 ];
 
 /** The kinds of Notice there were at v5, to drop those of older versions of the store. */

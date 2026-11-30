@@ -53,6 +53,7 @@ describeDb('Accounts', () => {
       id: session!.accountId,
       email: 'kasia@gmail.com',
       name: 'Kasia',
+      issuer: kasia.issuer,
     });
   });
 

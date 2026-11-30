@@ -1,5 +1,6 @@
 import {
   joinResponseSchema,
+  meResponseSchema,
   myTripsResponseSchema,
   pullResponseSchema,
   pushEnvelopeSchema,
@@ -9,6 +10,7 @@ import {
   subscriptionRequestSchema,
   type Currency,
   type JoinResponse,
+  type MeResponse,
   type MyTripsResponse,
   type PullResponse,
   type PushRequest,
@@ -25,6 +27,7 @@ import {
   type Transport,
 } from '../../../app/sync/device';
 import type { Accounts, Session } from '../../../server/accounts/accounts';
+import { providerOf } from '../../../server/accounts/identity';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
 import type { TripAccounts } from '../../../server/trip/accounts';
 import type { Invitations } from '../../../server/trip/invitations';
@@ -62,16 +65,20 @@ export type Server = {
  * live session (none, or one ended or expired) is refused as a 401 is, with a `SignedOutError`, and
  * one about a Trip the Account isn't in as the 404 is. While `offline` nothing gets through; a lost
  * response reaches the server, but its answer never comes back. Calls outside the sync protocol
- * reach the server module behind them too (My Trips, rate lookups, push subscriptions, Invitations
- * to the Account's email, leaving), or are stubs until they get a module of their own: Reminders.
- * While `failing`, the server answers pushes, pulls and My Trips with an error instead; while
+ * reach the server module behind them too (who is signed in, signing out, My Trips, rate lookups,
+ * push subscriptions, Invitations to the Account's email, leaving), or are stubs until they get a
+ * module of their own: Reminders. While `failing`, the server answers pushes, pulls, My Trips and
+ * who is signed in with an error instead; while
  * `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate does. The
  * sync schema version is the HTTP adapter's check; an in-process device is always built from the
  * same code as the server.
  */
 export class Connection implements Transport {
   offline = false;
-  /** Whether the server answers pushes, pulls and My Trips with an error, as a 5xx would. */
+  /**
+   * Whether the server answers pushes, pulls, My Trips and who is signed in with an error, as a
+   * 5xx would.
+   */
   failing = false;
   /** Whether the server refuses to create a Trip, as the creation gate does past its limit. */
   refusingNewTrips = false;
@@ -231,6 +238,21 @@ export class Connection implements Transport {
     const { trip, you: acting } = await this.mustOpen(tripId);
     const left = await this.server.tripAccounts.removeAccount(trip.id, acting, you);
     if (!left || 'refused' in left) throw new Error(`Leaving was refused: ${JSON.stringify(left)}`);
+  }
+
+  async me(): Promise<MeResponse> {
+    this.throwIfOffline();
+    this.throwIfFailing();
+    const account = await this.server.accounts.account((await this.liveSession()).accountId);
+    if (!account) throw new SignedOutError();
+    const { issuer, ...shown } = account;
+    return overTheWire(meResponseSchema, { ...shown, provider: providerOf(issuer) });
+  }
+
+  async signOut(): Promise<void> {
+    this.throwIfOffline();
+    if (this.session) await this.server.accounts.signOut(this.session);
+    this.session = null;
   }
 
   async reminderStatus() {
