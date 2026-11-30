@@ -374,10 +374,10 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
   /**
    * Whether the device may let go of what it holds once the Trips `tripIds` synced, for Leave
-   * Trip and Sign out: nothing but held changes may wait among the outbox `entries` read, and
-   * `held` says some do and aren't to be discarded. Throws when the session is signed out or
-   * another Account's, when one of the Trips didn't sync (an `OfflineError` offline), and while
-   * changes still wait to be sent. Checked again once no sync runs.
+   * Trip and Sign out: among the outbox entries `entries` reads, nothing but held changes may
+   * wait. Resolves to `held` while some do and aren't to be discarded. Throws when the session
+   * is signed out or another Account's, when one of the Trips didn't sync (an `OfflineError`
+   * offline), and while changes still wait to be sent. Checked again once no sync runs.
    */
   async function readyToLetGo(
     tripIds: Iterable<string>,
@@ -392,7 +392,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     }
     const waiting = await entries();
     const held = heldEntries(waiting).length;
-    if (waiting.length > held) throw new Error('This device has changes to send');
+    if (waiting.length > held) throw new Error('Changes still wait to be sent');
     return held > 0 && !discardHeld ? 'held' : 'ready';
   }
 

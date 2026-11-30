@@ -60,8 +60,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 
   /**
    * Applies one change made by the `acting` Participant unless it was applied before, in a
-   * transaction of its own that locks the Trip first (`lockedTrip`). `fresh` says whether this
-   * push applied it, not an earlier one.
+   * transaction of its own that locks the Trip first (`lockAndReadTrip` in each `apply*`).
+   * `fresh` says whether this push applied it, not an earlier one.
    */
   async function applyOnce(
     change: SyncChange,
@@ -100,7 +100,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   ): Promise<ChangeResult> {
     const changeId = change.id;
     return db.transaction(async (tx): Promise<ChangeResult> => {
-      const trip = await lockedTrip(tx, tripId);
+      const trip = await lockAndReadTrip(tx, tripId);
       if (!isAdminIn(trip.participants, acting))
         return { changeId, status: 'rejected', problems: ['notAdmin'] };
       const { name, currency } = change.trip;
@@ -128,7 +128,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   ): Promise<ChangeResult> {
     const { id: changeId, participant, removed } = change;
     return db.transaction(async (tx): Promise<ChangeResult> => {
-      const trip = await lockedTrip(tx, tripId);
+      const trip = await lockAndReadTrip(tx, tripId);
       const withAccount = trip.participants.some(
         ({ id, hasAccount }) => id === participant.id && hasAccount,
       );
@@ -189,7 +189,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     const { id, ...state } = change.expense;
     const { id: changeId, deleted } = change;
     return db.transaction(async (tx): Promise<ChangeResult | null> => {
-      const trip = await lockedTrip(tx, tripId);
+      const trip = await lockAndReadTrip(tx, tripId);
       const people = tripPeople(trip.participants);
       const problems = expenseChangeProblems(change, people);
       if (problems.length > 0) return { changeId, status: 'rejected', problems };
@@ -327,7 +327,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         isolationLevel: 'repeatable read',
         accessMode: 'read only',
       });
-      // As in `lockedTrip`: only a pull racing the operator's deletion of the Trip fails here.
+      // As in `lockAndReadTrip`: only a pull racing the operator's deletion of the Trip fails here.
       if (!trip) throw new Error(`Trip ${tripId} is gone`);
       return {
         trip: since === trip.version ? null : serverTripOf(trip),
@@ -341,7 +341,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 export type TripSync = ReturnType<typeof createTripSync>;
 
 /** Locks the Trip until the transaction ends (`lockTrip`) and reads it whole. */
-async function lockedTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
+async function lockAndReadTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
   await lockTrip(tx, tripId);
   const trip = await createTripStore(tx).readTrip(tripId);
   // The guard found the Trip before. Only the operator deletes a Trip (the erasure steps in
