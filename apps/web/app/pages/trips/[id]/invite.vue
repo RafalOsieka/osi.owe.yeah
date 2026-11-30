@@ -23,6 +23,8 @@ const online = useOnline();
 
 const parent = computed(() => `/trips/${trip.value.id}/settings`);
 const state = reactive({ name: '', email: '' });
+// Made once, so a retry after a lost answer names the same Participant, not a second one.
+const participantId = uuidv7();
 const sending = ref(false);
 // The new Invitation's link, its Participant's name and its email, while its sheet shows.
 const created = ref<{ name: string; link: string; email: string | null } | null>(null);
@@ -44,7 +46,7 @@ function validate(form: Partial<typeof state>): FormError[] {
 
 async function invite(): Promise<void> {
   if (sending.value || !online.value) return;
-  const participant = { id: uuidv7(), name: participantNameSchema.parse(state.name) };
+  const participant = { id: participantId, name: participantNameSchema.parse(state.name) };
   const request: InvitationRequest = {
     participant: { kind: 'new', ...participant },
     email: state.email.trim() ? invitationEmailSchema.parse(state.email) : null,

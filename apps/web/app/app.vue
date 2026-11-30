@@ -25,10 +25,10 @@ useAppUpdatePrompt();
 
 // A signed-out device sees the sign-in screen on every page but the privacy notice, the terms,
 // which can be read before signing in, and an Invitation, which offers signing in itself; the
-// address stays, so signing in lands on the page that was opened. Nothing shows while a device not known to be signed in asks. A device
-// whose session expired keeps its pages, and the sheet to sign in again; a sign-in again the
-// server refused shows the sign-in screen saying why, until dismissed (a rate limit says so in
-// the sheet instead).
+// address stays, so signing in lands on the page that was opened. Nothing shows while a device
+// not known to be signed in asks. A device whose session expired keeps its pages, and the sheet
+// to sign in again; a sign-in again the server refused shows the sign-in screen saying why,
+// until dismissed (a rate limit says so in the sheet instead).
 const OPEN_PATHS = new Set(['/privacy', '/terms']);
 const { status, refusal } = useSignIn();
 const route = useRoute();

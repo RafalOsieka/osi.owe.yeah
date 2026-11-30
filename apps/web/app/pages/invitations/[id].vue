@@ -93,6 +93,13 @@ async function load(): Promise<void> {
 watch([online, token, status], load, { immediate: true });
 
 const you = computed(() => (shown.value.is === 'invitation' ? shown.value.invitation.you : null));
+// The first faces of the Trip, the Invitation's Participant always among them.
+const faces = computed(() => {
+  if (shown.value.is !== 'invitation') return [];
+  const { participants, you } = shown.value.invitation;
+  const first = participants.slice(0, 5);
+  return first.some(({ id }) => id === you.id) ? first : [...first.slice(0, 4), you];
+});
 // Tinted as in the Trip, as far as its live Participants tell.
 const colors = computed(() =>
   shown.value.is === 'invitation'
@@ -150,7 +157,7 @@ useHead({ title: () => t('invitation.title') });
         </p>
         <div class="mt-4 flex" aria-hidden="true">
           <ParticipantAvatar
-            v-for="(face, index) in shown.invitation.participants.slice(0, 5)"
+            v-for="(face, index) in faces"
             :key="face.id"
             :participant="face"
             :color="colors.get(face.id)"

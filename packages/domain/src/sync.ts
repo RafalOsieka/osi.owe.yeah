@@ -154,10 +154,9 @@ export type PushEnvelope = z.infer<typeof pushEnvelopeSchema>;
  * Trip uses, an edit of an Expense the server does not have, removing a Participant an
  * Expense references or one that has an Account by now (`participantHasAccount`), a new Trip
  * currency once the Trip has a Repayment (`tripCurrencyLocked`), a change it can't read
- * (`malformed`, not `syncChangeSchema`), or a
- * Participant change or Expense change that would make the Trip's live Participants more than
- * `PARTICIPANT_LIMIT`, by adding one or bringing removed ones back, or a new Expense past
- * `EXPENSE_LIMIT`.
+ * (`malformed`, not `syncChangeSchema`), or a Participant change or Expense change that would
+ * make the Trip's live Participants more than `PARTICIPANT_LIMIT`, by adding one or bringing
+ * removed ones back, or a new Expense past `EXPENSE_LIMIT`.
  */
 export const pushProblemSchema = z.enum([
   ...expenseProblemSchema.options,
