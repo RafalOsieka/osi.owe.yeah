@@ -6,6 +6,7 @@ import {
   type RateEntry,
   type ServerTrip,
   type StoredExpense,
+  type TripAccount,
   type TripPeople,
   type TripWithParticipants,
 } from '@osi/owe-yeah-domain';
@@ -46,6 +47,11 @@ export type LocalTrip = TripWithParticipants &
   TripPeople & {
     /** Who last changed the Trip's details and when; `null` where not known. */
     edited: LocalEdited | null;
+    /**
+     * The Participants that have an Account, with their roles, as the server last said; a Trip
+     * created here has its creator as its Owner.
+     */
+    accounts: TripAccount[];
     expenses: LocalExpense[];
     /** Deleted Expenses, for Recently deleted. */
     deletedExpenses: LocalExpense[];
@@ -94,6 +100,7 @@ export function localTrip(
     name: serverTrip.name,
     currency: serverTrip.currency,
     edited: serverTrip.edited,
+    accounts: serverTrip.accounts,
     participants: serverTrip.participants,
     removedParticipants: serverTrip.removedParticipants,
     expenses: serverTrip.expenses.map(({ version, ...expense }) => ({
@@ -113,6 +120,7 @@ export function localTrip(
             id: tripId,
             ...change.trip,
             edited,
+            accounts: creatorAsOwner(change),
             participants: change.creator ? [change.creator] : [],
             removedParticipants: [],
             expenses: [],
@@ -169,7 +177,7 @@ export function withAccepted(
             edited: null,
             participants: change.creator ? [change.creator] : [],
             removedParticipants: [],
-            accounts: change.creator ? [{ participantId: change.creator.id, role: 'owner' }] : [],
+            accounts: creatorAsOwner(change),
             expenses: [],
             version: 0,
           };
@@ -189,6 +197,11 @@ export function withAccepted(
         )
       );
   }
+}
+
+/** A Trip created on this device as the server makes it: its creator, if named, is its Owner. */
+function creatorAsOwner({ creator }: Extract<QueuedChange, { kind: 'trip' }>): TripAccount[] {
+  return creator ? [{ participantId: creator.id, role: 'owner' }] : [];
 }
 
 /** The `ServerTrip` with `expense` as the server has it, e.g. the current one from a Conflict. */

@@ -1,0 +1,228 @@
+import type {
+  InvitationRequest,
+  NewInvitation,
+  Participant,
+  TripWithParticipants,
+} from '@osi/owe-yeah-domain';
+import { eq } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { accounts, allowlist, trips } from '../../../server/db/schema';
+import { createInvitations, type Invitations } from '../../../server/trip/invitations';
+import { createTripMembers, type TripMembers } from '../../../server/trip/members';
+import { createRates } from '../../../server/trip/rates';
+import { createTripSync, type TripSync } from '../../../server/trip/sync';
+import { startFrankfurter } from '../../e2e/harness/frankfurter';
+import { describeWithDocker } from '../../e2e/harness/postgres';
+import {
+  change,
+  creation,
+  newTrip,
+  participant,
+  participantChange,
+  plainExpense,
+} from '../../e2e/harness/trip-builders';
+import { join, newAccount, useMigratedDatabase } from '../database';
+
+const describeDb = describeWithDocker();
+
+/** A Participant the Trip has, as an Invitation names them. */
+const existing = ({ id }: Participant) => ({ kind: 'existing', id }) as const;
+
+/** Someone new, as an Invitation names them for the Trip to add. */
+const someoneNew = (named: Participant) => ({ kind: 'new', ...named }) as const;
+
+// The rate provider the Trip sync's rates fetch from.
+const frankfurter = await startFrankfurter();
+afterAll(frankfurter.close);
+
+describeDb('Invitations', () => {
+  const db = useMigratedDatabase();
+  let members: TripMembers;
+  let sync: TripSync;
+  let invitations: Invitations;
+
+  beforeAll(() => {
+    members = createTripMembers(db());
+    sync = createTripSync(db(), createRates(db(), frankfurter.url), { async notifyAffected() {} });
+    invitations = createInvitations(db());
+  });
+
+  /** Pushes changes as the Account `account`, as the push route does, expecting all accepted. */
+  async function push(tripId: string, account: string, ...changes: ReturnType<typeof creation>) {
+    const envelope = { changes };
+    const membership = await members.openForPush(tripId, account, envelope);
+    if (!membership || membership === 'tooManyTrips') throw new Error('The push was refused');
+    const { results } = await sync.push(membership.trip.id, membership.you, envelope);
+    expect(results.every(({ status }) => status === 'accepted')).toBe(true);
+  }
+
+  /** The Trip as the Account `account` pulls it, with who it says "you" is. */
+  async function pulled(tripId: string, account: string) {
+    const membership = await members.open(tripId, account);
+    if (!membership) throw new Error('The Account is not in the Trip');
+    const { trip, you } = await sync.pull(tripId, membership.you);
+    return { ...trip!, you };
+  }
+
+  /** An Invitation the Admin `acting` makes, expecting it made. */
+  async function invite(
+    tripId: string,
+    acting: string,
+    request: InvitationRequest,
+  ): Promise<NewInvitation> {
+    const created = await invitations.create(tripId, acting, request);
+    if ('refused' in created) throw new Error(`The Invitation was refused: ${created.refused}`);
+    return created;
+  }
+
+  /** An email no Account of this file's database has yet, lowercased as verified ones are. */
+  function newEmail(name: string): string {
+    return `${name}-${uuidv7()}@example.com`;
+  }
+
+  /** A new Account whose verified email is `email`: its id. */
+  async function accountWith(email: string, name = 'Kasia'): Promise<string> {
+    const account = await newAccount(db(), name);
+    await db().update(accounts).set({ email }).where(eq(accounts.id, account));
+    return account;
+  }
+
+  /**
+   * "Croatia 2026" of Ania, its Owner through her Account (`anias`), and Kasia, a Participant
+   * without an Account who paid an Expense Ania entered for her.
+   */
+  async function croatia() {
+    const ania = participant('Ania');
+    const kasia = participant('Kasia');
+    const trip: TripWithParticipants = newTrip('Croatia 2026', [ania, kasia]);
+    const anias = await newAccount(db(), 'Ania');
+    const ferry = plainExpense(kasia, [ania, kasia], { title: 'Ferry' });
+    await push(trip.id, anias, ...creation(trip), change(ferry));
+    return { trip, anias, ania, kasia, ferry };
+  }
+
+  it('invites someone new, who joins the Trip at once, and shows the link to whoever holds it', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const before = (await pulled(trip.id, anias)).version;
+    const bartek = participant('Bartek');
+    const email = newEmail('bartek');
+
+    const created = await invite(trip.id, ania.id, { participant: someoneNew(bartek), email });
+
+    const onServer = await pulled(trip.id, anias);
+    expect(onServer.participants).toEqual([ania, kasia, bartek]);
+    expect(onServer.version).toBeGreaterThan(before);
+    expect(await invitations.open(created.id, created.token)).toEqual({
+      trip: { id: trip.id, name: 'Croatia 2026', currency: 'EUR' },
+      you: bartek,
+      participants: [ania, kasia, bartek],
+      email,
+    });
+    // Invitations ignore the Allowlist, and never add to it.
+    expect(await db().select().from(allowlist).where(eq(allowlist.email, email))).toEqual([]);
+  });
+
+  it('joins an Account with the email as the Participant, Expenses entered for them included', async () => {
+    const { trip, anias, ania, kasia, ferry } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const before = (await pulled(trip.id, anias)).version;
+    const kasias = await accountWith(email);
+
+    expect(await invitations.join(created.id, created.token, kasias)).toEqual({ tripId: trip.id });
+
+    const asKasia = await pulled(trip.id, kasias);
+    expect(asKasia.you).toBe(kasia.id);
+    expect(asKasia.version).toBeGreaterThan(before);
+    expect(asKasia.accounts).toContainEqual({ participantId: kasia.id, role: null });
+    expect(asKasia.expenses).toMatchObject([{ id: ferry.id, mainPayerId: kasia.id }]);
+    // Joined, the Invitation is dead.
+    expect(await invitations.open(created.id, created.token)).toBeNull();
+    expect(await invitations.join(created.id, created.token, kasias)).toBeNull();
+  });
+
+  it('joins only the email it names, keeping the Invitation for it', async () => {
+    const { trip, ania, kasia } = await croatia();
+    const named = await invite(trip.id, ania.id, {
+      participant: existing(kasia),
+      email: newEmail('kasia'),
+    });
+    const tomeks = await accountWith(newEmail('tomek'), 'Tomek');
+
+    expect(await invitations.join(named.id, named.token, tomeks)).toEqual({
+      refused: 'otherEmail',
+    });
+    expect(await members.open(trip.id, tomeks)).toBeNull();
+    expect(await invitations.open(named.id, named.token)).toMatchObject({ you: kasia });
+
+    const linkOnly = await invite(trip.id, ania.id, { participant: existing(kasia), email: null });
+    expect(await invitations.join(linkOnly.id, linkOnly.token, tomeks)).toEqual({
+      refused: 'otherEmail',
+    });
+  });
+
+  it('opens the Trip for an Account in it already, as itself, keeping the Invitation', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const created = await invite(trip.id, ania.id, {
+      participant: existing(kasia),
+      email: newEmail('kasia'),
+    });
+
+    expect(await invitations.join(created.id, created.token, anias)).toEqual({ tripId: trip.id });
+    expect((await pulled(trip.id, anias)).you).toBe(ania.id);
+    expect(await invitations.open(created.id, created.token)).toMatchObject({ you: kasia });
+  });
+
+  it('lets only an Admin invite, and only a Participant of the Trip without an Account', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const ola = participant('Ola');
+    await push(trip.id, anias, participantChange(ola));
+    await join(db(), await newAccount(db(), 'Ola'), ola.id);
+    const create = (acting: Participant, participant: InvitationRequest['participant']) =>
+      invitations.create(trip.id, acting.id, { participant, email: null });
+
+    expect(await create(ola, existing(kasia))).toEqual({ refused: 'notAdmin' });
+    expect(await create(ania, existing(ola))).toEqual({ refused: 'participantHasAccount' });
+    expect(await create(ania, existing(participant('Marta')))).toEqual({
+      refused: 'noSuchParticipant',
+    });
+    const { trip: tatry, ania: tatrysAdmin } = await croatia();
+    expect(
+      await invitations.create(tatry.id, tatrysAdmin.id, {
+        participant: someoneNew(kasia),
+        email: null,
+      }),
+    ).toEqual({ refused: 'participantIdTaken' });
+  });
+
+  it('lets a new Invitation for a Participant, and their removal, end the one they had', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const first = await invite(trip.id, ania.id, { participant: existing(kasia), email: null });
+    const second = await invite(trip.id, ania.id, { participant: existing(kasia), email: null });
+
+    expect(await invitations.open(first.id, first.token)).toBeNull();
+    expect(await invitations.open(second.id, second.token)).toMatchObject({ you: kasia });
+
+    // Bartek is on no Expense, so he can be removed.
+    const bartek = participant('Bartek');
+    const third = await invite(trip.id, ania.id, { participant: someoneNew(bartek), email: null });
+    await push(trip.id, anias, participantChange(bartek, true));
+    expect(await invitations.open(third.id, third.token)).toBeNull();
+  });
+
+  it("shows nothing for a wrong token, an id that isn't one, or a blocked Trip's Invitation", async () => {
+    const { trip, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const kasias = await accountWith(email);
+
+    expect(await invitations.open(created.id, 'a'.repeat(43))).toBeNull();
+    expect(await invitations.open(uuidv7(), created.token)).toBeNull();
+    expect(await invitations.open('not-an-id', created.token)).toBeNull();
+
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, trip.id));
+    expect(await invitations.open(created.id, created.token)).toBeNull();
+    expect(await invitations.join(created.id, created.token, kasias)).toBeNull();
+  });
+});

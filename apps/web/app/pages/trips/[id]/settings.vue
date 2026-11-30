@@ -4,7 +4,8 @@ import { v7 as uuidv7 } from 'uuid';
 
 // The Trip tab: everything about the Trip that is not money. Its Participants (tap one to
 // correct their name or to remove them; removing is refused while an Expense references them)
-// with Add Participant (none once the Trip has as many as it can, saying why); the Trip's name
+// with Add Participant (none once the Trip has as many as it can, saying why) and, for Admins,
+// Invite, which opens the Invite page; the Trip's name
 // and Trip currency, and Recently deleted; then what is only this device's: its notifications,
 // installing the app while the browser can, and forgetting the Trip (last, quiet, and asked
 // first); and the privacy notice and the terms. On iOS outside the installed app, the
@@ -22,8 +23,9 @@ const notificationsState = computed(() => {
   return notifications.value.subscription ? t('notifications.on') : t('notifications.off');
 });
 
-// As many Participants as a Trip can have: Add Participant is off.
+// As many Participants as a Trip can have: Add Participant and Invite are off.
 const full = computed(() => trip.value.participants.length >= PARTICIPANT_LIMIT);
+const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
 
 const adding = ref(false);
 useCloseOnBack(adding);
@@ -95,11 +97,11 @@ const action =
             </button>
           </li>
         </ul>
-        <!-- A compact action, so it doesn't read as one more person. -->
-        <div class="border-t border-default">
+        <!-- Compact actions, so they don't read as more people. -->
+        <div class="flex divide-x divide-default border-t border-default">
           <button
             type="button"
-            :class="[action, 'w-full']"
+            :class="[action, 'flex-1']"
             :disabled="full"
             :aria-describedby="full ? 'participants-full' : undefined"
             @click="adding = true"
@@ -107,6 +109,14 @@ const action =
             <UIcon name="i-lucide-user-plus" class="size-5 shrink-0" />
             {{ $t('participants.addParticipant') }}
           </button>
+          <NuxtLink
+            v-if="admin && !full"
+            :to="`/trips/${trip.id}/invite`"
+            :class="[action, 'flex-1']"
+          >
+            <UIcon name="i-lucide-send" class="size-5 shrink-0" />
+            {{ $t('invite.action') }}
+          </NuxtLink>
         </div>
       </div>
       <p v-if="full" id="participants-full" class="mt-2 px-4 text-sm text-muted">

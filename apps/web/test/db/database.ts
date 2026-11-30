@@ -69,7 +69,7 @@ export async function newAccount(db: Database, name?: string): Promise<string> {
 
 /**
  * Makes the Account `accountId` the Participant `participantId`, joining that Participant's Trip
- * as them, as an Invitation will.
+ * as them, as an Invitation does, for a test that isn't about Invitations.
  */
 export async function join(db: Database, accountId: string, participantId: string): Promise<void> {
   await db

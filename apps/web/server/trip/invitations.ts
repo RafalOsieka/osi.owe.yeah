@@ -1,0 +1,199 @@
+import {
+  PARTICIPANT_LIMIT,
+  tripSchema,
+  type InvitationRequest,
+  type InvitationResponse,
+  type JoinResponse,
+  type NewInvitation,
+} from '@osi/owe-yeah-domain';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Database, Transaction } from '../db/client';
+import { accounts, invitations, participants, trips } from '../db/schema';
+import { hashToken, newToken } from '../utils/token';
+
+/**
+ * Why an Admin's new Invitation is refused: the acting Participant isn't the Trip's Owner or an
+ * Admin; the Participant it names isn't one of the Trip's, or was removed; it has an Account
+ * already; a new one's id is another Trip's Participant; or a new one would make the Trip's
+ * Participants more than `PARTICIPANT_LIMIT`.
+ */
+export type InvitationRefusal =
+  | 'notAdmin'
+  | 'noSuchParticipant'
+  | 'participantHasAccount'
+  | 'participantIdTaken'
+  | 'tooManyParticipants';
+
+/** Why an Account can't join through a live Invitation: it doesn't name the Account's email. */
+export type JoinRefusal = 'otherEmail';
+
+/** A refusal of `R`, as the module answers it. */
+type Refused<R> = { refused: R };
+
+/**
+ * Invitations (ADR 0007): the one server module that makes them, shows them to whoever holds
+ * their link, and joins an Account to a Trip through one. A Trip's Invitations, and their
+ * emails, never reach its pull. Everything here raises the Trip version, as the Trip's people
+ * change with it.
+ */
+export function createInvitations(db: Database) {
+  /** The live Invitation `id` and `token` name, of a Trip the operator hasn't blocked. */
+  async function find(tx: Database | Transaction, id: string, token: string) {
+    if (!z.uuid().safeParse(id).success) return undefined;
+    const [found] = await tx
+      .select({
+        participantId: invitations.participantId,
+        email: invitations.email,
+        tripId: trips.id,
+        tripName: trips.name,
+        currency: trips.currency,
+      })
+      .from(invitations)
+      .innerJoin(trips, eq(trips.id, invitations.tripId))
+      .where(
+        and(
+          eq(invitations.id, id),
+          eq(invitations.tokenHash, hashToken(token)),
+          isNull(trips.blockedAt),
+        ),
+      );
+    return found;
+  }
+
+  return {
+    /**
+     * Makes an Invitation to the Trip `tripId` for the Admin `acting` (its Owner, or an Admin),
+     * in one transaction that locks the Trip: for an existing Participant without an Account,
+     * by id, or for a new one, which it adds to the Trip. A Participant's live Invitation, if
+     * it has one, dies with it: a Participant has at most one. The new token is given only
+     * here, as only its hash is kept.
+     */
+    async create(
+      tripId: string,
+      acting: string,
+      { participant, email }: InvitationRequest,
+    ): Promise<NewInvitation | Refused<InvitationRefusal>> {
+      return db.transaction(async (tx): Promise<NewInvitation | Refused<InvitationRefusal>> => {
+        await lockTrip(tx, tripId);
+        const people = await tx
+          .select({
+            id: participants.id,
+            removed: participants.removed,
+            accountId: participants.accountId,
+            role: participants.role,
+          })
+          .from(participants)
+          .where(eq(participants.tripId, tripId));
+        const refuse = (refused: InvitationRefusal) => ({ refused });
+        if (!people.find(({ id }) => id === acting)?.role) return refuse('notAdmin');
+
+        const participantId = participant.id;
+        const existing = people.find(({ id }) => id === participantId);
+        if (existing?.removed) return refuse('noSuchParticipant');
+        if (existing?.accountId) return refuse('participantHasAccount');
+        if (!existing) {
+          if (participant.kind === 'existing') return refuse('noSuchParticipant');
+          const live = people.filter(({ removed }) => !removed).length;
+          if (live >= PARTICIPANT_LIMIT) return refuse('tooManyParticipants');
+          const [added] = await tx
+            .insert(participants)
+            .values({ id: participantId, name: participant.name, tripId })
+            .onConflictDoNothing()
+            .returning({ id: participants.id });
+          if (!added) return refuse('participantIdTaken');
+        }
+
+        await tx.delete(invitations).where(eq(invitations.participantId, participantId));
+        const token = newToken();
+        const [created] = await tx
+          .insert(invitations)
+          .values({ tripId, participantId, email, tokenHash: hashToken(token) })
+          .returning({ id: invitations.id });
+        await raiseVersion(tx, tripId);
+        // SAFETY: an insert without a conflict clause returns its row or throws.
+        return { id: created!.id, token };
+      });
+    },
+
+    /**
+     * The Invitation `id` and `token` name, as its link shows it to whoever holds them: its
+     * Trip, the Participant it is for, the Trip's Participants, and its email. `null` for one
+     * that doesn't work, whatever the reason: dead (revoked, replaced, joined, its Participant
+     * removed), never made, a wrong token or a blocked Trip.
+     */
+    async open(id: string, token: string): Promise<InvitationResponse | null> {
+      const found = await find(db, id, token);
+      if (!found) return null;
+      const people = await db
+        .select({ id: participants.id, name: participants.name })
+        .from(participants)
+        .where(and(eq(participants.tripId, found.tripId), eq(participants.removed, false)))
+        // As the Trip store orders them.
+        .orderBy(asc(participants.createdAt), asc(participants.id));
+      const you = people.find(({ id }) => id === found.participantId);
+      if (!you) return null;
+      const { tripId, tripName, currency, email } = found;
+      const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
+      return { trip, you, participants: people, email };
+    },
+
+    /**
+     * Joins the Account `accountId` to the Trip of the Invitation `id` and `token` name, as its
+     * Participant, if the Invitation names the Account's email: the Invitation dies, and the
+     * Trip version goes up. An Account in the Trip already stays the Participant it is, and
+     * the Invitation stays for whom it is for. `null` for an Invitation that doesn't work, as
+     * `open` finds it.
+     */
+    async join(
+      id: string,
+      token: string,
+      accountId: string,
+    ): Promise<JoinResponse | Refused<JoinRefusal> | null> {
+      return db.transaction(async (tx): Promise<JoinResponse | Refused<JoinRefusal> | null> => {
+        const invitation = await find(tx, id, token);
+        if (!invitation) return null;
+        const { tripId, participantId } = invitation;
+        await lockTrip(tx, tripId);
+        const [member] = await tx
+          .select({ id: participants.id })
+          .from(participants)
+          .where(and(eq(participants.tripId, tripId), eq(participants.accountId, accountId)));
+        if (member) return { tripId };
+        const [account] = await tx
+          .select({ email: accounts.email })
+          .from(accounts)
+          .where(eq(accounts.id, accountId));
+        if (!account || account.email !== invitation.email) return { refused: 'otherEmail' };
+
+        // Gone meanwhile, e.g. replaced or joined by a sign-in on another device.
+        const [taken] = await tx
+          .delete(invitations)
+          .where(and(eq(invitations.id, id), eq(invitations.tokenHash, hashToken(token))))
+          .returning({ id: invitations.id });
+        if (!taken) return null;
+        await tx
+          .update(participants)
+          .set({ accountId, joinedAt: new Date() })
+          .where(eq(participants.id, participantId));
+        await raiseVersion(tx, tripId);
+        return { tripId };
+      });
+    },
+  };
+}
+
+export type Invitations = ReturnType<typeof createInvitations>;
+
+/** Locks the Trip until the transaction ends, as Trip sync does before any change of it. */
+async function lockTrip(tx: Transaction, tripId: string): Promise<void> {
+  await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
+}
+
+/** Raises the Trip version, so every device's next pull brings the Trip's people as they are. */
+async function raiseVersion(tx: Transaction, tripId: string): Promise<void> {
+  await tx
+    .update(trips)
+    .set({ version: sql`${trips.version} + 1` })
+    .where(eq(trips.id, tripId));
+}

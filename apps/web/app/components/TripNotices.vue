@@ -4,11 +4,12 @@ import type { LocalExpense } from '~/sync/local-trip';
 
 // What sync has to tell about this device's changes, on top of every Trip tab until
 // dismissed: a removed Participant one of its Expenses brought back, a removal the server
-// refused because an Expense includes them now, or a new Trip currency it refused because
-// someone recorded a Repayment meanwhile, a change of the Trip details or of a Participant
-// the server couldn't read, which is lost, or a Participant it didn't add because the Trip has
-// as many as it can have. Each says what happened and, when one Expense
-// explains it, offers "Show Expense" (`NoticeItem`). A quoted title never breaks mid-quote.
+// refused because an Expense includes them now or they have an Account by now, or a new Trip
+// currency it refused because someone recorded a Repayment meanwhile, a change of the Trip
+// details or of a Participant the server couldn't read, which is lost, or a Participant it
+// didn't add because the Trip has as many as it can have. Each says what happened and, when
+// one Expense explains it, offers "Show Expense" (`NoticeItem`). A quoted title never breaks
+// mid-quote.
 const { trip, everyone, notices, dismissNotice } = useOpenTrip();
 
 // The Trip's Expenses that include `participant`, optionally only those titled `title`.
@@ -50,9 +51,9 @@ const shown = computed(() =>
         : 'notices.unnamedParticipantChangeRefused';
       return [{ ...plain, keypath, name }];
     }
-    if (notice.kind === 'tooManyParticipants') {
+    if (notice.kind === 'tooManyParticipants' || notice.kind === 'participantHasAccount') {
       const { id, participant } = notice;
-      const keypath = 'notices.tooManyParticipants';
+      const keypath = `notices.${notice.kind}`;
       return [{ id, keypath, name: participant.name, currency: null, title: null, expense: null }];
     }
     if (notice.kind === 'currencyChangeRefused') {

@@ -4,7 +4,12 @@ import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
   environmentResponseSchema,
+  INVITATION_TOKEN_HEADER,
+  invitationRequestSchema,
+  invitationResponseSchema,
+  joinResponseSchema,
   meResponseSchema,
+  newInvitationSchema,
   pullQuerySchema,
   pullResponseSchema,
   pushEnvelopeSchema,
@@ -47,7 +52,7 @@ describe('the wire contract', () => {
   it('changes only together with a decision about the sync schema version', () => {
     expect({
       version: SYNC_SCHEMA_VERSION,
-      headers: { syncSchema: SYNC_SCHEMA_HEADER },
+      headers: { syncSchema: SYNC_SCHEMA_HEADER, invitationToken: INVITATION_TOKEN_HEADER },
       // Sent by the app, parsed by the server.
       requests: accepted({
         // The push body is read as an envelope first, then change by change.
@@ -57,6 +62,7 @@ describe('the wire contract', () => {
         rateQuery: rateQuerySchema,
         subscriptionBody: subscriptionRequestSchema,
         reminderBody: reminderRequestSchema,
+        invitationBody: invitationRequestSchema,
       }),
       // Sent by the server, parsed by the app or its service worker.
       responses: accepted({
@@ -70,6 +76,9 @@ describe('the wire contract', () => {
         environment: environmentResponseSchema,
         providers: providersResponseSchema,
         me: meResponseSchema,
+        newInvitation: newInvitationSchema,
+        invitation: invitationResponseSchema,
+        join: joinResponseSchema,
         webPush: pushMessageSchema,
       }),
     }).toMatchSnapshot();

@@ -121,7 +121,7 @@ docker exec -i <db container> psql -U postgres -d owe_yeah -v id=<id> < find.sql
 **Deadline:** without undue delay, and at the latest one month after the request arrives (Art. 12(3)). It can take two more months when requests are complex or many, if the requester is told so, with the reasons, within the first month. Answering is free (Art. 12(5)).
 
 1. Check the Trip and the requester with `find.sql`.
-2. Export it with `export.sql`, run with `-At` so that `psql` prints only the JSON, into `trip.json`. It holds the Trip, its Participants, Expenses, every Revision, the changes (who changed what, by Participant), Reminders and notification subscriptions. It leaves out the Accounts' emails, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)).
+2. Export it with `export.sql`, run with `-At` so that `psql` prints only the JSON, into `trip.json`. It holds the Trip, its Participants, Expenses, every Revision, the changes (who changed what, by Participant), its live Invitations, Reminders and notification subscriptions. It leaves out the Accounts' emails, each Invitation's email and token hash, and each subscription's endpoint and keys: those would let the reader push to the browser of whoever subscribed, who may not be the requester (Art. 15(4)).
 3. Send the file to the address the request came from. JSON is the machine-readable format portability asks for.
 
 ### Erasure (GDPR Art. 17)

@@ -51,9 +51,9 @@ declare global {
  * suite, so it needs no port known in advance: a journey subscribes at it with real keys and
  * reads what the server sent each device.
  *
- * `accounts` reaches the servers' database for what no screen does yet: another person's
- * Account, signed in on a device of its own without a browser, joining a Trip, as an
- * Invitation will, and taking an Account out of one, as removal will.
+ * `accounts` reaches the servers' database for what a journey needs without its screens:
+ * another person's Account, signed in on a device of its own without a browser, joining a Trip
+ * as an Invitation does, and taking an Account out of one, as removal will.
  */
 export const test = base.extend<
   { failOnCspViolation: undefined; shareSheet: undefined },
