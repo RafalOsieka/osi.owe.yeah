@@ -8,10 +8,10 @@ import { v7 as uuidv7 } from 'uuid';
 // read-only link"), or Invite for someone who has none. Each row opens the person's page.
 // Fixed at the bottom: Add Participant, which queues offline too (none once the Trip has as
 // many as it can, saying why), and for Admins Invite someone new (online only: offline it is
-// disabled, saying why).
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// disabled, saying why). Seen read-only, nothing is at the bottom.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, addParticipant } = useOpenTrip();
+const { trip, you, addParticipant, readOnly } = useOpenTrip();
 const { admin, online, invitations, invitationOf } = useTripInvitations();
 const { t } = useI18n();
 
@@ -109,7 +109,7 @@ useHead({ title: () => t('people.title') });
       </p>
     </section>
 
-    <template #action>
+    <template v-if="!readOnly" #action>
       <div class="flex gap-2">
         <UButton
           :variant="admin ? 'soft' : 'solid'"

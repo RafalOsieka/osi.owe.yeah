@@ -3,14 +3,16 @@ import {
   SYNC_SCHEMA_VERSION,
   meResponseSchema,
   newInvitationSchema,
+  pullResponseSchema,
   type InvitationRequest,
+  type Participant,
 } from '@osi/owe-yeah-domain';
 import type { Browser, Page } from '@playwright/test';
 import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
 import { allow, DEFAULT_DATABASE_URL } from '../harness/postgres';
 import { SIGNED_OUT } from '../harness/signed-in';
 import { participant } from '../harness/trip-builders';
-import { expect, signedInAs, test, tripFor } from './fixtures';
+import { expect, signedInAs, test, tripFor, tripWithExpenses } from './fixtures';
 
 // Journeys of an Invitation: an Admin inviting someone and managing the Invitation from the People
 // page, and that person opening its link on a phone of their own, signing in through the
@@ -28,19 +30,58 @@ async function phoneOf(browser: Browser, person: Person): Promise<Page> {
   return context.newPage();
 }
 
+/** The headers of the app's requests, for a journey's own calls to the API. */
+const apiHeaders = { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) };
+
 /**
  * The link of a new Invitation to the Trip at `address` for someone new called `name`, made as
  * the Trip's Owner signed in on `page` would make it on the Invite page.
  */
-async function invitationLink(page: Page, address: string, name: string, email: string) {
-  const request: InvitationRequest = { participant: { kind: 'new', ...participant(name) }, email };
+function invitationLink(page: Page, address: string, name: string, email: string | null) {
+  return linkOfInvitation(page, address, { kind: 'new', ...participant(name) }, email);
+}
+
+/** The link of a new Invitation to the Trip at `address` for `invited`, made as on the Invite page. */
+async function linkOfInvitation(
+  page: Page,
+  address: string,
+  invited: InvitationRequest['participant'],
+  email: string | null,
+) {
+  const request: InvitationRequest = { participant: invited, email };
   const created = await page.request.post(`/api${address}/invitations`, {
-    headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
+    headers: apiHeaders,
     data: request,
   });
   expect(created.ok()).toBe(true);
   const { id, token } = newInvitationSchema.parse(await created.json());
   return `/invitations/${id}#${token}`;
+}
+
+/** The Participant called `name` of the Trip at `address`, as `page`'s Account pulls it. */
+async function participantNamed(page: Page, address: string, name: string): Promise<Participant> {
+  const pulled = await page.request.get(`/api${address}`, { headers: apiHeaders });
+  const { trip } = pullResponseSchema.parse(await pulled.json());
+  const found = trip?.participants.find((named) => named.name === name);
+  if (!found) throw new Error(`The Trip has no ${name}`);
+  return found;
+}
+
+/** How many Trips the device store of the app on `page` holds. */
+function tripsOnDevice(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const opened = indexedDB.open('owe-yeah');
+        opened.onerror = () => reject(opened.error);
+        opened.onsuccess = () => {
+          const stores = opened.result.objectStoreNames;
+          if (!stores.contains('trips')) return resolve(0);
+          const counted = opened.result.transaction('trips').objectStore('trips').count();
+          counted.onsuccess = () => resolve(counted.result);
+        };
+      }),
+  );
 }
 
 test('an Admin invites someone new, who joins as them by signing in with its email', async ({
@@ -128,6 +169,13 @@ test('a sign-in through an Invitation the Allowlist refuses keeps the way back t
   await expect(phone).toHaveURL(link);
   await main.getByRole('button', { name: 'Sign in with another account' }).click();
   await expect(main.getByRole('heading', { name: 'Join as Ola' })).toBeVisible();
+
+  // Refused again, the Trip can still be seen read-only, first.
+  await main.getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(main).toContainText('You can still see Rügen 2026 as Ola, read-only.');
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await expect(phone).toHaveURL(address);
+  await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
   await phone.context().close();
 });
 
@@ -352,4 +400,160 @@ test('someone who is not an Admin sees no Invitations, and no Invite on the Peop
   await expect(kasia.getByRole('region', { name: 'Invitation' })).toHaveCount(0);
   await expect(kasia.getByRole('button', { name: 'Remove from Trip' })).toBeVisible();
   await kasia.context().close();
+});
+
+test("someone without an Account sees the Trip read-only as the Invitation's Participant, and joins from its card", async ({
+  page,
+  browser,
+}) => {
+  const address = await tripWithExpenses(
+    page,
+    'Hvar 2026',
+    ['Alex', 'Kasia'],
+    [{ title: 'Ferry', amount: 4000, paidBy: 'Kasia' }],
+  );
+  const kasia = await participantNamed(page, address, 'Kasia');
+  const email = 'kasia.hvar@example.com';
+  const link = await linkOfInvitation(page, address, { kind: 'existing', id: kasia.id }, email);
+  const phone = await phoneOf(browser, invited('Kasia', email));
+  await phone.goto(link);
+
+  const main = phone.getByRole('main');
+  await expect(main).toContainText(
+    'See the Trip read-only, as Kasia. Nothing is kept on this phone.',
+  );
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+
+  // The Trip's own tabs, as Kasia, with nothing that changes it.
+  await expect(phone).toHaveURL(address);
+  const header = phone.getByRole('banner');
+  await expect(header).toContainText('You are Kasia · EUR');
+  await expect(header.getByRole('button', { name: /synced/ })).toHaveCount(0);
+  const card = main.getByRole('region', { name: 'Read-only, as Kasia' });
+  await expect(card).toContainText(`Sign in as ${email} to add and edit`);
+  await expect(main.getByRole('link', { name: /Ferry/ })).toBeVisible();
+  await expect(phone.getByRole('link', { name: 'Add Expense' })).toHaveCount(0);
+
+  await main.getByRole('link', { name: /Ferry/ }).click();
+  await expect(phone.getByRole('link', { name: 'Edit Expense' })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: 'Delete Expense' })).toHaveCount(0);
+  await main.getByRole('link', { name: /History/ }).click();
+  await expect(main.getByRole('link').first()).toContainText('Alex');
+  await phone.getByRole('button', { name: 'Back' }).click();
+  await phone.getByRole('button', { name: 'Back' }).click();
+
+  await phone.getByRole('link', { name: 'Balances', exact: true }).click();
+  await expect(main).toContainText("You're owed");
+  await expect(main.getByRole('link', { name: /Record/ })).toHaveCount(0);
+
+  await phone.getByRole('link', { name: 'Trip', exact: true }).click();
+  await expect(main.getByRole('region', { name: 'Read-only, as Kasia' })).toBeVisible();
+  await expect(main).not.toContainText('On this device');
+  await expect(main.getByRole('link', { name: /Name and Trip currency/ })).toHaveCount(0);
+  await main.getByRole('link', { name: /Participants/ }).click();
+  await expect(phone.getByRole('button', { name: 'Add Participant' })).toHaveCount(0);
+  await phone.getByRole('button', { name: 'Back' }).click();
+
+  // A page that changes something isn't shown, also after a reload: the Expenses open.
+  await phone.goto(`${address}/expenses/new`);
+  await expect(phone).toHaveURL(address);
+  await expect(card).toBeVisible();
+  // Nothing of it went into the device store.
+  expect(await tripsOnDevice(phone)).toBe(0);
+
+  // Back returns to the Invitation's page.
+  await header.getByRole('button', { name: 'Back to the Invitation' }).click();
+  await expect(main.getByRole('heading', { name: 'Join as Kasia' })).toBeVisible();
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+
+  // Joining from the card: signing in with the Invitation's email joins as Kasia.
+  allow(DEFAULT_DATABASE_URL, email);
+  await card.getByRole('button', { name: 'Join' }).click();
+  const sheet = phone.getByRole('dialog', { name: 'Join Hvar 2026 as Kasia' });
+  await expect(sheet).toContainText(`Sign in with ${email} to join.`);
+  await sheet.getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(header.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
+  await expect(header).toContainText('You are Kasia · EUR');
+  await expect(card).toHaveCount(0);
+  await expect(phone).toHaveURL(address);
+  expect(await tripsOnDevice(phone)).toBe(1);
+  await phone.context().close();
+});
+
+test('signed in with another email, the read-only view stays and says so; a link without an email offers no Join', async ({
+  page,
+  browser,
+}) => {
+  const address = await tripFor(page, 'Krk 2026', ['Alex']);
+  const link = await invitationLink(page, address, 'Ola', 'ola.krk@example.com');
+  const tomek = invited('Tomek', 'tomek.krk@example.com');
+  allow(DEFAULT_DATABASE_URL, tomek.email);
+  const phone = await phoneOf(browser, tomek);
+  await phone.goto(link);
+  const main = phone.getByRole('main');
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+
+  const card = main.getByRole('region', { name: 'Read-only, as Ola' });
+  await card.getByRole('button', { name: 'Join' }).click();
+  await phone.getByRole('dialog').getByRole('link', { name: 'Continue with Google' }).click();
+  await expect(card).toContainText(
+    "You're signed in as tomek.krk@example.com, and this Invitation is for another email.",
+  );
+  await expect(card.getByRole('button', { name: 'Join' })).toHaveCount(0);
+  await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
+  await phone.context().close();
+
+  const linkOnly = await invitationLink(page, address, 'Ewa', null);
+  const other = await phoneOf(browser, invited('Ewa', 'ewa.krk@example.com'));
+  await other.goto(linkOnly);
+  await other.getByRole('button', { name: 'Continue without an account' }).click();
+  const ewasCard = other.getByRole('main').getByRole('region', { name: 'Read-only, as Ewa' });
+  await expect(ewasCard).toContainText(
+    'This link only shows the Trip. To join, ask an Admin to add your email to the Invitation.',
+  );
+  await expect(ewasCard.getByRole('button', { name: 'Join' })).toHaveCount(0);
+  await other.context().close();
+});
+
+test('the read-only view needs a connection: nothing of it is kept on the phone @webkit', async ({
+  page,
+  browser,
+}) => {
+  const address = await tripFor(page, 'Vis 2026', ['Alex']);
+  const link = await invitationLink(page, address, 'Ola', null);
+  const phone = await phoneOf(browser, invited('Ola', 'ola.vis@example.com'));
+  await phone.goto(link);
+  const main = phone.getByRole('main');
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
+  await phone.waitForFunction(() => navigator.serviceWorker.controller !== null);
+
+  await phone.context().setOffline(true);
+  await expect(main.getByText('Seeing this Trip needs a connection')).toBeVisible();
+  await expect(main).toContainText("Read-only access isn't kept on this phone.");
+  await phone.context().setOffline(false);
+  await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
+  await phone.context().close();
+});
+
+test('a read-only view the rate limiter stopped can be tried again, never saying the Invitation is dead', async ({
+  page,
+  browser,
+}) => {
+  const address = await tripFor(page, 'Lastovo 2026', ['Alex']);
+  const link = await invitationLink(page, address, 'Ola', null);
+  const phone = await phoneOf(browser, invited('Ola', 'ola.lastovo@example.com'));
+  await phone.route('**/api/invitations/*/trip', (route) =>
+    route.fulfill({ status: 429, json: { statusCode: 429, statusMessage: 'Too Many Requests' } }),
+  );
+  await phone.goto(link);
+  const main = phone.getByRole('main');
+  await main.getByRole('button', { name: 'Continue without an account' }).click();
+
+  await expect(main.getByText("The Trip couldn't load")).toBeVisible();
+  await expect(main).not.toContainText('This Invitation no longer works');
+  await phone.unrouteAll();
+  await main.getByRole('button', { name: 'Try again' }).click();
+  await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
+  await phone.context().close();
 });

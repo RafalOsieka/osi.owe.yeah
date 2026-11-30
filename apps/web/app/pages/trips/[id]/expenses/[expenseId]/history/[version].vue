@@ -9,10 +9,10 @@ import { findExpense } from '~/sync/local-trip';
 // or says nothing does. Restore saves it again as a normal change on top of the current
 // version (so it can cause a Conflict), deleted or not, keeping the current version in
 // History, as the line beside it says, and opens the Expense. Not offered for a Revision that deleted the Expense, nor for
-// the version the Expense is at.
-definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
+// the version the Expense is at, nor in a Trip seen read-only.
+definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, everyone, saveExpense } = useOpenTrip();
+const { trip, you, everyone, saveExpense, readOnly } = useOpenTrip();
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -70,7 +70,12 @@ const now = computed(() => {
 });
 
 const canRestore = computed(
-  () => !!revision.value && !revision.value.deleted && !!current.value && !isCurrent.value,
+  () =>
+    !readOnly.value &&
+    !!revision.value &&
+    !revision.value.deleted &&
+    !!current.value &&
+    !isCurrent.value,
 );
 
 const title = computed(() =>

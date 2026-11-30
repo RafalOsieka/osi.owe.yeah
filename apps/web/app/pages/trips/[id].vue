@@ -4,7 +4,9 @@ import { NOTIFICATIONS_OFF } from '~/sync/db';
 // Opens a Trip for its tabs and Expense pages from the device, or from the server when the
 // device doesn't have it yet, and offers them the device's handle for the Trip (changes sync
 // by themselves). Only Accounts in the Trip get it (ADR 0007): for anyone else its address,
-// an old Trip link's too, says they're not in it, with the way to My Trips.
+// an old Trip link's too, says they're not in it, with the way to My Trips. A Trip this tab
+// sees read-only through an Invitation, and the device doesn't have, opens read-only instead
+// (`ReadOnlyTrip`), until signing in joins through the Invitation.
 const route = useRoute();
 const { t } = useI18n();
 const device = useDevice();
@@ -12,16 +14,24 @@ const device = useDevice();
 const tripId = String(route.params.id);
 const handle = device.trip(tripId);
 const known = await device.read(tripId);
-const fetched = known ? null : await device.fetchTrip(tripId);
+const readOnly = ref(known ? null : readOnlyViewOf(tripId));
+const fetched = ref(known || readOnly.value ? null : await device.fetchTrip(tripId));
 if (known) void handle.open();
+
+// Joined through the Invitation of the read-only view: the Trip comes to the device.
+async function joined(): Promise<void> {
+  endReadOnlyView();
+  fetched.value = await device.fetchTrip(tripId);
+  readOnly.value = null;
+}
 
 const view = useLiveQuery(() => device.read(tripId));
 const trip = computed(() => view.value?.trip);
 // Nothing to show: the Trip isn't on the device and the server says the Account isn't in it,
 // or couldn't be asked (e.g. no signal); or it is, but there is nothing in it to show yet.
-const onDevice = known !== undefined || fetched === 'fetched';
-const notInTrip = fetched === 'notInTrip';
-const nothingToShow = computed(() => !onDevice || view.value?.trip === null);
+const onDevice = computed(() => known !== undefined || fetched.value === 'fetched');
+const notInTrip = computed(() => fetched.value === 'notInTrip');
+const nothingToShow = computed(() => !onDevice.value || view.value?.trip === null);
 // A Trip that leaves the device while open, as the Account is no longer in it, returns to My
 // Trips, where a Notice says so.
 watch(view, (now, before) => {
@@ -41,6 +51,7 @@ provideOpenTrip({
   ]),
   notices: computed(() => view.value?.notices ?? []),
   notifications: computed(() => view.value?.notifications ?? NOTIFICATIONS_OFF),
+  readOnly: computed(() => null),
   // My Trips first, so nothing on screen still reads the Trip as it goes.
   async forget() {
     await navigateTo('/', { replace: true });
@@ -48,13 +59,14 @@ provideOpenTrip({
   },
 });
 
-useHead({ title: () => trip.value?.name ?? (notInTrip ? t('trip.notInTrip') : '') });
+useHead({ title: () => trip.value?.name ?? (notInTrip.value ? t('trip.notInTrip') : '') });
 </script>
 
 <template>
   <!-- Passes the app column on, so a layout in here fills the screen's height like elsewhere. -->
   <div class="flex flex-1 flex-col">
-    <NuxtPage v-if="trip" />
+    <ReadOnlyTrip v-if="readOnly" :view="readOnly" @joined="joined" />
+    <NuxtPage v-else-if="trip" />
     <NuxtLayout v-else-if="nothingToShow" name="default">
       <UEmpty
         v-if="notInTrip"

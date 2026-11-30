@@ -26,11 +26,12 @@ import { z } from 'zod';
 // On your suggestions as creditor, Remind reminds the debtor (#42); the
 // line above them says once whom it can only remind by a message they send themselves.
 // Opened from a Reminder, `?payer=<id>&recipient=<id>` marks the suggestion it was about,
-// Record one tap away, until the tab is opened again: the address loses it at once.
-definePageMeta({ scrollToTop: false });
+// Record one tap away, until the tab is opened again: the address loses it at once. Seen
+// read-only, there is no Record and no Remind, so nothing says when to use them.
+definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
 
-const { trip, you } = useOpenTrip();
+const { trip, you, readOnly } = useOpenTrip();
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -90,7 +91,7 @@ const remindable = computed(
   () =>
     new Map(
       suggestions.value.own
-        .filter(({ recipientId }) => recipientId === you.value?.id)
+        .filter(({ recipientId }) => !readOnly.value && recipientId === you.value?.id)
         .map(({ payerId }) => {
           const debtor = trip.value.participants.find(({ id }) => id === payerId)?.name ?? '?';
           return [payerId, { by: reminders.by(payerId), debtor }];
@@ -116,6 +117,7 @@ const reminderNote = computed(() => {
 const settleNote = computed(() => {
   const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === you.value?.id);
   // Record beside money coming in needs no cue; Remind's way of reminding does.
+  if (readOnly.value) return null;
   return creditor ? reminderNote.value : t('balances.recordWhenPaid');
 });
 </script>
@@ -151,6 +153,7 @@ const settleNote = computed(() => {
               :currency="trip.currency"
               :you="you?.id"
               :highlight="highlight"
+              :recordable="!readOnly"
             >
               <template v-if="remindable.size > 0" #action="{ suggestion }">
                 <RemindButton
@@ -199,10 +202,12 @@ const settleNote = computed(() => {
         :currency="trip.currency"
         :you="you?.id"
         :highlight="highlight"
+        :recordable="!readOnly"
       />
     </section>
 
     <UButton
+      v-if="!readOnly"
       :to="`/trips/${trip.id}/repayments/new`"
       icon="i-lucide-plus"
       :label="$t('balances.recordOne')"

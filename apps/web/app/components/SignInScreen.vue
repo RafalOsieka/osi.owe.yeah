@@ -4,7 +4,11 @@
 // welcome with a button per provider the server offers in place of New Trip; offline, they are
 // disabled under a note saying why. A sign-in the server refused says why in the welcome's
 // place, with a way to sign in with another account, or with the provider the email already
-// signs in with. One the rate limiter stopped keeps the welcome, under a note.
+// signs in with. One the rate limiter stopped keeps the welcome, under a note. A refused
+// sign-in that came through an Invitation offers its Trip read-only first (#317 A-10), as the
+// main action (`readOnly`: the Trip's name and whom the Invitation is for).
+const { readOnly = null } = defineProps<{ readOnly?: { tripName: string; name: string } | null }>();
+const emit = defineEmits<{ continueReadOnly: [] }>();
 const { refusal, providers, dismissRefusal } = useSignIn();
 const refused = computed(() => (refusal.value?.refused === 'rateLimited' ? null : refusal.value));
 
@@ -56,6 +60,22 @@ const online = useOnline();
       </template>
 
       <div class="mt-8 w-full max-w-80">
+        <section v-if="refused && readOnly" class="card mb-3 p-4 text-start">
+          <i18n-t keypath="signIn.readOnly" tag="p" scope="global" class="mb-3.5 text-highlighted">
+            <template #trip>
+              <span class="font-semibold">{{ readOnly.tripName }}</span>
+            </template>
+            <template #name>{{ readOnly.name }}</template>
+          </i18n-t>
+          <UButton
+            size="xl"
+            block
+            icon="i-lucide-eye"
+            :label="$t('invitation.continueWithout')"
+            class="justify-center"
+            @click="emit('continueReadOnly')"
+          />
+        </section>
         <AttentionNote v-if="!online" icon="i-lucide-wifi-off" class="mb-3 text-start">
           {{ $t('signIn.offline') }}
         </AttentionNote>
@@ -76,6 +96,8 @@ const online = useOnline();
           size="xl"
           block
           :label="$t('signIn.anotherAccount')"
+          :color="readOnly ? 'neutral' : 'primary'"
+          :variant="readOnly ? 'outline' : 'solid'"
           class="justify-center"
           @click="dismissRefusal"
         />

@@ -9,11 +9,12 @@ import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
 // Recently deleted; then what is only this device's: its notifications, installing the app
 // while the browser can, and forgetting the Trip (last, quiet, and asked first); and the
 // privacy notice and the terms. On iOS outside the installed app, the notifications row says
-// to add the app to the Home Screen instead.
-definePageMeta({ scrollToTop: false });
+// to add the app to the Home Screen instead. Seen read-only (#317 A-07), the name and Trip
+// currency are a plain row, and nothing is on this device.
+definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
 
-const { trip, unsynced, notifications, forget } = useOpenTrip();
+const { trip, unsynced, notifications, forget, readOnly } = useOpenTrip();
 const { admin, online, invitations } = useTripInvitations();
 const { t } = useI18n();
 const { support } = usePushNotifications();
@@ -114,7 +115,13 @@ const action =
         {{ $t('trip.settings.thisTrip') }}
       </h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <NuxtLink :to="`/trips/${trip.id}/details`" :class="row">
+        <div v-if="readOnly" class="flex min-h-14 w-full flex-col justify-center px-4 py-3">
+          <span class="text-highlighted">{{ $t('trip.details.title') }}</span>
+          <span class="text-sm text-muted wrap-anywhere">
+            {{ $t('trip.details.row', { name: trip.name, currency: trip.currency }) }}
+          </span>
+        </div>
+        <NuxtLink v-else :to="`/trips/${trip.id}/details`" :class="row">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('trip.details.title') }}</span>
             <span class="block text-sm text-muted wrap-anywhere">
@@ -130,7 +137,7 @@ const action =
       </div>
     </section>
 
-    <section aria-labelledby="device-heading" class="mt-7">
+    <section v-if="!readOnly" aria-labelledby="device-heading" class="mt-7">
       <h2 id="device-heading" class="section-heading">
         {{ $t('trip.settings.onThisDevice') }}
       </h2>

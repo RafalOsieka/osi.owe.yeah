@@ -1,6 +1,7 @@
 import { INVITATION_TOKEN_HEADER, NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
-import { createError, getRequestHeader, type RequestEvent } from 'nuxt/server';
-import type { NotAdmin } from '../trip/invitations';
+import { createError, getRequestHeader, getRouterParam, type RequestEvent } from 'nuxt/server';
+import { invitations } from '../trip';
+import type { NotAdmin, ReadOnlyAccess } from '../trip/invitations';
 
 /**
  * The Invitation token the request carries in its header (`INVITATION_TOKEN_HEADER`): never in
@@ -22,4 +23,18 @@ export function managed<T extends object>(result: T | NotAdmin | null): T {
   if (result === null) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
   if ('refused' in result) throw createError({ status: 403, statusText: 'Not an Admin' });
   return result;
+}
+
+/**
+ * The guard of the read-only routes: the Trip the Invitation in the `id` route param shows to
+ * whoever holds its token (`Invitations.readOnly`), and its Participant, "you" there. They need
+ * no session. Refused with the one 404 for an Invitation that doesn't work, whatever the reason.
+ */
+export async function requireReadOnly(event: RequestEvent): Promise<ReadOnlyAccess> {
+  const access = await invitations().readOnly(
+    getRouterParam(event, 'id') ?? '',
+    invitationToken(event),
+  );
+  if (!access) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  return access;
 }

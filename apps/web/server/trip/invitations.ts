@@ -30,6 +30,9 @@ export type InvitationRefusal =
 /** Why an Account can't join through a live Invitation: it doesn't name the Account's email. */
 export type JoinRefusal = 'otherEmail';
 
+/** The Trip an Invitation shows read-only, and its Participant there (`Invitations.readOnly`). */
+export type ReadOnlyAccess = { tripId: string; you: string };
+
 /** A refusal of `R`, as the module answers it. */
 type Refused<R> = { refused: R };
 
@@ -248,6 +251,16 @@ export function createInvitations(db: Database) {
       const { tripId, tripName, currency, email } = found;
       const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
       return { trip, you, participants: people, email };
+    },
+
+    /**
+     * What the read-only view of the Invitation `id` and `token` name shows, to whoever holds
+     * them, signed in or not: its Trip, which it shows whole as the pull does, and its
+     * Participant, who is "you" there. `null` for one that doesn't work, as `open` finds it.
+     */
+    async readOnly(id: string, token: string): Promise<ReadOnlyAccess | null> {
+      const found = await find(db, id, token);
+      return found ? { tripId: found.tripId, you: found.participantId } : null;
     },
 
     /**
