@@ -12,15 +12,27 @@ allowBuilds:
 update:
   githubActions: true
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
-  vitest: 5.1.0
-  vite-plus: 1.7.0
-  '@vitest/coverage-v8': 5.1.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest: 5.1.1
+  vite-plus: 1.8.0
+  '@vitest/coverage-v8': 5.1.1
 overrides:
   vite@*: 'catalog:'
   vitest@*: 'catalog:'
+  # 0.160 and 0.161 ship Linux x64 bindings built for x86-64-v3, which crash with SIGILL on a
+  # CPU without AVX2/BMI2 (oxc-project/oxc#30164). Drop once a fixed release is out.
+  oxc-parser: 0.159.0
+  oxc-transform: 0.159.0
 peerDependencyRules:
   allowAny:
     - vitest
   allowedVersions:
     vitest: '*'
+minimumReleaseAgeExclude:
+  - '@nuxt/kit@4.7.1'
+  - '@nuxt/nitro-server@4.7.1'
+  - '@nuxt/nitro-v3-server@4.7.1'
+  - '@nuxt/schema@4.7.1'
+  - '@nuxt/vite-builder@4.7.1'
+  - '@nuxt/vite-server@4.7.1'
+  - nuxt@4.7.1
