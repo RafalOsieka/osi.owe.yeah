@@ -2,9 +2,7 @@ import {
   expenseChangeSchema,
   expenseVersionSchema,
   participantChangeSchema,
-  participantSchema,
   tripChangeSchema,
-  tripIdSchema,
   type ChangeResult,
   type Currency,
   type Participant,
@@ -22,16 +20,15 @@ import { migrations } from './migrations';
 /**
  * Something sync did to this device's changes that the user should hear about, kept until
  * they dismiss it: a removed Participant an Expense of theirs brought back, a removal the
- * server refused, a new Trip currency it refused because the Trip has a Repayment now, their
- * Claim's Participant removed by someone else, a change of the Trip details or of a
- * Participant the server couldn't read and that is lost (`about` says what it changed), or a
- * Participant it refused because the Trip has as many as it can have.
+ * server refused, a new Trip currency it refused because the Trip has a Repayment now, a
+ * change of the Trip details or of a Participant the server couldn't read and that is lost
+ * (`about` says what it changed), or a Participant it refused because the Trip has as many as
+ * it can have.
  */
 export type Notice = { id: string } & (
   | { kind: 'participantRestored'; participant: Participant; expenseTitle: string }
   | { kind: 'removalRefused'; participant: Participant }
   | { kind: 'currencyChangeRefused'; currency: TripCurrency }
-  | { kind: 'claimRemoved'; participant: Participant }
   | { kind: 'tooManyParticipants'; participant: Participant }
   | {
       kind: 'changeRefused';
@@ -40,50 +37,40 @@ export type Notice = { id: string } & (
 );
 
 /** The browser's push subscription: where the server sends to, and the keys it encrypts with. */
-export type BrowserSubscription = Omit<SubscriptionRequest, 'claimId'>;
+export type BrowserSubscription = SubscriptionRequest;
 
 /**
  * Push notifications for one Trip on this device (#41). The server gets the device's
- * subscription on sync while the toggle is on and it is known who you are, and loses it once
- * either is gone.
+ * subscription on sync while the toggle is on, and loses it once it is off.
  */
 export type DeviceNotifications = {
   /** The browser's push subscription while the toggle is on; `null` while it is off. */
   subscription: BrowserSubscription | null;
-  /**
-   * Whether the device was offered notifications after making a Claim, or turned them on or
-   * off itself: from then on it is never offered them again by itself.
-   */
-  offered: boolean;
-  /** The endpoint and Claim the server last took for this device; `null` when it has none. */
-  registered: { endpoint: string; claimId: string } | null;
+  /** The endpoint the server last took for this device; `null` when it has none. */
+  registered: { endpoint: string } | null;
 };
 
-/** Push notifications as a Trip new on this device has them: off, never offered. */
-export const NOTIFICATIONS_OFF: DeviceNotifications = {
-  subscription: null,
-  offered: false,
-  registered: null,
-};
+/** Push notifications as a Trip new on this device has them: off. */
+export const NOTIFICATIONS_OFF: DeviceNotifications = { subscription: null, registered: null };
 
 /**
- * A Trip forgotten on this device whose push subscription the server may still have: kept,
- * with the token that removes it, until it is removed on a sync.
+ * A Trip forgotten on this device whose push subscription the server may still have: kept
+ * until it is removed on a sync.
  */
-export type ForgottenTrip = { tripId: string; token: string };
+export type ForgottenTrip = { tripId: string };
 
 /**
- * A Trip opened on this device: how it reopens the Trip link, who the device says it is
- * there, the Trip as the server last answered it, its cached rate entries, the currency of
- * the last Expense saved here, what sync has to tell, its push notifications, and the versions
- * its own Expense changes got.
+ * A Trip on this device: you there, the Trip as the server last answered it, its cached rate
+ * entries, the currency of the last Expense saved here, what sync has to tell, its push
+ * notifications, and the versions its own Expense changes got.
  */
 export type DeviceTrip = {
   id: string;
-  /** The Trip link's token, the only credential (ADR 0001). */
-  token: string;
-  /** The Participant this device says it is in the Trip. Grants no rights. */
-  claim: Participant | null;
+  /**
+   * Your Participant's id in the Trip, the one of the signed-in Account (ADR 0007): as the last
+   * pull said, or, for a Trip created here before its first sync, its creator's.
+   */
+  you: string;
   /** ISO time of the last open, for My Trips' order. */
   openedAt: string;
   /**
@@ -108,14 +95,6 @@ export type DeviceTrip = {
    */
   acceptedVersions: Record<string, AcceptedVersion>;
 };
-
-/**
- * You in a Trip on this device: your Participant, `null` while it isn't known who you are.
- * The device's Claim is its one source for now, so everything that needs "you" asks here.
- */
-export function youIn(trip: Pick<DeviceTrip, 'claim'>): Participant | null {
-  return trip.claim;
-}
 
 /** A change of an Expense made on this device, and the version the server gave it. */
 export type AcceptedVersion = { changeId: string; version: number };
@@ -160,10 +139,10 @@ export type OutboxEntry = {
 
 /**
  * The device store (Dexie on IndexedDB). Version 1 is the first; each link of the migration
- * chain (`migrations`) is a version after it, which adds the tables the link names and whose
- * `upgrade()` runs the link on every Trip and outbox entry. A device coming back after any
- * number of releases runs every link it missed, in order, and then sends its migrated outbox
- * (ADR 0002).
+ * chain (`migrations`) is a version after it. A link that maps rows adds the tables it names,
+ * and its `upgrade()` runs it on every Trip and outbox entry; one that clears empties the tables
+ * it names. A device coming back after any number of releases runs every link it missed, in
+ * order, and then sends its migrated outbox (ADR 0002).
  */
 export class DeviceDb extends Dexie {
   trips!: EntityTable<DeviceTrip, 'id'>;
@@ -173,62 +152,29 @@ export class DeviceDb extends Dexie {
   constructor(name = 'owe-yeah') {
     super(name);
     this.version(1).stores({ trips: 'id', outbox: '++seq, tripId' });
-    for (const [index, { trip, entry, tables = {} }] of migrations.entries()) {
-      this.version(index + 2)
-        .stores(tables)
-        .upgrade(async (tx) => {
-          await tx
-            .table<DeviceTrip, string>('trips')
-            .toCollection()
-            .modify((kept, ref) => {
-              ref.value = trip(kept);
-            });
-          await tx
-            .table<OutboxEntry, number>('outbox')
-            .toCollection()
-            .modify((kept, ref) => {
-              ref.value = entry(kept);
-            });
+    for (const [index, link] of migrations.entries()) {
+      const version = this.version(index + 2);
+      if ('clears' in link) {
+        version.stores({}).upgrade(async (tx) => {
+          for (const table of link.clears) await tx.table(table).clear();
         });
+        continue;
+      }
+      const { trip, entry, tables = {} } = link;
+      version.stores(tables).upgrade(async (tx) => {
+        await tx
+          .table<DeviceTrip, string>('trips')
+          .toCollection()
+          .modify((kept, ref) => {
+            ref.value = trip(kept);
+          });
+        await tx
+          .table<OutboxEntry, number>('outbox')
+          .toCollection()
+          .modify((kept, ref) => {
+            ref.value = entry(kept);
+          });
+      });
     }
-    this.on('populate', (tx) => tx.table('trips').bulkAdd(tripsFromLocalStorage()));
-  }
-}
-
-const LEGACY_KEY = 'owe-yeah:trips';
-
-// What the device kept in localStorage before this store existed.
-const legacyTripSchema = z.object({
-  id: tripIdSchema,
-  token: z.string().min(1),
-  claim: participantSchema.nullable(),
-  openedAt: z.string(),
-});
-
-/**
- * Trips opened before the device store existed, moved over once when the store is created.
- * They have no `ServerTrip` until their first pull. Anything unreadable is dropped.
- */
-function tripsFromLocalStorage(): DeviceTrip[] {
-  try {
-    const legacy = z.array(z.unknown()).parse(JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '[]'));
-    return legacy.flatMap((entry) => {
-      const trip = legacyTripSchema.safeParse(entry);
-      return trip.success
-        ? [
-            {
-              ...trip.data,
-              snapshot: null,
-              rates: [],
-              lastCurrency: null,
-              notices: [],
-              notifications: NOTIFICATIONS_OFF,
-              acceptedVersions: {},
-            },
-          ]
-        : [];
-    });
-  } catch {
-    return [];
   }
 }

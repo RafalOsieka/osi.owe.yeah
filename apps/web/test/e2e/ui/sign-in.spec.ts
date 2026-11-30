@@ -1,7 +1,7 @@
 import type { BrowserContext } from '@playwright/test';
 import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
-import { SIGNED_OUT } from '../harness/signed-in';
-import { expect, test, tripLinkFor } from './fixtures';
+import { SIGNED_IN, SIGNED_OUT } from '../harness/signed-in';
+import { expect, test, tripFor } from './fixtures';
 
 // Journeys of signing in through the stand-in provider, on a device that never has.
 
@@ -12,11 +12,16 @@ async function signInAs(context: BrowserContext, person: Person): Promise<void> 
   await context.addCookies([{ ...personCookie(person), url: `http://127.0.0.1:${UI_OIDC_PORT}` }]);
 }
 
-test('a Trip link opened signed out shows the sign-in screen, and signing in lands on the Trip @webkit', async ({
+test("a Trip's address opened signed out shows the sign-in screen, and signing in lands on the Trip @webkit", async ({
   page,
-  request,
+  browser,
 }) => {
-  const link = await tripLinkFor(request, 'Hel 2026', ['Ania', 'Kasia']);
+  // A Trip of the person who signs in, made on their other device.
+  const phone = await browser.newContext({ storageState: SIGNED_IN });
+  const address = await tripFor(await phone.newPage(), 'Hel 2026', ['Ania', 'Kasia']);
+  await phone.close();
+  // As an old Trip link has it, the address keeps its fragment.
+  const link = `${address}#an-old-trip-link-token`;
 
   await page.goto(link);
 
@@ -31,9 +36,9 @@ test('a Trip link opened signed out shows the sign-in screen, and signing in lan
   await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeVisible();
   await main.getByRole('link', { name: 'Continue with Google' }).click();
 
-  // Back on the Trip, joined by its link's token, which the address then loses.
-  await expect(page.getByRole('dialog', { name: 'Who are you?' })).toContainText('Kasia');
-  await expect(page).toHaveURL(link.split('#')[0]!);
+  // Back on the Trip, which the device brings from the server.
+  await expect(page.getByRole('banner')).toContainText('You are Ania · EUR');
+  await expect(page).toHaveURL(link);
   const cookies = await page.context().cookies();
   expect(cookies.map(({ name, httpOnly, sameSite }) => ({ name, httpOnly, sameSite }))).toEqual([
     { name: 'owe-yeah-session', httpOnly: true, sameSite: 'Strict' },

@@ -1,7 +1,9 @@
 import {
   PROVIDERS,
+  meResponseSchema,
   providersResponseSchema,
   signInRefusalSchema,
+  type MeResponse,
   type Provider,
   type SignInRefusal,
 } from '@osi/owe-yeah-domain';
@@ -17,13 +19,15 @@ export type SignInStatus = 'signedIn' | 'signedOut' | 'checking';
 // screens: the session itself is the HttpOnly cookie, which every request carries.
 const SIGNED_IN_KEY = 'owe-yeah:signed-in';
 // The page a sign-in started from, with the fragment of its address, which the server never
-// sees (a Trip link's token, ADR 0001): kept in this tab until the sign-in returns.
+// sees: kept in this tab until the sign-in returns.
 const STARTED_FROM_KEY = 'owe-yeah:sign-in-from';
 const startedFromSchema = z.object({ path: z.string(), hash: z.string() });
 // The providers the server last offered, so the sign-in screen has its buttons offline too.
 const PROVIDERS_KEY = 'owe-yeah:providers';
 
 const status = ref<SignInStatus>('checking');
+// The signed-in Account as the server last said it during this run of the app.
+const account = ref<MeResponse | null>(null);
 const refusal = ref<SignInRefusal | null>(null);
 const providers = ref<readonly Provider[]>([]);
 let checked = false;
@@ -101,6 +105,7 @@ async function check(): Promise<void> {
     return;
   }
   localStorage.setItem(SIGNED_IN_KEY, 'true');
+  account.value = meResponseSchema.safeParse(response._data).data ?? null;
   const startedFrom = takeStartedFrom();
   const current = router.currentRoute.value;
   if (startedFrom?.path === current.path && !current.hash) {
@@ -110,9 +115,11 @@ async function check(): Promise<void> {
 }
 
 /**
- * Signing in, for the app's screens: whether the device is signed in (`SignInStatus`), why the
- * last sign-in was refused, the providers the server offers, and where a provider's button
- * starts a sign-in. The first call checks the device (`check`); the app makes it as it opens.
+ * Signing in, for the app's screens: whether the device is signed in (`SignInStatus`), the
+ * signed-in Account once the server has said it in this run of the app (`null` before, and
+ * offline), why the last sign-in was refused, the providers the server offers, and where a
+ * provider's button starts a sign-in. The first call checks the device (`check`); the app
+ * makes it as it opens.
  */
 export function useSignIn() {
   if (!checked) {
@@ -124,6 +131,7 @@ export function useSignIn() {
 
   return {
     status: readonly(status),
+    account: readonly(account),
     refusal: readonly(refusal),
     providers: readonly(providers),
 

@@ -5,9 +5,8 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 // own group below the rest. Each row has the Trip's initial on its own tint (none repeated
 // while one is free), so Trips tell apart at a glance, the faces of its first Participants,
 // when its Expenses were (or "No Expenses yet"), your balance there under the name you are in
-// it, e.g. "Ania owes" (or "Who are you?" while it isn't known who you are), and how many of
-// your changes haven't synced yet. Above them, the install nudge; below, the privacy notice
-// and the terms. A first visit gets a welcome saying what the app does, with "New Trip".
+// it, e.g. "Ania owes", and how many of your changes haven't synced yet. Above them, the install
+// nudge; below, the privacy notice and the terms. A first visit gets a welcome saying what the app does, with "New Trip".
 const { t, locale } = useI18n();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
@@ -23,10 +22,9 @@ const rows = computed(() =>
     const dates = dateRange(local.expenses);
     const mine = you && balances(local).find(({ participantId }) => participantId === you.id);
     const sign = mine ? shownSign(mine.rounded, local.currency) : 0;
-    // The right side: your balance, or that you haven't said who you are.
+    // The right side: your balance.
     const balance = (): { label: string; text: string | null; tone: string } | null => {
-      if (settled || !dates) return null;
-      if (!you) return { label: t('claim.title'), text: null, tone: '' };
+      if (settled || !dates || !you) return null;
       const { name } = you;
       if (!mine || sign === 0) return { label: t('myTrips.even', { name }), text: null, tone: '' };
       return {

@@ -27,32 +27,33 @@ import { tripSchema } from './trip.ts';
  * bump that changes what the outbox has to send also appends a link to the store's migration
  * chain (`migrations` in the web app), so queued changes go out in the new schema.
  */
-export const SYNC_SCHEMA_VERSION = 3;
+export const SYNC_SCHEMA_VERSION = 4;
 
 /** The request header that carries the sync schema version the app speaks. */
 export const SYNC_SCHEMA_HEADER = 'x-sync-schema';
 
 /**
- * Who made a change and where (stored for display only, they grant nothing): the Claim on
- * the device at change time, or `null` without one, and the device's opaque id. The change's
- * own id, a UUIDv7 from the device, makes a retry idempotent (ADR 0002).
+ * What every change carries besides its content: its id, a UUIDv7 from the device, which makes
+ * a retry idempotent (ADR 0002). Who made it is no part of it: the server takes the acting
+ * Participant from the session (ADR 0007).
  */
 const changeMeta = {
   id: z.uuid({ version: 'v7' }),
-  claimId: participantIdSchema.nullable(),
-  deviceId: z.uuid(),
 };
 
 /**
- * A Trip's details, last-write-wins (ADR 0002). Pushed to a Trip the server doesn't have
- * yet, it creates the Trip under the request's token: that is how a Trip created offline
- * reaches the server. A new Trip currency rewrites no Expense: each is converted at the rate
- * for the new pair (ADR 0003).
+ * A Trip's details, last-write-wins (ADR 0002). The change that creates a Trip, made on a
+ * device, maybe offline, also names its `creator`: the Participant of the Account that sends
+ * it, from "Your name". Pushed to a Trip the server doesn't have yet, the server creates the
+ * Trip with that Participant and makes the Account its Owner; a `creator` for a Trip that
+ * exists is ignored. A new Trip currency rewrites no Expense: each is converted at the rate for
+ * the new pair (ADR 0003).
  */
 export const tripChangeSchema = z.object({
   ...changeMeta,
   kind: z.literal('trip'),
   trip: tripSchema.omit({ id: true }),
+  creator: participantSchema.optional(),
 });
 
 /**
@@ -168,8 +169,8 @@ export type PushProblem = z.infer<typeof pushProblemSchema>;
  * The outcome of one change. `accepted` gives an Expense's new version (`null` for Trip
  * and Participant changes, which have none), and the removed Participants the Expense brought
  * back by referencing them, if it did. `conflict` means the Expense changed since the
- * base version and gives its current state, with the Claim sent with the change that made it
- * (`null` without one). `rejected` says why. Refused changes leave the Trip as it was.
+ * base version and gives its current state, which says who made it. `rejected` says why.
+ * Refused changes leave the Trip as it was.
  */
 export const changeResultSchema = z.discriminatedUnion('status', [
   z.object({
@@ -182,7 +183,6 @@ export const changeResultSchema = z.discriminatedUnion('status', [
     changeId: z.uuid(),
     status: z.literal('conflict'),
     current: storedExpenseSchema,
-    currentClaimId: participantIdSchema.nullable(),
   }),
   z.object({
     changeId: z.uuid(),
@@ -206,11 +206,13 @@ export const pullQuerySchema = z.object({
  * The whole-Trip pull (ADR 0002). Asked with the Trip version the device has, it answers
  * `trip: null` while the Trip is still at that version. It always brings the rate entries the
  * Trip's Expenses need (ADR 0003), as they change without the Trip changing: a Provisional
- * rate becomes fixed once its date is over.
+ * rate becomes fixed once its date is over. `you` is the Participant of the session's Account
+ * in the Trip, the one the app calls "you" (ADR 0007).
  */
 export const pullResponseSchema = z.object({
   trip: serverTripSchema.nullable(),
   rates: z.array(rateEntrySchema),
+  you: participantIdSchema,
 });
 
 export type PullResponse = z.infer<typeof pullResponseSchema>;

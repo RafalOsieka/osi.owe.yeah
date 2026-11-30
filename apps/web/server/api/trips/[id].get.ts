@@ -9,6 +9,6 @@ import { requireTrip } from '../../utils/trip-access';
  */
 export default defineEventHandler(async (event): Promise<PullResponse> => {
   const { since } = await getValidatedQuery(event, pullQuerySchema);
-  const trip = await requireTrip(event);
-  return tripSync().pull(trip.id, since);
+  const { trip, you } = await requireTrip(event);
+  return tripSync().pull(trip.id, you, since);
 });

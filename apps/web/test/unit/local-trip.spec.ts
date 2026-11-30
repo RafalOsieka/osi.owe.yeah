@@ -6,7 +6,6 @@ import { localTrip } from '../../app/sync/local-trip';
 const tripId = '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b';
 const kasia = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 const ania = { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' };
-const meta = { claimId: null, deviceId: '0b6e8f3a-2c1d-4e5f-8a9b-1c2d3e4f5a6b' };
 
 function expense(id: string, title: string): Expense {
   return {
@@ -37,6 +36,7 @@ const pulled: ServerTrip = {
   currency: 'EUR',
   participants: [kasia],
   removedParticipants: [],
+  accounts: [{ participantId: kasia.id, role: 'owner' }],
   edited: null,
   version: 7,
   expenses: [
@@ -54,7 +54,6 @@ function entry(change: QueuedChange, held: OutboxEntry['held'] = null): OutboxEn
 describe('localTrip', () => {
   it('shows pending changes on top of the pulled Trip, and bases a new edit on them', () => {
     const edit = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000001',
       kind: 'expense',
       base: { version: 3 },
@@ -62,14 +61,13 @@ describe('localTrip', () => {
       deleted: false,
     } as const;
     const added = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000002',
       kind: 'participant',
       participant: ania,
       removed: false,
     } as const;
 
-    const trip = localTrip(pulled, [entry(edit), entry(added)], []);
+    const trip = localTrip(pulled, [entry(edit), entry(added)], [], kasia.id);
 
     expect(trip?.participants).toEqual([kasia, ania]);
     expect(trip?.expenses).toEqual([
@@ -77,11 +75,11 @@ describe('localTrip', () => {
         ...lidl,
         title: 'Konzum',
         deleted: false,
-        // Made on this device: the server has no time for it yet.
-        edited: { by: null, at: null },
+        // Made on this device, by you: the server has no time for it yet.
+        edited: { by: kasia.id, at: null },
         revision: null,
         base: { after: edit.id },
-        unsynced: { status: 'pending', claimId: null },
+        unsynced: { status: 'pending' },
       },
       { ...ferry, deleted: false, edited, revision: 1, base: { version: 1 }, unsynced: null },
     ]);
@@ -89,7 +87,6 @@ describe('localTrip', () => {
 
   it('says which Revision each Expense is at, none while a change of this device is on top', () => {
     const edit = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000007',
       kind: 'expense',
       base: { version: 3 },
@@ -97,11 +94,11 @@ describe('localTrip', () => {
       deleted: false,
     } as const;
 
-    expect(localTrip(pulled, [], [])?.expenses).toMatchObject([
+    expect(localTrip(pulled, [], [], kasia.id)?.expenses).toMatchObject([
       { title: 'Lidl Rovinj', revision: 3 },
       { title: 'Ferry', revision: 1 },
     ]);
-    expect(localTrip(pulled, [entry(edit)], [])?.expenses).toMatchObject([
+    expect(localTrip(pulled, [entry(edit)], [], kasia.id)?.expenses).toMatchObject([
       { title: 'Konzum', revision: null },
       { title: 'Ferry', revision: 1 },
     ]);
@@ -113,8 +110,6 @@ describe('localTrip', () => {
       expenses: [{ ...lidl, version: 4, deleted: true, edited }, pulled.expenses[1]!],
     };
     const deletion = {
-      ...meta,
-      claimId: kasia.id,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000006',
       kind: 'expense',
       base: { version: 1 },
@@ -122,7 +117,7 @@ describe('localTrip', () => {
       deleted: true,
     } as const;
 
-    const trip = localTrip(serverTrip, [entry(deletion)], []);
+    const trip = localTrip(serverTrip, [entry(deletion)], [], kasia.id);
 
     expect(trip?.expenses).toEqual([]);
     expect(trip?.deletedExpenses).toMatchObject([
@@ -133,7 +128,6 @@ describe('localTrip', () => {
 
   it('marks an Expense whose change the server holds back with why', () => {
     const refused = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000003',
       kind: 'expense',
       base: { version: null },
@@ -146,32 +140,31 @@ describe('localTrip', () => {
       problems: ['unknownMainPayer'],
     };
 
-    const trip = localTrip(pulled, [entry(refused, held)], []);
+    const trip = localTrip(pulled, [entry(refused, held)], [], kasia.id);
 
     expect(trip?.expenses.at(-1)).toMatchObject({ title: 'Pizza', unsynced: held });
   });
 
-  it('shows a Trip created on this device before the server has it', () => {
+  it('shows a Trip created on this device before the server has it, with its creator first', () => {
     const created = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000004',
       kind: 'trip',
       trip: { name: 'Mazury 2026', currency: 'PLN' },
+      creator: kasia,
     } as const;
-    const first = {
-      ...meta,
+    const added = {
       id: '019a2b3c-4d5e-7f00-8a1b-100000000005',
       kind: 'participant',
-      participant: kasia,
+      participant: ania,
       removed: false,
     } as const;
 
-    expect(localTrip(null, [entry(created), entry(first)], [])).toEqual({
+    expect(localTrip(null, [entry(created), entry(added)], [], kasia.id)).toEqual({
       id: tripId,
       name: 'Mazury 2026',
       currency: 'PLN',
-      edited: { by: null, at: null },
-      participants: [kasia],
+      edited: { by: kasia.id, at: null },
+      participants: [kasia, ania],
       removedParticipants: [],
       expenses: [],
       deletedExpenses: [],
@@ -183,7 +176,6 @@ describe('localTrip', () => {
     const ola = { id: '019a2b3c-4d5e-7f00-8a1b-000000000003', name: 'Ola' };
     const serverTrip: ServerTrip = { ...pulled, participants: [kasia], removedParticipants: [ola] };
     const removeAnia = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000006',
       kind: 'participant',
       participant: ania,
@@ -191,7 +183,6 @@ describe('localTrip', () => {
     } as const;
     // Made offline before someone else removed Ola.
     const withOla = {
-      ...meta,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000007',
       kind: 'expense',
       base: { version: null },
@@ -199,33 +190,31 @@ describe('localTrip', () => {
       deleted: false,
     } as const;
 
-    expect(localTrip(serverTrip, [entry(removeAnia)], [])).toMatchObject({
+    expect(localTrip(serverTrip, [entry(removeAnia)], [], kasia.id)).toMatchObject({
       participants: [kasia],
       removedParticipants: [ola, ania],
     });
-    expect(localTrip(serverTrip, [entry(withOla)], [])).toMatchObject({
+    expect(localTrip(serverTrip, [entry(withOla)], [], kasia.id)).toMatchObject({
       participants: [kasia, ola],
       removedParticipants: [],
     });
   });
 
-  it('shows Trip details changed on this device as changed by its Claim, not yet synced', () => {
+  it('shows Trip details changed on this device as changed by you, not yet synced', () => {
     const renamed = {
-      ...meta,
-      claimId: kasia.id,
       id: '019a2b3c-4d5e-7f00-8a1b-100000000008',
       kind: 'trip',
       trip: { name: 'Chorwacja', currency: 'PLN' },
     } as const;
 
-    expect(localTrip(pulled, [entry(renamed)], [])).toMatchObject({
+    expect(localTrip(pulled, [entry(renamed)], [], kasia.id)).toMatchObject({
       name: 'Chorwacja',
       currency: 'PLN',
       edited: { by: kasia.id, at: null },
     });
   });
 
-  it('has no Trip to show before the first pull of a joined Trip', () => {
-    expect(localTrip(null, [], [])).toBeNull();
+  it('has no Trip to show before there is one', () => {
+    expect(localTrip(null, [], [], kasia.id)).toBeNull();
   });
 });

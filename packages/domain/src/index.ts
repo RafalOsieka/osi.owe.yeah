@@ -8,6 +8,7 @@ export {
   expenseVersionSchema,
   revisionKind,
   revisionSchema,
+  roleSchema,
   storedExpenseSchema,
   tripVersionSchema,
 } from './server-trip.ts';
@@ -15,8 +16,10 @@ export type {
   Edited,
   Revision,
   RevisionKind,
+  Role,
   ServerTrip,
   StoredExpense,
+  TripAccount,
   TripPeople,
 } from './server-trip.ts';
 export { expenseShares, lineItemShares, receiptShares, spread, yourView } from './shares.ts';
@@ -74,11 +77,9 @@ export {
   EXPENSE_LIMIT,
   PARTICIPANT_LIMIT,
   TRIP_CURRENCIES,
-  TRIP_TOKEN_HEADER,
   tripIdSchema,
   tripNameSchema,
   tripSchema,
-  tripTokenSchema,
   tripWithParticipantsSchema,
 } from './trip.ts';
 export type { Trip, TripCurrency, TripWithParticipants } from './trip.ts';
@@ -144,6 +145,7 @@ export type {
   PushKeys,
   PushMessage,
   ReminderMessage,
+  ReminderPair,
   ReminderRefusal,
   ReminderRequest,
   ReminderStatus,
@@ -151,5 +153,10 @@ export type {
 } from './push.ts';
 export { environmentResponseSchema } from './environment.ts';
 export type { EnvironmentResponse } from './environment.ts';
-export { PROVIDERS, providersResponseSchema, signInRefusalSchema } from './sign-in.ts';
-export type { Provider, ProvidersResponse, SignInRefusal } from './sign-in.ts';
+export {
+  PROVIDERS,
+  meResponseSchema,
+  providersResponseSchema,
+  signInRefusalSchema,
+} from './sign-in.ts';
+export type { MeResponse, Provider, ProvidersResponse, SignInRefusal } from './sign-in.ts';

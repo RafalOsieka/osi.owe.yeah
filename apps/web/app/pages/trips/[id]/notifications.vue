@@ -4,12 +4,10 @@ import type { BrowserSubscription } from '~/sync/db';
 // "Notifications", opened from the Trip tab (#41): the toggle for this Trip on this device,
 // in one card headed by the Trip's name and a status chip. While off, the explanation comes
 // before the browser's prompt (back is the way out, so no "Not now"), or the steps to unblock
-// while the browser blocks them; while on, it says so and turns them off. Notifications are
-// about what involves you, so while it isn't known who you are it asks "Who are you?" first.
+// while the browser blocks them; while on, it says so and turns them off.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
-const { trip, you, notifications, turnOnNotifications, turnOffNotifications, askWhoYouAre } =
-  useOpenTrip();
+const { trip, notifications, turnOnNotifications, turnOffNotifications } = useOpenTrip();
 const { t } = useI18n();
 const back = useBack();
 
@@ -21,7 +19,6 @@ const { support } = usePushNotifications();
 // unblock and "Check again", which takes the browser's subscription anew.
 const on = computed(() => notifications.value.subscription !== null && support.value !== 'denied');
 const state = computed(() => {
-  if (!you.value) return { label: t('notifications.pickFirst'), color: 'neutral' } as const;
   if (on.value) return { label: t('notifications.on'), color: 'success' } as const;
   return support.value === 'denied'
     ? ({ label: t('notifications.blockedShort'), color: 'warning' } as const)
@@ -58,11 +55,7 @@ useHead({ title: () => t('notifications.title') });
           />
         </div>
       </div>
-      <div v-if="!you" class="space-y-4">
-        <p>{{ $t('notifications.pickFirstHelp') }}</p>
-        <UButton block size="xl" :label="$t('claim.title')" @click="askWhoYouAre" />
-      </div>
-      <div v-else-if="on" class="space-y-4">
+      <div v-if="on" class="space-y-4">
         <p>{{ $t('notifications.isOn', { name: trip.name }) }}</p>
         <UButton
           block

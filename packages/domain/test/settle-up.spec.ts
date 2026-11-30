@@ -64,6 +64,7 @@ const trip: Trip = {
   version: 1,
   edited: null,
   removedParticipants: [],
+  accounts: [],
   expenses: [],
   rates: [],
 };

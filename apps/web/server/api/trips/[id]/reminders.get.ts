@@ -8,6 +8,6 @@ import { requireTrip } from '../../../utils/trip-access';
  * Reminder can reach, and the pairs reminded today.
  */
 export default defineEventHandler(async (event): Promise<ReminderStatus> => {
-  const trip = await requireTrip(event);
+  const { trip } = await requireTrip(event);
   return reminders().status(trip.id);
 });

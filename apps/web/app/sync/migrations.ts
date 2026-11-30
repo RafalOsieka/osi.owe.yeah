@@ -5,20 +5,22 @@ import {
   type StoredExpense,
 } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
-import type { DeviceTrip, Held, Notice, OutboxEntry } from './db';
+import type { DeviceTrip, Held, OutboxEntry } from './db';
 
 /**
  * One link of the device store's migration chain: how a Trip and an outbox entry kept by the
- * version before are kept by this one, and the tables it adds (Dexie `stores()` syntax).
- * Pure, so each link is tested on its own; `DeviceDb` runs them in order in Dexie `upgrade()`
- * hooks. Links are typed as the store keeps things now, though what a link adds is missing
- * before it runs.
+ * version before are kept by this one, and the tables it adds (Dexie `stores()` syntax); or
+ * the tables it `clears`, when nothing kept before is of use any more. Pure, so each link is
+ * tested on its own; `DeviceDb` runs them in order in Dexie `upgrade()` hooks. Links are typed
+ * as the store keeps things now, though what a link adds is missing before it runs.
  */
-export type Migration = {
-  trip: (trip: DeviceTrip) => DeviceTrip;
-  entry: (entry: OutboxEntry) => OutboxEntry;
-  tables?: Record<string, string>;
-};
+export type Migration =
+  | {
+      trip: (trip: DeviceTrip) => DeviceTrip;
+      entry: (entry: OutboxEntry) => OutboxEntry;
+      tables?: Record<string, string>;
+    }
+  | { clears: readonly ('trips' | 'outbox' | 'forgotten')[] };
 
 /** v1 → v2: deletes and Revisions. */
 export const toV2 = {
@@ -110,12 +112,12 @@ export const toV5 = {
   },
 } satisfies Migration;
 
+// Push notifications as v6 kept them, with whether they had been offered, which v8 dropped.
+const notificationsAtV6 = { subscription: null, offered: false, registered: null };
+
 /** v5 → v6: push notifications, off, and the Trips forgotten with a subscription. */
 export const toV6 = {
-  trip: (trip) => ({
-    ...trip,
-    notifications: { subscription: null, offered: false, registered: null },
-  }),
+  trip: (trip) => ({ ...trip, notifications: notificationsAtV6 }),
   entry: (entry) => entry,
   tables: { forgotten: 'tripId' },
 } satisfies Migration;
@@ -127,19 +129,26 @@ export const toV7 = {
 } satisfies Migration;
 
 /**
+ * v7 → v8: Accounts (ADR 0007). The store kept each Trip's Trip link and Claim, and each queued
+ * change its Claim and device id; the server takes none of them any more, and its database
+ * starts again empty. So the store does too: the device gets its Trips from the server again.
+ */
+export const toV8 = { clears: ['trips', 'outbox', 'forgotten'] } satisfies Migration;
+
+/**
  * The chain, oldest first: link `i` takes the store to version `i + 2`. A link is never
  * changed or removed once released, as a device may come back after any number of releases
  * (ADR 0002); a new schema appends one.
  */
-export const migrations: readonly Migration[] = [toV2, toV3, toV4, toV5, toV6, toV7];
+export const migrations: readonly Migration[] = [toV2, toV3, toV4, toV5, toV6, toV7, toV8];
 
-/** The kinds of Notice there are, to drop those of older versions of the store. */
+/** The kinds of Notice there were at v5, to drop those of older versions of the store. */
 const noticeKinds = new Set<string>([
   'participantRestored',
   'removalRefused',
   'currencyChangeRefused',
   'claimRemoved',
-] satisfies Notice['kind'][]);
+]);
 
 /** A held Conflict with its current Expense mapped; any other held answer as it was. */
 function withConflictCurrent(

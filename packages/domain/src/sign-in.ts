@@ -12,6 +12,11 @@ export const providersResponseSchema = z.object({ providers: z.array(providerSch
 
 export type ProvidersResponse = z.infer<typeof providersResponseSchema>;
 
+/** The signed-in Account as `/api/me` gives it to its own device. */
+export const meResponseSchema = z.object({ id: z.uuid(), name: z.string(), email: z.string() });
+
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
 /**
  * Why the server refused a sign-in, which its callback tells the app in the fragment of the
  * address it returns to, so the email reaches no server log. Nothing was stored for any of them:

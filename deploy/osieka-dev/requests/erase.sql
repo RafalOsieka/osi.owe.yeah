@@ -1,22 +1,19 @@
--- Erases the Trip a Trip link names, with everything stored with it: Participants, Expenses,
+-- Erases the Trip with the id `id`, with everything stored with it: Participants, Expenses,
 -- Revisions, changes, notification subscriptions and Reminders, blocked or not. Exchange
--- rates hold no Trip data.
+-- rates hold no Trip data, and the Accounts that were in it stay.
 --
---   psql -U postgres -d owe_yeah -v id=<id> -v token=<token> < erase.sql
+--   psql -U postgres -d owe_yeah -v id=<id> < erase.sql
 --
 -- Says "Erased Trip <id>". Otherwise it erases nothing and fails with the reason: a table
 -- with a trip_id that isn't deleted with the Trip (no foreign key to trips ON DELETE
--- CASCADE: fix the schema first), no Trip with this id and token, or rows left behind.
+-- CASCADE: fix the schema first), no Trip with this id, or rows left behind.
 -- The checks and the delete are one statement, so one transaction.
 \set ON_ERROR_STOP on
 SET erase.trip_id = :'id';
-SELECT encode(sha256(convert_to(:'token', 'UTF8')), 'hex') AS hash \gset
-SET erase.token_hash = :'hash';
 
 DO $$
 DECLARE
   erased uuid := current_setting('erase.trip_id');
-  hash text := current_setting('erase.token_hash');
   holders text[];
   uncovered text;
   holder text;
@@ -43,11 +40,9 @@ BEGIN
     RAISE EXCEPTION 'Nothing erased: % would keep rows of the Trip (no ON DELETE CASCADE from trips)', uncovered;
   END IF;
 
-  DELETE FROM trips
-  WHERE id = erased
-    AND token_hash IN (hash, 'blocked:' || hash);
+  DELETE FROM trips WHERE id = erased;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Nothing erased: no Trip has this id and token';
+    RAISE EXCEPTION 'Nothing erased: no Trip has this id';
   END IF;
 
   FOREACH holder IN ARRAY holders LOOP

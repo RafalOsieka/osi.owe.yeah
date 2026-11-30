@@ -10,7 +10,6 @@ import type { LocalExpense } from '~/sync/local-trip';
 // as many as it can have. Each says what happened and, when one Expense
 // explains it, offers "Show Expense". An outlined note on the canvas, so it doesn't read as one
 // of the Expenses: nothing is wrong, it only changed. A quoted title never breaks mid-quote.
-// A removed Claim is told in "Who are you?" instead.
 const { trip, everyone, notices, dismissNotice } = useOpenTrip();
 
 // The Trip's Expenses that include `participant`, optionally only those titled `title`.
@@ -36,7 +35,6 @@ type ShownNotice = {
 // Participant it was about, if it has a name.
 const shown = computed(() =>
   notices.value.flatMap((notice): ShownNotice[] => {
-    if (notice.kind === 'claimRemoved') return [];
     if (notice.kind === 'changeRefused') {
       const { id, about } = notice;
       const plain = { id, currency: null, title: null, expense: null };

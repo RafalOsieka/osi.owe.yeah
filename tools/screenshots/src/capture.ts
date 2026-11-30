@@ -1,8 +1,8 @@
 // The app's screenshot set for design reviews (the council skill's design branch): seeds three
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 74
-// screens walked, 45 captured (13 of them in dark too), in three review groups: a (signing in,
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 68
+// screens walked, 46 captured (11 of them in dark too), in three review groups: a (signing in,
 // the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //
@@ -19,21 +19,20 @@
 //
 // Each colour scheme seeds its own Trips, so both walk the same data: the walk edits and deletes
 // Expenses, and makes a Conflict. "Offline" is the server being unreachable (`/api` aborted):
-// the dev server has no service worker to load pages offline. Another device's changes are
-// pushed through the sync API, as that device would.
-import { randomBytes } from 'node:crypto';
+// the dev server has no service worker to load pages offline. Every phone signs in as the same
+// person, whose Account creates the seeded Trips: until Invitations, a Trip has no other
+// Account. Another device's changes are pushed through the sync API, as that device would.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
-  TRIP_TOKEN_HEADER,
   pushResponseSchema,
   type Expense,
   type ExpenseTime,
   type Participant,
   type SyncChange,
 } from '@osi/owe-yeah-domain';
-import { chromium, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
 
 const [out, base = 'http://localhost:3000'] = process.argv.slice(2);
@@ -90,26 +89,6 @@ const SCREENS = {
     'The Trip currency picker open on New Trip, the searchable list of currencies.',
     'none',
   ],
-  'a05-invite-not-synced': [
-    'Invite before the Trip synced',
-    'Invite on a Trip just created without a connection: it explains the Trip link works once the Trip reaches the server.',
-    'none',
-  ],
-  'a06-who-are-you': [
-    'Who are you?',
-    'The sheet a Trip link opens with the first time: pick your name, "Add me" if missing, or Just looking.',
-    'both',
-  ],
-  'a07-notifications-offer': [
-    'Notifications offer after a Claim',
-    'The same sheet once a name is picked: the one-time offer of notifications for this Trip, and Turn on or Not now.',
-    'none',
-  ],
-  'a08-notifications-offer-iphone': [
-    'Notifications offer on iPhone',
-    'The offer on iPhone Safari outside the installed app: it says to add the app to the Home Screen first.',
-    'none',
-  ],
   'a09-my-trips': [
     'My Trips',
     'My Trips with three Trips: one with a balance, one without Expenses yet, and a Settled one below.',
@@ -130,14 +109,9 @@ const SCREENS = {
     "A Trip's Expenses by day: plain Expenses, a Receipt, Income and a Repayment, with what each means for you, and + Expense.",
     'both',
   ],
-  'a13-expenses-just-looking': [
-    'Expenses tab, just looking',
-    'The Expenses tab on a device that picked no name ("Just looking"): rows without "your share" and the header asking Who are you?',
-    'none',
-  ],
   'a14-expenses-empty': [
     'Expenses tab, no Expenses yet',
-    'A Trip without Expenses: the empty state offering the first Expense and Invite.',
+    'A Trip without Expenses: the empty state offering the first Expense.',
     'light',
   ],
   'a15-sync-status': [
@@ -155,11 +129,6 @@ const SCREENS = {
     'A removal another device made impossible: the notice on top of the Trip tabs that the Participant was not removed.',
     'light',
   ],
-  'a18-invite': [
-    'Invite',
-    'The Invite sheet: the Trip link as a QR code to scan, and Share the Trip link.',
-    'both',
-  ],
   'a19-balances': [
     'Balances, you owe',
     "Balances for someone who owes: their balance card with what to settle, everyone's bars, the other Suggested Repayments.",
@@ -170,14 +139,9 @@ const SCREENS = {
     "A bar on Balances tapped: where that Participant's share comes from, what they paid and their balance.",
     'light',
   ],
-  'a21-who-are-you-change': [
-    'Who are you?, changing',
-    'The Who are you? sheet opened from the Trip header with a name already picked: the current one marked, and Cancel.',
-    'none',
-  ],
   'a22-balances-owed': [
     'Balances, you are owed',
-    "Balances for someone who is owed: the card says so, and each debtor has Remind (by a shared message, as they can't be notified).",
+    "Balances in a Trip where you are owed: the card says so, and each debtor has Remind (by a shared message, as they can't be notified).",
     'light',
   ],
   'a23-balances-settled': [
@@ -187,7 +151,7 @@ const SCREENS = {
   ],
   'a24-trip-tab': [
     'Trip tab',
-    'The Trip tab: Participants with Add Participant and Invite, who you are and notifications, name and Trip currency, Recently deleted, Forget.',
+    'The Trip tab: Participants with Add Participant, notifications, name and Trip currency, Recently deleted, Forget.',
     'both',
   ],
   'a25-add-participant': [
@@ -215,11 +179,6 @@ const SCREENS = {
     "The Forget this Trip confirmation while a change hasn't synced: the warning, and Forget and lose 1 change.",
     'light',
   ],
-  'a30-who-are-you-removed': [
-    'Who are you?, after being removed',
-    'Someone else removed the Participant this device was: the sheet says so and asks again.',
-    'none',
-  ],
   'a31-trip-details': [
     'Name and Trip currency',
     "The Trip's name and Trip currency form, with who last changed them.",
@@ -229,11 +188,6 @@ const SCREENS = {
     'Recently deleted',
     'Deleted Expenses, newest first, with who deleted them and Restore.',
     'light',
-  ],
-  'a33-notifications-pick-first': [
-    'Notifications, no name picked',
-    'The Notifications page on a device that picked no name: pick who you are first.',
-    'none',
   ],
   'a34-notifications-off': [
     'Notifications, off',
@@ -260,6 +214,11 @@ const SCREENS = {
   'a40-not-found': [
     'Page not found',
     'An address no page has: the page does not exist, with My Trips.',
+    'light',
+  ],
+  'a41-not-in-trip': [
+    'Not in this Trip',
+    "A Trip's address opened by an Account that isn't in it: ask an Admin for an Invitation, with My Trips.",
     'light',
   ],
   'b01-expense-detail': [
@@ -458,35 +417,30 @@ type Seed<Name extends string> = {
 
 /** A Trip on the server, and another device's hand on it: changes pushed as that device. */
 type Remote<Name extends string> = {
-  /** The Trip link, with its token. */
-  link: string;
-  /** The Trip's page, without the token. */
+  /** The Trip's page. */
   page: string;
   people: Record<Name, Participant>;
   /** An Expense's detail page, by its seeded title. */
   expensePage: (title: string) => string;
-  /** Adds an Expense, entered by `by`. */
-  add: (by: Name, expense: NewExpense) => Promise<void>;
+  /** Adds an Expense. */
+  add: (expense: NewExpense) => Promise<void>;
   /** Changes the Expense with the seeded `title`, on top of its current version. */
-  edit: (title: string, by: Name, change: (expense: Expense) => Expense) => Promise<void>;
+  edit: (title: string, change: (expense: Expense) => Expense) => Promise<void>;
   /** Deletes the Expense with the seeded `title`. */
-  remove: (title: string, by: Name) => Promise<void>;
-  /** Removes a Participant from the Trip. */
-  removeParticipant: (name: Name, by: Name) => Promise<void>;
+  remove: (title: string) => Promise<void>;
 };
 
 /**
- * Creates a Trip in EUR as another device would, by its first push: `names` are its
- * Participants, and `build` its Expenses, each entered by its Main payer.
+ * Creates a Trip in EUR as another device of the Account signed in on `request` would, by its
+ * first push: `names` are its Participants, the first the Account's, and `build` its Expenses.
  */
 async function seed<const Name extends string>(
+  request: APIRequestContext,
   tripName: string,
-  names: readonly Name[],
+  names: readonly [Name, ...Name[]],
   build: (seed: Seed<Name>) => NewExpense[] = () => [],
 ): Promise<Remote<Name>> {
   const id = uuidv7();
-  const token = randomBytes(32).toString('base64url');
-  const deviceId = uuidv7();
   // SAFETY: the loop right below gives every name its Participant before `people` is read.
   const people = {} as Record<Name, Participant>;
   for (const name of names) people[name] = { id: uuidv7(), name };
@@ -516,26 +470,19 @@ async function seed<const Name extends string>(
 
   // Each Expense by its seeded title, as the server has it now.
   const stored = new Map<string, { expense: Expense; version: number }>();
-  const meta = (claimId: string | null) => ({ id: uuidv7(), claimId, deviceId });
   const expenseChange = (
-    claimId: string,
     expense: Expense,
     baseVersion: number | null,
     deleted = false,
-  ): SyncChange => ({ ...meta(claimId), kind: 'expense', baseVersion, expense, deleted });
+  ): SyncChange => ({ id: uuidv7(), kind: 'expense', baseVersion, expense, deleted });
 
   /** Pushes `changes`, all of which must be accepted, and keeps the Expenses' versions. */
   async function send(changes: SyncChange[]): Promise<void> {
-    const response = await fetch(`${base}/api/trips/${id}/push`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        [TRIP_TOKEN_HEADER]: token,
-        [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION),
-      },
-      body: JSON.stringify({ changes }),
+    const response = await request.post(`${base}/api/trips/${id}/push`, {
+      headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
+      data: { changes },
     });
-    if (!response.ok) throw new Error(`push ${response.status}: ${await response.text()}`);
+    if (!response.ok()) throw new Error(`push ${response.status()}: ${await response.text()}`);
     const { results } = pushResponseSchema.parse(await response.json());
     for (const [index, result] of results.entries()) {
       const change = changes[index]!;
@@ -557,41 +504,37 @@ async function seed<const Name extends string>(
     return known;
   };
 
-  const [first] = names;
+  const [creator, ...others] = names;
   await send([
     {
-      ...meta(first ? people[first].id : null),
+      id: uuidv7(),
       kind: 'trip',
       trip: { name: tripName, currency: 'EUR' },
+      creator: people[creator],
     },
-    ...names.map((name) => ({
-      ...meta(null),
+    ...others.map((name) => ({
+      id: uuidv7(),
       kind: 'participant' as const,
       participant: people[name],
       removed: false,
     })),
-    ...build(tools).map((expense) => expenseChange(expense.mainPayerId, created(expense), null)),
+    ...build(tools).map((expense) => expenseChange(created(expense), null)),
   ]);
 
   const page = `${base}/trips/${id}`;
   return {
-    link: `${page}#${token}`,
     page,
     people,
     expensePage: (title) => `${page}/expenses/${found(title).expense.id}`,
-    add: (by, expense) => send([expenseChange(people[by].id, created(expense), null)]),
-    edit: (title, by, change) => {
+    add: (expense) => send([expenseChange(created(expense), null)]),
+    edit: (title, change) => {
       const { expense, version } = found(title);
-      return send([expenseChange(people[by].id, change(expense), version)]);
+      return send([expenseChange(change(expense), version)]);
     },
-    remove: (title, by) => {
+    remove: (title) => {
       const { expense, version } = found(title);
-      return send([expenseChange(people[by].id, expense, version, true)]);
+      return send([expenseChange(expense, version, true)]);
     },
-    removeParticipant: (name, by) =>
-      send([
-        { ...meta(people[by].id), kind: 'participant', participant: people[name], removed: true },
-      ]),
   };
 }
 
@@ -600,9 +543,13 @@ const plain = (amount: number, split: Split) => [
   { name: '', unitPrice: amount, quantity: 1, split },
 ];
 
-/** The Trips one colour scheme walks: seeded afresh for each, so both see the same. */
-async function seedTrips() {
+/**
+ * The Trips one colour scheme walks, created by the Account signed in on `request`: seeded
+ * afresh for each, so both see the same.
+ */
+async function seedTrips(request: APIRequestContext) {
   const croatia = await seed(
+    request,
     'Croatia 2026',
     ['Ania', 'Kasia', 'Tomek', 'Marta'],
     ({ people, at, even, units, amounts }) => [
@@ -708,15 +655,15 @@ async function seedTrips() {
   );
   // Kasia adds the dessert to the bill, so the Dinner has a History; and finds the parking was
   // free after all, so Recently deleted has an Expense in it.
-  await croatia.edit('Dinner at Konoba Fetivi', 'Kasia', (dinner) =>
+  await croatia.edit('Dinner at Konoba Fetivi', (dinner) =>
     'lineItems' in dinner
       ? { ...dinner, lineItems: plain(16240, dinner.lineItems[0].split) }
       : dinner,
   );
-  await croatia.remove('Parking in Split', 'Kasia');
+  await croatia.remove('Parking in Split');
 
   // Settled: Piotr paid Ania back his half.
-  const tatry = await seed('Tatry weekend', ['Ania', 'Piotr'], ({ people, at, even }) => [
+  const tatry = await seed(request, 'Tatry weekend', ['Ania', 'Piotr'], ({ people, at, even }) => [
     {
       title: 'Mountain hut',
       time: at(1, 18),
@@ -732,9 +679,19 @@ async function seedTrips() {
     },
   ]);
 
+  // Ania is owed: she paid the boat for Ola too.
+  const hel = await seed(request, 'Hel 2026', ['Ania', 'Ola'], ({ people, at, even }) => [
+    {
+      title: 'Boat to Jastarnia',
+      time: at(10, 9),
+      mainPayerId: people.Ania.id,
+      lineItems: plain(4800, even()),
+    },
+  ]);
+
   // No Expenses yet.
-  const mazury = await seed('Mazury 2026', ['Ania', 'Ola', 'Bartek']);
-  return { croatia, tatry, mazury };
+  const mazury = await seed(request, 'Mazury 2026', ['Ania', 'Ola', 'Bartek']);
+  return { croatia, tatry, hel, mazury };
 }
 
 const PHONE = { width: 390, height: 844 };
@@ -744,7 +701,6 @@ const browser = await chromium.launch();
 
 /** Captures the whole set in one colour scheme, on fresh devices that know no Trips. */
 async function capture(scheme: 'light' | 'dark'): Promise<void> {
-  const { croatia, tatry, mazury } = await seedTrips();
   const shot = new Set<ScreenId>();
 
   /**
@@ -845,22 +801,15 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await context.close();
   }
 
+  // The phone that walks the app, whose Account the Trips are seeded with.
+  const { context, page, go, capture: snap, offline, online } = await phone();
+  const { croatia, tatry, hel, mazury } = await seedTrips(context.request);
+
   // First the phones that only look, before the walk below changes the Trip.
-  // Just looking, on a browser that blocks notifications.
+  // A browser that blocks notifications.
   {
     const { context, page, go, capture: snap } = await phone('blocked');
-    const whoAreYou = page.getByRole('dialog', { name: 'Who are you?' });
-    await go(croatia.link);
-    await whoAreYou.getByRole('button', { name: 'Just looking' }).click();
-    await whoAreYou.waitFor({ state: 'hidden' });
-    await page.getByRole('link', { name: /Konzum groceries/ }).waitFor();
-    await snap('a13-expenses-just-looking', true);
     await go(`${croatia.page}/notifications`);
-    await page.getByText('pick who you are in this Trip first').waitFor();
-    await snap('a33-notifications-pick-first', true);
-    await page.getByRole('main').getByRole('button', { name: 'Who are you?' }).click();
-    await whoAreYou.getByRole('button', { name: 'Ania', exact: true }).click();
-    await whoAreYou.waitFor({ state: 'hidden' });
     await page.getByText('To unblock them').waitFor();
     await snap('a36-notifications-blocked', true);
     await context.close();
@@ -869,14 +818,8 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   // iPhone Safari, outside the installed app.
   {
     const { context, page, go, capture: snap } = await phone('iphone');
-    const whoAreYou = page.getByRole('dialog', { name: 'Who are you?' });
-    const offer = page.getByRole('dialog', { name: 'Notifications' });
-    await go(croatia.link);
-    await whoAreYou.getByRole('button', { name: 'Ania', exact: true }).click();
-    await offer.getByText('Add Owe Yeah to your Home Screen').waitFor();
-    await snap('a08-notifications-offer-iphone');
-    await offer.getByRole('button', { name: 'Not now' }).click();
-    await offer.waitFor({ state: 'hidden' });
+    await go(croatia.page);
+    await page.getByRole('link', { name: /Konzum groceries/ }).waitFor();
     await go(base);
     await page.getByText('Install Owe Yeah').waitFor();
     await snap('a10-my-trips-install-nudge');
@@ -886,10 +829,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await context.close();
   }
 
-  const { context, page, go, capture: snap, offline, online } = await phone();
   const main = page.getByRole('main');
-  const whoAreYou = page.getByRole('dialog', { name: 'Who are you?' });
-  const offer = page.getByRole('dialog', { name: 'Notifications' });
   const sheet = page.getByRole('dialog');
   const banner = page.getByRole('banner');
   const button = (name: string | RegExp) => page.getByRole('button', { name });
@@ -899,12 +839,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await page.keyboard.press('Escape');
     await sheet.first().waitFor({ state: 'hidden' });
   };
-  /** Opens a Trip link and picks `name`, saying Not now to notifications. */
-  const join = async (tripLink: string, name: string) => {
-    await go(tripLink);
-    await whoAreYou.getByRole('button', { name, exact: true }).click();
-    await offer.getByRole('button', { name: 'Not now' }).click();
-    await offer.waitFor({ state: 'hidden' });
+  /** Opens a Trip's address, which brings it from the server onto the phone. */
+  const open = async (remote: { page: string }) => {
+    await go(remote.page);
+    await banner.getByText(/You are Ania/).waitFor();
   };
 
   // My Trips and New Trip, on a first visit.
@@ -925,17 +863,11 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('listbox').waitFor();
   await snap('a04-new-trip-currency');
 
-  // Joining the Trips; Croatia last, so it tops My Trips.
-  await join(tatry.link, 'Ania');
-  await join(mazury.link, 'Ania');
-  await go(croatia.link);
-  await whoAreYou.waitFor();
-  await snap('a06-who-are-you');
-  await whoAreYou.getByRole('button', { name: 'Ania', exact: true }).click();
-  await offer.getByRole('button', { name: 'Turn on' }).waitFor();
-  await snap('a07-notifications-offer');
-  await offer.getByRole('button', { name: 'Not now' }).click();
-  await offer.waitFor({ state: 'hidden' });
+  // Opening the Trips; Croatia last, so it tops My Trips.
+  await open(tatry);
+  await open(hel);
+  await open(mazury);
+  await open(croatia);
 
   await go(base);
   await link(/Croatia 2026/).waitFor();
@@ -956,10 +888,6 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await banner.getByText('Everything is synced.').waitFor();
   await snap('a15-sync-status');
   await syncStatus.click();
-  await banner.getByRole('button', { name: 'Invite' }).click();
-  await sheet.getByRole('img', { name: 'QR code of the Trip link' }).waitFor();
-  await snap('a18-invite');
-  await close();
 
   // Expense details, History.
   const detail = async (title: string, id: ScreenId) => {
@@ -1099,21 +1027,13 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await button('Save Repayment').waitFor();
   await snap('c19-repayment-new', true);
 
-  // As Marta, who is owed.
-  await balances(croatia);
-  await banner.getByRole('button', { name: /You are Ania/ }).click();
-  await whoAreYou.waitFor();
-  await snap('a21-who-are-you-change');
-  await whoAreYou.getByRole('button', { name: 'Marta', exact: true }).click();
-  await whoAreYou.waitFor({ state: 'hidden' });
+  // Where Ania is owed.
+  await balances(hel);
   // Remind says how it reminds once the server said whom it can reach.
   await button(/^Remind \w+ with a message/)
     .first()
     .waitFor();
   await snap('a22-balances-owed', true);
-  await banner.getByRole('button', { name: /You are Marta/ }).click();
-  await whoAreYou.getByRole('button', { name: 'Ania', exact: true }).click();
-  await whoAreYou.waitFor({ state: 'hidden' });
   await balances(tatry);
   await text('All settled').waitFor();
   await snap('a23-balances-settled', true);
@@ -1145,7 +1065,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await text('Last changed by you').waitFor();
   await snap('a31-trip-details', true);
   await go(`${croatia.page}/deleted`);
-  await text('Deleted by Kasia · ').waitFor();
+  await text('Deleted by you · ').waitFor();
   await snap('a32-recently-deleted', true);
   await go(`${croatia.page}/notifications`);
   await button('Turn on').waitFor();
@@ -1162,6 +1082,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await go(`${base}/nonexistent-page`);
   await text("This page doesn't exist.").waitFor();
   await snap('a40-not-found');
+  await go(`${base}/trips/${uuidv7()}`);
+  await text("You're not in this Trip.").waitFor();
+  await snap('a41-not-in-trip');
 
   // Delete asks nothing: Undo is the way back.
   await go(croatia.expensePage('Ferry to Hvar'));
@@ -1169,7 +1092,8 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await text('Deleted “Ferry to Hvar”').waitFor();
   await snap('b08-deleted-undo');
 
-  // A Conflict: the Gelato edited here offline while Tomek's edit of it reaches the server.
+  // A Conflict: the Gelato edited here offline while another device's edit of it reaches the
+  // server.
   await go(croatia.expensePage('Gelato'));
   await link('Edit Expense').click();
   await page.getByLabel('Title').waitFor();
@@ -1189,7 +1113,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await banner.getByText("Will sync when you're online").waitFor();
   await snap('a16-sync-unsynced');
   await unsyncedStatus.click();
-  await croatia.edit('Gelato', 'Tomek', (expense) =>
+  await croatia.edit('Gelato', (expense) =>
     'lineItems' in expense
       ? { ...expense, lineItems: plain(1650, expense.lineItems[0].split) }
       : expense,
@@ -1201,11 +1125,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await link('Choose version').waitFor();
   await snap('b11-expense-conflict', true);
   await link('Choose version').click();
-  await page.getByRole('region', { name: "Tomek's version" }).waitFor();
+  await page.getByRole('region', { name: "Ania's change" }).waitFor();
   await snap('b12-conflict', true);
 
-  // A Trip without Expenses; a removal another device's Expense refuses; and this device's
-  // Participant removed by someone else.
+  // A Trip without Expenses, and a removal another device's Expense refuses.
   await go(mazury.page);
   await text('No Expenses yet').waitFor();
   await snap('a14-expenses-empty', true);
@@ -1222,7 +1145,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await text('1 change on this device').waitFor();
   await snap('a29-forget-trip-unsynced');
   await close();
-  await mazury.add('Ola', {
+  await mazury.add({
     title: 'Sailboat rental',
     time: { instant: '2026-08-08T08:00:00.000Z', zone: 'Europe/Warsaw' },
     mainPayerId: mazury.people.Ola.id,
@@ -1236,21 +1159,6 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await text("Bartek wasn't removed").waitFor();
   await link(/Sailboat rental/).waitFor();
   await snap('a17-trip-notice', true);
-  await mazury.removeParticipant('Ania', 'Ola');
-  await page.reload();
-  await whoAreYou.getByText('was removed from the Trip').waitFor();
-  await snap('a30-who-are-you-removed');
-
-  // A Trip created offline, before it reaches the server.
-  await offline();
-  await go(`${base}/trips/new`);
-  await page.getByLabel('Trip name').fill('Weekend in Gdańsk');
-  await page.getByLabel('Your name').fill('Ania');
-  await page.getByLabel('Participant 2').fill('Kasia');
-  await button('Create Trip').click();
-  await main.getByRole('button', { name: 'Invite' }).click();
-  await sheet.getByText("The Trip hasn't synced yet").waitFor();
-  await snap('a05-invite-not-synced');
   await context.close();
 
   // SAFETY: `SCREENS` has exactly these keys.

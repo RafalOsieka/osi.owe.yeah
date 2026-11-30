@@ -4,36 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DeviceDb } from '../../app/sync/db';
 
 describe('the device store', () => {
-  it('keeps the Trips opened before it existed, with their Trip links and Claims', async () => {
-    const ania = { id: uuidv7(), name: 'Ania' };
-    const opened = {
-      id: uuidv7(),
-      name: 'Croatia 2026',
-      token: 'the-token',
-      claim: ania,
-      openedAt: '2026-07-01T10:00:00.000Z',
-    };
-    localStorage.setItem('owe-yeah:trips', JSON.stringify([opened, { id: 'unreadable' }]));
-
-    const trips = await new DeviceDb(uuidv7()).trips.toArray();
-
-    expect(trips).toEqual([
-      {
-        id: opened.id,
-        token: 'the-token',
-        claim: ania,
-        openedAt: opened.openedAt,
-        snapshot: null,
-        rates: [],
-        lastCurrency: null,
-        notices: [],
-        notifications: { subscription: null, offered: false, registered: null },
-        acceptedVersions: {},
-      },
-    ]);
-  });
-
-  it('runs every link of the migration chain on a store kept by version 1, Trips and outbox', async () => {
+  it('runs every link of the migration chain on a store kept by version 1, and ends empty, as Accounts came', async () => {
     const name = uuidv7();
     const line = { unitPrice: 2450, split: { mode: 'even', participantIds: [] } };
     const lidl = {
@@ -62,25 +33,11 @@ describe('the device store', () => {
     v1.close();
 
     const db = new DeviceDb(name);
-    const [trip] = await db.trips.toArray();
-    const [entry] = await db.outbox.toArray();
 
-    const migrated = { ...lidl, lineItems: [{ ...line, name: '', quantity: 1 }] };
-    expect(trip).toMatchObject({
-      rates: [],
-      lastCurrency: null,
-      notices: [],
-      notifications: { subscription: null, offered: false, registered: null },
-      acceptedVersions: {},
-      snapshot: {
-        ...v1Trip,
-        version: 0,
-        edited: null,
-        removedParticipants: [],
-        expenses: [{ ...migrated, version: 2, deleted: false, edited: null }],
-      },
-    });
-    expect(entry?.change).toEqual({ ...change, expense: migrated, deleted: false });
+    // Each link ran on what the one before left, the last one (v8) emptying the store.
+    expect(db.verno).toBe(8);
+    expect(await db.trips.toArray()).toEqual([]);
+    expect(await db.outbox.toArray()).toEqual([]);
     expect(await db.forgotten.toArray()).toEqual([]);
   });
 });

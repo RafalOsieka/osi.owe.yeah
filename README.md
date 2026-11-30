@@ -16,7 +16,7 @@
 
 </div>
 
-Owe Yeah is a phone-first web app for a group of people travelling together. Everyone records what they paid and who it was for, and the app works out each person's Balance and the fewest Repayments that settle the Trip. People sign in with their Google or personal Microsoft account, whoever has a Trip link can join that Trip, and the app keeps working offline.
+Owe Yeah is a phone-first web app for a group of people travelling together. Everyone records what they paid and who it was for, and the app works out each person's Balance and the fewest Repayments that settle the Trip. People sign in with their Google or personal Microsoft account, only the Accounts in a Trip see it, and the app keeps working offline.
 
 > [!NOTE]
 > The MVP is complete: everything in the [MVP spec](https://github.com/RafalOsieka/osi.owe.yeah/issues/19) is built and runs on the test instance at [owe-yeah-test.osieka.dev](https://owe-yeah-test.osieka.dev). It is a test environment, so its data can be wiped at any time. New features build on it from here.
@@ -120,7 +120,7 @@ Both images carry the notices their contents' licenses ask for in `/app/notices`
 ## Documentation
 
 - [`GLOSSARY.md`](GLOSSARY.md): the domain language, with the Polish word for each term.
-- [`docs/adr/`](docs/adr/): architecture decisions, such as the Trip link as the credential and the offline sync protocol.
+- [`docs/adr/`](docs/adr/): architecture decisions, such as Accounts as the credential and the offline sync protocol.
 - [`docs/design/principles.md`](docs/design/principles.md): the rules the UI's look and layout follow.
 - [`deploy/osieka-dev/README.md`](deploy/osieka-dev/README.md): running and operating an instance.
 - [`AGENTS.md`](AGENTS.md): instructions for coding agents working in this repo.

@@ -32,12 +32,6 @@ _Polish_: Lista dopuszczonych
 _Avoid_: Whitelist, waitlist, beta list
 _Polish avoid_: Biała lista
 
-**Trip link**:
-The secret link to a Trip. Whoever has it can see and edit everything in the Trip.
-_Polish_: Link do podróży
-_Avoid_: Share link, code
-_Polish avoid_: Kod
-
 **Invitation**:
 A link an Admin creates for one Participant without an Account. Signing in with the email it names joins the Trip as that Participant; without an Account, it shows the Trip read-only as them.
 _Polish_: Zaproszenie
@@ -55,12 +49,6 @@ The one Account in a Trip that is always its Admin and can hand the Trip over to
 _Polish_: Właściciel
 _Avoid_: Creator, main admin, host
 _Polish avoid_: Twórca, gospodarz
-
-**Claim**:
-Which Participant a person says they are, on one device and for one Trip. The app shows that Participant's Share and Balance as theirs, calls them "you", and uses them for defaults such as the Main payer of new Expenses. It grants no extra rights.
-_Polish_: Przypisanie (a term for code and docs only; the UI asks "Kim jesteś?" and never shows the word)
-_Avoid_: Login, identity, profile
-_Polish avoid_: Logowanie, tożsamość, profil, roszczenie
 
 ### Spending
 
@@ -215,7 +203,7 @@ _Avoid_: Merge conflict, clash, collision
 _Polish avoid_: Kolizja
 
 **Notice**:
-A message shown on one device, inside a Trip or on My Trips, when sync refused or changed something that device did (a removed Participant brought back, a removal or a Trip currency change refused, a change the server couldn't read), or when the person's place in a Trip is gone (someone else removed the Participant the device claims, or the Account is no longer in the Trip). It stays until dismissed.
+A message shown on one device, inside a Trip or on My Trips, when sync refused or changed something that device did (a removed Participant brought back, a removal or a Trip currency change refused, a change the server couldn't read), or when the Account is no longer in a Trip. It stays until dismissed.
 _Polish_: Komunikat
 _Avoid_: Notification, alert, toast
 _Polish avoid_: Powiadomienie, alert

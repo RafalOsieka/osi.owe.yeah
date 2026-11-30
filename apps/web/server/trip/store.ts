@@ -3,13 +3,15 @@ import {
   expenseStateSchema,
   participantSchema,
   revisionSchema,
+  roleSchema,
   storedExpenseSchema,
   tripSchema,
   tripVersionSchema,
   type Revision,
+  type TripAccount,
   type TripPeople,
 } from '@osi/owe-yeah-domain';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, participants, revisions, trips } from '../db/schema';
@@ -20,9 +22,16 @@ export const storedTripSchema = tripSchema.extend({ version: tripVersionSchema }
 /** A Trip as the server keeps it: its details and its current version. */
 export type StoredTrip = z.infer<typeof storedTripSchema>;
 
-const storedParticipantSchema = participantSchema.extend({ removed: z.boolean() });
+const storedParticipantSchema = participantSchema.extend({
+  removed: z.boolean(),
+  hasAccount: z.boolean(),
+  role: roleSchema.nullable(),
+});
 
-/** A Participant as the server keeps them: removed ones are kept, softly. */
+/**
+ * A Participant as the server keeps them: removed ones are kept, softly; whether an Account is
+ * them, and its role in the Trip.
+ */
 export type StoredParticipant = z.infer<typeof storedParticipantSchema>;
 
 const wholeTripSchema = storedTripSchema.extend({
@@ -50,6 +59,13 @@ export function tripPeople(participants: readonly StoredParticipant[]): TripPeop
   };
 }
 
+/** The Participants that have an Account, with their roles, as the pull says them. */
+export function tripAccounts(participants: readonly StoredParticipant[]): TripAccount[] {
+  return participants
+    .filter(({ hasAccount }) => hasAccount)
+    .map(({ id, role }) => ({ participantId: id, role }));
+}
+
 /**
  * Every server read of a Trip, each parsed by the domain schemas on the way out, so their
  * defaults apply to rows stored before them. Expense state is untyped JSON until
@@ -61,7 +77,13 @@ export function createTripStore(db: Database | Transaction) {
   function participantsOf(tripId: string) {
     return (
       db
-        .select({ id: participants.id, name: participants.name, removed: participants.removed })
+        .select({
+          id: participants.id,
+          name: participants.name,
+          removed: participants.removed,
+          hasAccount: sql<boolean>`${participants.accountId} is not null`,
+          role: participants.role,
+        })
         .from(participants)
         .where(eq(participants.tripId, tripId))
         // Participants created in one transaction share `createdAt`; their UUIDv7 ids then
@@ -81,7 +103,7 @@ export function createTripStore(db: Database | Transaction) {
         version: expenses.version,
         state: expenses.state,
         deleted: expenses.deleted,
-        editedBy: revisions.claimId,
+        editedBy: revisions.participantId,
         editedAt: revisions.createdAt,
       })
       .from(expenses)
@@ -101,12 +123,12 @@ export function createTripStore(db: Database | Transaction) {
   }
 
   /**
-   * Who last changed the Trip's details and when: the Claim sent with the latest Trip change,
-   * its creation included. `null` for a Trip without one.
+   * Who last changed the Trip's details and when: the acting Participant of the latest Trip
+   * change, its creation included. `null` for a Trip without one.
    */
   async function editedOf(tripId: string) {
     const [latest] = await db
-      .select({ by: changes.claimId, at: changes.createdAt })
+      .select({ by: changes.participantId, at: changes.createdAt })
       .from(changes)
       .where(and(eq(changes.tripId, tripId), eq(changes.subjectId, tripId)))
       .orderBy(desc(changes.createdAt), desc(changes.id))
@@ -151,12 +173,12 @@ export function createTripStore(db: Database | Transaction) {
         .from(revisions)
         .where(and(eq(revisions.tripId, tripId), eq(revisions.expenseId, expenseId)))
         .orderBy(desc(revisions.version));
-      return rows.map(({ version, state, deleted, claimId, createdAt }) =>
+      return rows.map(({ version, state, deleted, participantId, createdAt }) =>
         revisionSchema.parse({
           version,
           expense: { ...expenseStateSchema.parse(state), id: expenseId },
           deleted,
-          edited: { by: claimId, at: createdAt.toISOString() },
+          edited: { by: participantId, at: createdAt.toISOString() },
         }),
       );
     },

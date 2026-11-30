@@ -1,36 +1,35 @@
-import { createTrip, expect, test, tripLinkFor, tripWithExpenses } from './fixtures';
+import { createTrip, expect, test, tripFor, tripWithExpenses } from './fixtures';
 
-// Journeys around a Trip's tabs, the Trip tab above all: Participants, its name, Invite,
-// forgetting it, and how the tabs keep their place and fit a phone.
+// Journeys around a Trip's tabs, the Trip tab above all: Participants, its name, forgetting it,
+// and how the tabs keep their place and fit a phone.
 
-test('system back closes an open sheet before it leaves the Trip', async ({ page, request }) => {
-  const tripLink = await tripLinkFor(request, 'Mazury 2026', ['Ola']);
-  await page.goto(tripLink);
-  const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-  await sheet.getByRole('button', { name: 'Just looking' }).click();
+test('system back closes an open sheet before it leaves the Trip', async ({ page }) => {
+  const address = await tripFor(page, 'Mazury 2026', ['Ola']);
+  await page.goto(address);
   const header = page.getByRole('banner');
   await header.getByRole('button', { name: 'Back to My Trips' }).click();
 
-  // Within the app, as a user gets there: My Trips, the Trip, then the sheet.
+  // Within the app, as a user gets there: My Trips, the Trip's tab, then the sheet.
   await page.getByRole('link', { name: /Mazury 2026/ }).click();
-  const tripUrl = tripLink.split('#')[0]!;
-  await expect(page).toHaveURL(tripUrl);
-  await header.getByRole('button', { name: 'Who are you? · EUR' }).click();
+  await page.getByRole('link', { name: 'Trip', exact: true }).click();
+  const tripTab = `${address}/settings`;
+  await expect(page).toHaveURL(tripTab);
+  await page.getByRole('button', { name: 'Add Participant' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add Participant' });
   await expect(sheet).toBeVisible();
 
   await page.goBack();
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(tripUrl);
+  await expect(page).toHaveURL(tripTab);
 
   await page.goBack();
   await expect(page).toHaveURL('/');
 });
 
-test('each Trip tab keeps its scroll position', async ({ page, request }) => {
+test('each Trip tab keeps its scroll position', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const names = Array.from({ length: 30 }, (_, index) => `Participant ${index + 1}`);
-  await page.goto(await tripLinkFor(request, 'Kraków 2026', names));
-  await page.getByRole('dialog').getByRole('button', { name: 'Just looking' }).click();
+  await page.goto(await tripFor(page, 'Kraków 2026', names));
 
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   await page.getByText('Participant 25', { exact: true }).scrollIntoViewIfNeeded();
@@ -43,7 +42,7 @@ test('each Trip tab keeps its scroll position', async ({ page, request }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
 
-test('the longest texts never make a page scroll sideways at 360 px', async ({ page, request }) => {
+test('the longest texts never make a page scroll sideways at 360 px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const tripName = 'Summer road trip through Croatia, Slovenia and Montenegro '
     .repeat(2)
@@ -55,11 +54,15 @@ test('the longest texts never make a page scroll sideways at 360 px', async ({ p
   const scrollsSideways = () =>
     page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 
+  // You are the second; the first paid.
   await page.goto(
-    await tripWithExpenses(request, tripName, names, [{ title, amount: 12_345_678 }]),
+    await tripWithExpenses(
+      page,
+      tripName,
+      [names[1]!, names[0]!],
+      [{ title, amount: 12_345_678, paidBy: names[0] }],
+    ),
   );
-  const sheet = page.getByRole('dialog', { name: 'Who are you?' });
-  await sheet.getByRole('button', { name: names[1] }).click();
   await expect(page.getByRole('banner')).toContainText(`You are ${names[1]}`);
   await expect(page.getByRole('link', { name: /Konzum/ })).toContainText('€123,456.78');
   expect(await scrollsSideways()).toBe(false);
@@ -79,7 +82,7 @@ test('the longest texts never make a page scroll sideways at 360 px', async ({ p
   expect(await scrollsSideways()).toBe(false);
 
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
-  await expect(page.getByText(names[1]!, { exact: true })).toBeVisible();
+  await expect(page.getByText(names[0]!, { exact: true })).toBeVisible();
   expect(await scrollsSideways()).toBe(false);
 
   await page.getByRole('banner').getByRole('button', { name: 'Back to My Trips' }).click();
@@ -98,13 +101,13 @@ test('forgetting a Trip is blocked while its changes have not synced, unless you
   await createTrip(page, 'Hel 2026', 'Kasia', ['Ania']);
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
 
-  // The Trip, Kasia and Ania have not reached the server yet.
+  // The Trip with Kasia, and Ania, have not reached the server yet.
   await page.getByRole('button', { name: 'Forget this Trip' }).click();
   const dialog = page.getByRole('dialog', { name: 'Forget this Trip' });
-  await expect(dialog).toContainText("3 changes on this device haven't synced yet.");
-  await expect(dialog).toContainText("you'll need its Trip link");
+  await expect(dialog).toContainText("2 changes on this device haven't synced yet.");
+  await expect(dialog).toContainText('opening it again brings it back');
   await expect(dialog.getByRole('button', { name: 'Forget', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Forget and lose 3 changes' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Forget and lose 2 changes' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Keep Trip' }).click();
 
   // Once synced, it can be forgotten; the Trip stays on the server for the others.
@@ -117,70 +120,17 @@ test('forgetting a Trip is blocked while its changes have not synced, unless you
   await expect(page.getByRole('link', { name: /Hel 2026/ })).toHaveCount(0);
 });
 
-test('Invite waits until the Trip has synced, then passes on its Trip link by QR code, share sheet or copy', async ({
-  page,
-  context,
-  browser,
-}) => {
-  // Opened once online, the app installs its service worker and then works offline.
-  await page.goto('/');
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await context.setOffline(true);
-  await createTrip(page, 'Krk 2026', 'Ania', ['Kasia']);
-
-  // Until the server has the Trip, its link would open nothing.
-  await page.getByRole('main').getByRole('button', { name: 'Invite' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Invite to Krk 2026' });
-  await expect(sheet).toContainText("The Trip hasn't synced yet");
-  await expect(sheet.getByRole('img', { name: 'QR code of the Trip link' })).toHaveCount(0);
-  await expect(sheet.getByRole('button', { name: 'Share the Trip link' })).toHaveCount(0);
-
-  // It syncs while the sheet is open; the QR code is made on this device.
-  await context.setOffline(false);
-  await expect(sheet.getByRole('img', { name: 'QR code of the Trip link' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Share the Trip link' }).click();
-  const shared = await page.evaluate(() => window.shared);
-  expect(shared?.title).toBe('Krk 2026');
-  expect(shared?.url).toMatch(/^http:\/\/localhost:\d+\/trips\/[\w-]+#[\w-]{43}$/);
-  await page.keyboard.press('Escape');
-
-  // The Trip tab offers it too, and without signal: the QR code needs none. Without a share
-  // sheet, the link is copied instead.
-  await context.setOffline(true);
-  await page.addInitScript(() => {
-    Reflect.deleteProperty(navigator, 'share');
-    Reflect.deleteProperty(Navigator.prototype, 'share');
-  });
-  await page.reload();
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('link', { name: 'Trip', exact: true }).click();
-  await page.getByRole('main').getByRole('button', { name: 'Invite' }).click();
-  await expect(sheet.getByRole('img', { name: 'QR code of the Trip link' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Copy the Trip link' }).click();
-  await expect(page.getByText('Trip link copied', { exact: true })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe(shared?.url);
-
-  const other = await browser.newContext();
-  const otherPage = await other.newPage();
-  await otherPage.goto(copied);
-  await expect(otherPage.getByRole('dialog')).toContainText('Who are you?');
-  await other.close();
-});
-
 test('a Participant on an Expense is not removed, one on none is; and the Trip is renamed', async ({
   page,
-  request,
 }) => {
   await page.goto(
     await tripWithExpenses(
-      request,
+      page,
       'Rügen 2026',
       ['Kasia', 'Ania'],
       [{ title: 'Ferry', amount: 3000 }],
     ),
   );
-  await page.getByRole('dialog').getByRole('button', { name: 'Kasia' }).click();
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const participants = page.getByRole('region', { name: 'Participants' });
 
@@ -214,19 +164,17 @@ test('a Participant on an Expense is not removed, one on none is; and the Trip i
   await expect(page.getByRole('main')).toContainText('Last changed by you');
 });
 
-test('a Participant on Expenses, one on none and the device’s own are renamed from the Trip tab', async ({
+test('a Participant on Expenses, one on none and your own are renamed from the Trip tab', async ({
   page,
-  request,
 }) => {
   await page.goto(
     await tripWithExpenses(
-      request,
+      page,
       'Hel 2026',
-      ['Kasia', 'Ania', 'Ola'],
-      [{ title: 'Ferry', amount: 3000 }],
+      ['Ania', 'Kasia', 'Ola'],
+      [{ title: 'Ferry', amount: 3000, paidBy: 'Kasia' }],
     ),
   );
-  await page.getByRole('dialog').getByRole('button', { name: 'Ania' }).click();
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const participants = page.getByRole('region', { name: 'Participants' });
 
@@ -254,11 +202,11 @@ test('a Participant on Expenses, one on none and the device’s own are renamed 
   await expect(page.getByRole('region', { name: 'To settle' })).toContainText('Katarzyna');
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
 
-  // Ola is on no Expense; Ania is this device's Claim, which follows her new name.
+  // Ola is on no Expense; Ania is you, who follow your new name.
   await rename('Ola', 'Olga');
   await expect(participants.getByRole('button', { name: 'Olga' })).toBeVisible();
   await rename('Ania', 'Anna');
-  await expect(page.getByRole('button', { name: /Who you are/ })).toContainText('Anna');
+  await expect(page.getByRole('banner')).toContainText('You are Anna');
 
   // A blank name can't be saved, nor one over 50 characters, as when adding.
   await participants.getByRole('button', { name: 'Anna' }).click();

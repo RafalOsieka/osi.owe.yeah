@@ -66,7 +66,7 @@ const labels = computed(() => {
 const conflict = computed(() => {
   const unsynced = expense.value?.unsynced;
   if (unsynced?.status !== 'conflict') return null;
-  const author = everyone.value.find(({ id }) => id === unsynced.currentClaimId);
+  const author = everyone.value.find(({ id }) => id === unsynced.current.edited?.by);
   return {
     title: author ? t('sync.conflictBy', { name: author.name }) : t('sync.conflictBySomeone'),
   };

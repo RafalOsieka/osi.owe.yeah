@@ -40,14 +40,12 @@ const mine: LocalExpense = {
   unsynced: {
     status: 'conflict',
     changeId: '019a2b3c-4d5e-7f00-8a1b-300000000001',
-    claimId: kasia.id,
     current: {
       ...dinner([marta.id, ewa.id]),
       version: 2,
       deleted: false,
       edited: { by: ewa.id, at: '2026-07-14T20:00:00Z' },
     },
-    currentClaimId: ewa.id,
   },
 };
 

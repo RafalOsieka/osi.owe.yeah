@@ -14,16 +14,12 @@ import {
   type SubscriptionRequest,
 } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
-import {
-  OfflineError,
-  type Reminded,
-  type Transport,
-  type TokenLookup,
-} from '../../../app/sync/device';
+import { OfflineError, type Reminded, type Transport } from '../../../app/sync/device';
+import type { Accounts } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
-import type { TripLinks } from '../../../server/trip/links';
+import type { Membership, TripMembers } from '../../../server/trip/members';
 import type { Rates } from '../../../server/trip/rates';
-import type { StoredTrip, TripStore } from '../../../server/trip/store';
+import type { TripStore } from '../../../server/trip/store';
 import type { TripSync } from '../../../server/trip/sync';
 
 /**
@@ -34,21 +30,36 @@ function overTheWire<T>(schema: z.ZodType<T>, value: T): T {
   return schema.parse(JSON.parse(JSON.stringify(value)));
 }
 
+/** The modules of the server a connection reaches, as its composition root builds them. */
+export type Server = {
+  accounts: Accounts;
+  members: TripMembers;
+  sync: TripSync;
+  store: TripStore;
+  rates: Rates;
+  subscriptions: Subscriptions;
+};
+
 /**
  * A device's connection to the server's real Trip sync, in process (ADR 0004): the device's
- * `Transport`s (`connect`), behind a network the test controls. As over HTTP, each call
- * carries the token its transport looks up for the Trip, and the server opens the Trip by its
- * Trip link before any other module sees the call. While `offline` nothing gets through; a
- * lost response reaches the server, but its answer never comes back. Calls outside the sync
- * protocol reach the server module behind them too (rate lookups, push subscriptions), or are
- * stubs until they get a module of their own: Reminders. While `failing`, the server answers
- * pushes and pulls with an error instead. The sync schema version is the HTTP adapter's
- * check; an in-process device is always built from the same code as the server.
+ * `Transport`, behind a network the test controls. As over HTTP, each call carries the
+ * device's `session`, which the test can end or switch to another Account's, and the server
+ * finds the Account's Trip and its Participant there before any other module sees the call: a
+ * call without a live session is refused as a 401 is, and one about a Trip the Account isn't in
+ * as the 404 is. While `offline` nothing gets through; a lost response reaches the server, but
+ * its answer never comes back. Calls outside the sync protocol reach the server module behind
+ * them too (rate lookups, push subscriptions), or are stubs until they get a module of their
+ * own: Reminders. While `failing`, the server answers pushes and pulls with an error instead;
+ * while `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate
+ * does. The sync schema version is the HTTP adapter's check; an in-process device is always
+ * built from the same code as the server.
  */
-export class Connection {
+export class Connection implements Transport {
   offline = false;
   /** Whether the server answers pushes and pulls with an error, as a 5xx would. */
   failing = false;
+  /** Whether the server refuses to create a Trip, as the creation gate does past its limit. */
+  refusingNewTrips = false;
   /** How many of the next pushes reach the server but lose their answer on the way back. */
   losePushResponses = 0;
   /** How many of the next pulls reach the server but lose their answer on the way back. */
@@ -59,38 +70,28 @@ export class Connection {
   subscribeCalls = 0;
 
   constructor(
-    private readonly links: TripLinks,
-    private readonly sync: TripSync,
-    private readonly store: TripStore,
-    private readonly rates: Rates,
-    private readonly subscriptions: Subscriptions,
+    private readonly server: Server,
+    /** The session's token the device's calls carry, as its cookie; `null` signed out. */
+    public session: string | null,
   ) {}
 
-  /**
-   * `createDevice`'s `connect`: a transport over this connection whose calls carry the token
-   * `tokenOf` finds for their Trip.
-   */
-  readonly connect = (tokenOf: TokenLookup): Transport => ({
-    push: (tripId, request) => this.push(tokenOf, tripId, request),
-    pull: (tripId, since) => this.pull(tokenOf, tripId, since),
-    lookupRate: (tripId, from, date) => this.lookupRate(tokenOf, tripId, from, date),
-    revisions: (tripId, expenseId) => this.revisions(tokenOf, tripId, expenseId),
-    subscribe: (tripId, deviceId, request) => this.subscribe(tokenOf, tripId, deviceId, request),
-    unsubscribe: (tripId, deviceId) => this.unsubscribe(tokenOf, tripId, deviceId),
-    reminderStatus: async () => {
-      this.throwIfOffline();
-      return { reachable: [], remindedToday: [] };
-    },
-    remind: async (): Promise<Reminded> => {
-      this.throwIfOffline();
-      return 'sent';
-    },
-  });
+  /** The Account the session is of, as the server's guard finds it; throws as a 401 would. */
+  private async account(): Promise<string> {
+    const session = this.session && (await this.server.accounts.session(this.session));
+    if (!session) throw new Error('Not signed in');
+    return session.accountId;
+  }
 
-  /** The Trip the token `tokenOf` finds opens, as the server's guard finds it; `null` if none. */
-  private async opened(tokenOf: TokenLookup, tripId: string): Promise<StoredTrip | null> {
-    const token = await tokenOf(tripId);
-    return token === undefined ? null : this.links.open(tripId, token);
+  /** The Trip the session's Account is in, and its Participant there; `null` as for the 404. */
+  private async opened(tripId: string): Promise<Membership | null> {
+    return this.server.members.open(tripId, await this.account());
+  }
+
+  /** The Trip as `opened` finds it, throwing as for the 404. */
+  private async mustOpen(tripId: string): Promise<Membership> {
+    const membership = await this.opened(tripId);
+    if (!membership) throw new Error('No such Trip');
+    return membership;
   }
 
   private throwIfOffline(): void {
@@ -108,88 +109,83 @@ export class Connection {
     throw new OfflineError();
   }
 
-  private async push(
-    tokenOf: TokenLookup,
-    tripId: string,
-    request: PushRequest,
-  ): Promise<PushResponse> {
+  async push(tripId: string, request: PushRequest): Promise<PushResponse> {
     this.throwIfOffline();
     this.throwIfFailing();
     this.pushes.push(request);
     // Only the envelope, as the HTTP adapter: Trip sync reads each change on its own.
     const envelope = overTheWire(pushEnvelopeSchema, request);
-    const token = await tokenOf(tripId);
-    const trip =
-      token === undefined ? 'invalidLink' : await this.links.openForPush(tripId, token, envelope);
-    if (trip === 'invalidLink' || trip === 'tooManyTrips') {
+    const membership = await this.server.members.openForPush(
+      tripId,
+      await this.account(),
+      envelope,
+      () => !this.refusingNewTrips,
+    );
+    if (!membership || membership === 'tooManyTrips') {
       this.throwIfLost('losePushResponses');
-      throw new Error(`The push was refused: ${trip}`);
+      throw new Error(`The push was refused: ${membership ?? 'no such Trip'}`);
     }
-    const response = await this.sync.push(trip.id, envelope);
+    const response = await this.server.sync.push(membership.trip.id, membership.you, envelope);
     this.throwIfLost('losePushResponses');
     return overTheWire(pushResponseSchema, response);
   }
 
-  private async pull(
-    tokenOf: TokenLookup,
-    tripId: string,
-    since?: number,
-  ): Promise<PullResponse | 'invalidLink'> {
+  async pull(tripId: string, since?: number): Promise<PullResponse | 'notInTrip'> {
     this.throwIfOffline();
     this.throwIfFailing();
-    const trip = await this.opened(tokenOf, tripId);
-    const response = trip && (await this.sync.pull(trip.id, since));
+    const membership = await this.opened(tripId);
+    const response =
+      membership && (await this.server.sync.pull(membership.trip.id, membership.you, since));
     this.throwIfLost('losePullResponses');
-    if (!response) return 'invalidLink';
+    if (!response) return 'notInTrip';
     return overTheWire(pullResponseSchema, response);
   }
 
-  private async revisions(
-    tokenOf: TokenLookup,
-    tripId: string,
-    expenseId: string,
-  ): Promise<Revision[]> {
+  async revisions(tripId: string, expenseId: string): Promise<Revision[]> {
     this.throwIfOffline();
-    const trip = await this.opened(tokenOf, tripId);
-    if (!trip) throw new Error('The Trip link was refused');
-    const revisions = await this.store.revisions(trip.id, expenseId);
+    const { trip } = await this.mustOpen(tripId);
+    const revisions = await this.server.store.revisions(trip.id, expenseId);
     return overTheWire(revisionsResponseSchema, { revisions }).revisions;
   }
 
-  private async lookupRate(
-    tokenOf: TokenLookup,
-    tripId: string,
-    from: Currency,
-    date: string,
-  ): Promise<RateLookup> {
+  async lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup> {
     this.throwIfOffline();
-    const trip = await this.opened(tokenOf, tripId);
-    if (!trip) throw new Error('The Trip link was refused');
-    return overTheWire(rateLookupSchema, await this.rates.lookup(date, from, trip.currency));
+    const { trip } = await this.mustOpen(tripId);
+    return overTheWire(rateLookupSchema, await this.server.rates.lookup(date, from, trip.currency));
   }
 
-  private async subscribe(
-    tokenOf: TokenLookup,
+  async subscribe(
     tripId: string,
     deviceId: string,
-    request: SubscriptionRequest,
+    subscription: SubscriptionRequest,
   ): Promise<void> {
     this.throwIfOffline();
     this.subscribeCalls++;
-    const trip = await this.opened(tokenOf, tripId);
-    if (!trip) throw new Error('The Trip link was refused');
-    const registration = await this.subscriptions.register(
+    const { trip, you } = await this.mustOpen(tripId);
+    const registration = await this.server.subscriptions.register(
       trip.id,
       deviceId,
-      overTheWire(subscriptionRequestSchema, request),
+      you,
+      overTheWire(subscriptionRequestSchema, subscription),
     );
-    if (registration !== 'registered')
+    if (registration !== 'registered') {
       throw new Error(`The subscription was refused: ${registration}`);
+    }
   }
 
-  private async unsubscribe(tokenOf: TokenLookup, tripId: string, deviceId: string): Promise<void> {
+  async unsubscribe(tripId: string, deviceId: string): Promise<void> {
     this.throwIfOffline();
-    const trip = await this.opened(tokenOf, tripId);
-    if (trip) await this.subscriptions.remove(trip.id, deviceId);
+    const membership = await this.opened(tripId);
+    if (membership) await this.server.subscriptions.remove(membership.trip.id, deviceId);
+  }
+
+  async reminderStatus() {
+    this.throwIfOffline();
+    return { reachable: [], remindedToday: [] };
+  }
+
+  async remind(): Promise<Reminded> {
+    this.throwIfOffline();
+    return 'sent';
   }
 }

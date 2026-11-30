@@ -1,3 +1,4 @@
+import type { MeResponse } from '@osi/owe-yeah-domain';
 import { createError, defineEventHandler } from 'nuxt/server';
 import { accounts } from '../accounts';
 import { requireAccount } from '../utils/account-access';
@@ -7,7 +8,7 @@ import { requireAccount } from '../utils/account-access';
  * how the app knows to show the sign-in screen. Like every signed-in request, it slides the
  * session.
  */
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (event): Promise<MeResponse> => {
   const { accountId } = await requireAccount(event);
   const account = await accounts().account(accountId);
   if (!account) throw createError({ status: 401, statusText: 'Not signed in' });

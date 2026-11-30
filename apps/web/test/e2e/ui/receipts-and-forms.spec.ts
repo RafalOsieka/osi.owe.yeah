@@ -1,4 +1,4 @@
-import { createTrip, expect, test, tripLinkFromInvite, tripWithExpenses } from './fixtures';
+import { createTrip, expect, test, tripWithExpenses } from './fixtures';
 
 // Journeys of the Expense, Income and Repayment forms: Receipts, Contributions, Manual rates,
 // Balances and settling up, leaving a form, and an Expense's History.
@@ -48,13 +48,13 @@ test('a Line discount follows the Units and a Receipt discount is shared by what
   const row = page.getByRole('link', { name: /Konoba/ });
   await expect(row).not.toContainText('not synced');
 
+  // On Kasia's other device, signed in as her too.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
-  await otherPage.goto(await tripLinkFromInvite(page));
-  await otherPage.getByRole('dialog').getByRole('button', { name: 'Ania' }).click();
+  await otherPage.goto(new URL(page.url()).pathname);
   const otherRow = otherPage.getByRole('link', { name: /Konoba/ });
-  // Two beers at 1.80 after the Line discount, less 10 %.
-  await expect(otherRow).toContainText('your share €3.24');
+  // Kasia paid 8.10 and had two beers at 1.80 after the Line discount, less 10 %.
+  await expect(otherRow).toContainText('you lent €4.86');
   await otherRow.click();
   const main = otherPage.getByRole('main');
   await expect(main).toContainText('€1.00 off, included');
@@ -107,13 +107,13 @@ test('a Deposit is never discounted, and a Deposit refund comes off the Receipt 
   const row = page.getByRole('link', { name: /Lidl Rovinj/ });
   await expect(row).not.toContainText('not synced');
 
+  // On Kasia's other device, signed in as her too.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
-  await otherPage.goto(await tripLinkFromInvite(page));
-  await otherPage.getByRole('dialog').getByRole('button', { name: 'Ania' }).click();
+  await otherPage.goto(new URL(page.url()).pathname);
   const otherRow = otherPage.getByRole('link', { name: /Lidl Rovinj/ });
-  // Water, Deposit and the refund are all split Even, so a third of 6.27 each.
-  await expect(otherRow).toContainText('your share €2.09');
+  // Water, Deposit and the refund are all split Even, so Kasia lent two thirds of 6.27.
+  await expect(otherRow).toContainText('you lent €4.18');
   await otherRow.click();
   const main = otherPage.getByRole('main');
   await expect(main).toContainText('Deposit €2.50');
@@ -274,7 +274,7 @@ test('a Manual rate: the amount the card charged in the Trip currency', async ({
 test('record a plain Expense, read it, edit it, and see the balances', async ({ page }) => {
   await createTrip(page, 'Istria 2026', 'Kasia', ['Ania', 'Ola']);
 
-  // The Main payer defaults to the Claim, and everyone is ticked.
+  // The Main payer defaults to you, and everyone is ticked.
   await page.getByRole('link', { name: 'Add Expense' }).click();
   await expect(page.getByRole('banner')).toContainText('New Expense');
   await expect(page).toHaveTitle('New Expense | Owe Yeah');
@@ -463,17 +463,13 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   await expect(page.getByRole('region', { name: 'Settled' })).toContainText('Alps 2026');
 });
 
-test('saving a new Expense returns to the Expenses tab where it was scrolled', async ({
-  page,
-  request,
-}) => {
+test('saving a new Expense returns to the Expenses tab where it was scrolled', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const expenses = Array.from({ length: 20 }, (_, index) => ({
     title: `Expense ${index + 1}`,
     amount: 1000,
   }));
-  await page.goto(await tripWithExpenses(request, 'Sopot 2026', ['Ola', 'Ania'], expenses));
-  await page.getByRole('dialog').getByRole('button', { name: 'Ola' }).click();
+  await page.goto(await tripWithExpenses(page, 'Sopot 2026', ['Ola', 'Ania'], expenses));
 
   await page.getByRole('link', { name: /Expense 18/ }).scrollIntoViewIfNeeded();
   const scrolled = await page.evaluate(() => window.scrollY);
@@ -633,17 +629,10 @@ test('an edit changed back closes at once, while a changed edit, a Line item not
 
 test('delete an Expense, bring it back from Recently deleted, and restore an older version from its History', async ({
   page,
-  request,
 }) => {
   await page.goto(
-    await tripWithExpenses(
-      request,
-      'Krk 2026',
-      ['Kasia', 'Ania'],
-      [{ title: 'Ferry', amount: 3000 }],
-    ),
+    await tripWithExpenses(page, 'Krk 2026', ['Kasia', 'Ania'], [{ title: 'Ferry', amount: 3000 }]),
   );
-  await page.getByRole('dialog').getByRole('button', { name: 'Kasia' }).click();
   const main = page.getByRole('main');
   const row = page.getByRole('link', { name: /Ferry/ });
 

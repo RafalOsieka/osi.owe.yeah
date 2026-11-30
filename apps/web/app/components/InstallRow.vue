@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // "Install Owe Yeah" in the Trip tab's device section: always there while the browser can install
-// the app, so someone who came by a Trip link, or dismissed the nudge on My Trips, can still
-// install it. It opens the browser's prompt, or on iOS says how to add the app to the Home Screen.
+// the app, so someone who opened a Trip by its address, or dismissed the nudge on My Trips, can
+// still install it. It opens the browser's prompt, or on iOS says how to add the app to the Home Screen.
 const { offer, install } = useInstallOffer();
 </script>
 

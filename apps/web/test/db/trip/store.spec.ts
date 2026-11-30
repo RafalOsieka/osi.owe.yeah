@@ -1,35 +1,31 @@
-import { randomBytes } from 'node:crypto';
 import { v7 as uuidv7 } from 'uuid';
 import { expect, it } from 'vitest';
 import { changes, expenses, participants, revisions, trips } from '../../../server/db/schema';
 import { createTripStore } from '../../../server/trip/store';
-import { hashTripToken } from '../../../server/utils/trip-token';
 import { describeWithDocker } from '../../e2e/harness/postgres';
-import { useMigratedDatabase } from '../database';
+import { newAccount, useMigratedDatabase } from '../database';
 
 const describeDb = describeWithDocker();
 
 describeDb('Trip store', () => {
   const db = useMigratedDatabase();
 
-  /** Stores a Trip under a fresh Trip link token, and returns both. */
+  /** Stores a Trip, and returns it. */
   async function storedTrip() {
-    const token = randomBytes(32).toString('base64url');
     const trip = { id: uuidv7(), name: 'Croatia 2026', currency: 'EUR' } as const;
-    await db()
-      .insert(trips)
-      .values({ ...trip, tokenHash: hashTripToken(token) });
-    return { trip, token };
+    await db().insert(trips).values(trip);
+    return { trip };
   }
 
   it('reads a whole Trip, removed Participants and deleted Expenses included, through the domain', async () => {
     const { trip } = await storedTrip();
     const ana = { id: uuidv7(), name: 'Ana' };
     const ivo = { id: uuidv7(), name: 'Ivo' };
+    const anas = await newAccount(db(), 'Ana');
     await db()
       .insert(participants)
       .values([
-        { ...ana, tripId: trip.id },
+        { ...ana, tripId: trip.id, accountId: anas, role: 'owner', joinedAt: new Date() },
         { ...ivo, tripId: trip.id, removed: true },
       ]);
     const dinner = uuidv7();
@@ -82,16 +78,14 @@ describeDb('Trip store', () => {
           amount: 900,
         },
         deleted: true,
-        claimId: ivo.id,
-        deviceId: 'phone',
+        participantId: ivo.id,
         createdAt: deletedAt,
       });
     const renamedAt = new Date('2026-07-16T10:00:00Z');
     await db().insert(changes).values({
       tripId: trip.id,
       subjectId: trip.id,
-      claimId: ana.id,
-      deviceId: 'phone',
+      participantId: ana.id,
       createdAt: renamedAt,
     });
 
@@ -100,8 +94,8 @@ describeDb('Trip store', () => {
       version: 1,
       edited: { by: ana.id, at: '2026-07-16T10:00:00.000Z' },
       participants: [
-        { ...ana, removed: false },
-        { ...ivo, removed: true },
+        { ...ana, removed: false, hasAccount: true, role: 'owner' },
+        { ...ivo, removed: true, hasAccount: false, role: null },
       ],
       expenses: [
         {
@@ -146,6 +140,13 @@ describeDb('Trip store', () => {
     const { trip } = await storedTrip();
     const { trip: other } = await storedTrip();
     const ana = uuidv7();
+    const ivo = uuidv7();
+    await db()
+      .insert(participants)
+      .values([
+        { id: ana, name: 'Ana', tripId: trip.id },
+        { id: ivo, name: 'Ivo', tripId: trip.id },
+      ]);
     const expenseId = uuidv7();
     const time = { instant: '2026-07-14T21:30:00Z', zone: 'Europe/Zagreb' };
     const taxi = (amount: number) => ({
@@ -169,8 +170,7 @@ describeDb('Trip store', () => {
           tripId: trip.id,
           state,
           deleted: index === 2,
-          claimId: index === 0 ? null : ana,
-          deviceId: 'phone',
+          participantId: index === 0 ? ivo : ana,
           createdAt: new Date(`2026-07-1${index + 4}T08:00:00Z`),
         })),
       );
@@ -193,7 +193,7 @@ describeDb('Trip store', () => {
         version: 1,
         expense: { ...states[0], id: expenseId },
         deleted: false,
-        edited: { by: null, at: '2026-07-14T08:00:00.000Z' },
+        edited: { by: ivo, at: '2026-07-14T08:00:00.000Z' },
       },
     ]);
     expect(await store.revisions(other.id, expenseId)).toEqual([]);

@@ -1,10 +1,9 @@
-import {
-  youIn,
-  type BrowserSubscription,
-  type DeviceDb,
-  type DeviceNotifications,
-  type DeviceTrip,
-  type ForgottenTrip,
+import type {
+  BrowserSubscription,
+  DeviceDb,
+  DeviceNotifications,
+  DeviceTrip,
+  ForgottenTrip,
 } from './db';
 import type { Transport } from './device';
 
@@ -22,7 +21,7 @@ export function createNotifications(
   // The Trips whose push subscription the server took during this run of the app.
   const subscribedThisRun = new Set<string>();
 
-  /** Changes a Trip's notifications on this device: turned on or off, declined, registered. */
+  /** Changes a Trip's notifications on this device: turned on or off, registered. */
   async function set(tripId: string, change: Partial<DeviceNotifications>): Promise<void> {
     await db.transaction('rw', db.trips, async () => {
       const device = await db.trips.get(tripId);
@@ -52,11 +51,11 @@ export function createNotifications(
 
   /**
    * Gives the server the push subscription the Trip should have on this device, if it has
-   * not got it: the browser's, for you, while notifications are on and it is known who you
-   * are; otherwise none. Sent again once per run of the app, as the server drops a
-   * subscription whose push service says it is gone. A subscription left from when the Trip
-   * was forgotten goes first, so it can't remove the new one later. Rejects when the server
-   * can't be reached; the next sync tries again.
+   * not got it: the browser's while notifications are on, which the server keeps for you;
+   * otherwise none. Sent again once per run of the app, as the server drops a subscription
+   * whose push service says it is gone. A subscription left from when the Trip was forgotten
+   * goes first, so it can't remove the new one later. Rejects when the server can't be reached;
+   * the next sync tries again.
    */
   async function reconcile(tripId: string): Promise<void> {
     const left = await db.forgotten.get(tripId);
@@ -64,13 +63,11 @@ export function createNotifications(
     const device = await db.trips.get(tripId);
     if (!device) return;
     const { subscription, registered } = device.notifications;
-    const claimId = youIn(device)?.id;
-    const wanted = subscription && claimId ? { endpoint: subscription.endpoint, claimId } : null;
-    const same =
-      wanted?.endpoint === registered?.endpoint && wanted?.claimId === registered?.claimId;
+    const wanted = subscription && { endpoint: subscription.endpoint };
+    const same = wanted?.endpoint === registered?.endpoint;
     if (same && (!wanted || subscribedThisRun.has(tripId))) return;
-    if (subscription && wanted) {
-      await transport.subscribe(tripId, deviceId, { ...subscription, ...wanted });
+    if (subscription) {
+      await transport.subscribe(tripId, deviceId, subscription);
       subscribedThisRun.add(tripId);
     } else {
       await transport.unsubscribe(tripId, deviceId);
@@ -80,15 +77,13 @@ export function createNotifications(
   }
 
   /**
-   * Keeps the token of a Trip being forgotten while the server may have its push subscription,
-   * so `removeAllForgotten` can remove it later. Called in the transaction that forgets the
-   * Trip, which must include `db.forgotten`.
+   * Keeps a Trip being forgotten while the server may have its push subscription, so
+   * `removeAllForgotten` can remove it later. Called in the transaction that forgets the Trip,
+   * which must include `db.forgotten`.
    */
   async function forget(device: DeviceTrip): Promise<void> {
     const { subscription, registered } = device.notifications;
-    if (subscription || registered) {
-      await db.forgotten.put({ tripId: device.id, token: device.token });
-    }
+    if (subscription || registered) await db.forgotten.put({ tripId: device.id });
   }
 
   async function removeForgotten({ tripId }: ForgottenTrip): Promise<void> {

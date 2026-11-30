@@ -18,7 +18,6 @@ import {
   type ReminderRequest,
   type ReminderStatus,
   type Revision,
-  type SubscriptionRequest,
   type SyncChange,
   type Trip,
   type TripWithParticipants,
@@ -36,7 +35,6 @@ import {
   type Held,
   type Notice,
   queuedChangeSchema,
-  youIn,
   type OutboxEntry,
   type QueuedChange,
 } from './db';
@@ -58,26 +56,24 @@ export class OfflineError extends Error {
 }
 
 /**
- * How the device reaches the sync API. Every call rejects when no answer comes back (e.g. no
- * signal), `push` and `pull` with an `OfflineError`, and with another error for an answer they
- * can't take, such as a 5xx; `pull` answers `invalidLink` when the server refuses the Trip's
- * credential. The credential is the transport's to add (`TokenLookup`), so no call takes one.
+ * How the device reaches the sync API, as the signed-in Account: the session is the
+ * transport's to carry (ADR 0007), so no call takes a credential. Every call rejects when no
+ * answer comes back (e.g. no signal), `push` and `pull` with an `OfflineError`, and with
+ * another error for an answer they can't take, such as a 5xx, or a refused session; `pull`
+ * answers `notInTrip` when the Account is in no such Trip.
  */
 export type Transport = {
   push(tripId: string, request: PushRequest): Promise<PushResponse>;
-  pull(tripId: string, since?: number): Promise<PullResponse | 'invalidLink'>;
-  /**
-   * The automatic rate of `from` in the Trip currency on a local `date`, ahead of the pull;
-   * also rejects when the server refuses the credential.
-   */
+  pull(tripId: string, since?: number): Promise<PullResponse | 'notInTrip'>;
+  /** The automatic rate of `from` in the Trip currency on a local `date`, ahead of the pull. */
   lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup>;
   /** An Expense's Revisions, newest first. */
   revisions(tripId: string, expenseId: string): Promise<Revision[]>;
   /** Registers, or replaces, the device's push subscription to a Trip. */
-  subscribe(tripId: string, deviceId: string, request: SubscriptionRequest): Promise<void>;
+  subscribe(tripId: string, deviceId: string, subscription: BrowserSubscription): Promise<void>;
   /**
-   * Removes the device's push subscription to a Trip; also resolves when the server refuses
-   * the credential, as then there is nothing to remove.
+   * Removes the device's push subscription to a Trip; also resolves when the Account is not in
+   * the Trip, as then there is nothing to remove.
    */
   unsubscribe(tripId: string, deviceId: string): Promise<void>;
   /** Whom a Reminder can reach in the Trip, and the pairs reminded today. */
@@ -90,12 +86,6 @@ export type Transport = {
 };
 
 /**
- * Where a transport finds the credential it adds to a call about a Trip: the Trip link's
- * token (ADR 0001), or `undefined` when the device has none for that Trip.
- */
-export type TokenLookup = (tripId: string) => Promise<string | undefined>;
-
-/**
  * How the server answered a Reminder: sent, or refused, as it doesn't suggest that
  * Repayment now, no device of the debtor's can be notified, or the pair was reminded today.
  */
@@ -105,14 +95,11 @@ export type Reminded = 'sent' | ReminderRefusal['refused'];
 export type DeviceTripView = {
   /** The Trip's id. */
   id: string;
-  /** The Trip with this device's changes on top; `null` before a joined Trip's first pull. */
+  /** The Trip with this device's changes on top; `null` before there is anything to show. */
   trip: LocalTrip | null;
   /** How many of this device's changes the server has not accepted yet. */
   unsynced: number;
-  /**
-   * You in the Trip (`youIn`), under your Participant's current name (the Claim keeps the
-   * name it was made with); `null` while it isn't known who you are.
-   */
+  /** You in the Trip, under your Participant's current name; `null` before there is a Trip. */
   you: Participant | null;
   /** What sync has to tell about this device's changes, until dismissed. */
   notices: Notice[];
@@ -120,26 +107,23 @@ export type DeviceTripView = {
   notifications: DeviceNotifications;
   /** The currency of the Expense last saved on this device, which a new Expense starts in. */
   lastCurrency: Currency | null;
-  /**
-   * The Trip link's path and token, `/trips/<id>#<token>`, to pass on; `null` until the server
-   * has the Trip, as before that the link would open nothing.
-   */
-  link: string | null;
 };
 
-/** The Trip as a screen shows it, from what the device keeps of it and its outbox. */
+/**
+ * The Trip as a screen shows it, from what the device keeps of it and its outbox: the one place
+ * that turns the Participant the server says is you into "you".
+ */
 function viewOf(stored: DeviceTrip, entries: readonly OutboxEntry[]): DeviceTripView {
-  const trip = localTrip(stored.snapshot, entries, stored.rates);
-  const you = youIn(stored);
+  const trip = localTrip(stored.snapshot, entries, stored.rates, stored.you);
+  const everyone = [...(trip?.participants ?? []), ...(trip?.removedParticipants ?? [])];
   return {
     id: stored.id,
     trip,
     unsynced: entries.length,
-    you: you && (trip?.participants.find(({ id }) => id === you.id) ?? you),
+    you: everyone.find(({ id }) => id === stored.you) ?? null,
     notices: stored.notices,
     notifications: stored.notifications,
     lastCurrency: stored.lastCurrency,
-    link: stored.snapshot && `/trips/${stored.id}#${stored.token}`,
   };
 }
 
@@ -149,12 +133,9 @@ function viewOf(stored: DeviceTrip, entries: readonly OutboxEntry[]): DeviceTrip
  */
 export type SyncFailure = 'offline' | 'server';
 
-/** A change about to be queued, before the device stamps it with its id, `claimId` and device. */
+/** A change about to be queued, before the device gives it its id. */
 type NewChange = {
-  [K in QueuedChange['kind']]: Omit<
-    Extract<QueuedChange, { kind: K }>,
-    'id' | 'claimId' | 'deviceId'
-  >;
+  [K in QueuedChange['kind']]: Omit<Extract<QueuedChange, { kind: K }>, 'id'>;
 }[QueuedChange['kind']];
 
 /** A Notice about to be kept, before it gets its id. */
@@ -168,19 +149,10 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * and queued in the outbox, and then syncs its Trip by itself; `sync` pushes the outbox in
  * order and pulls the Trip. Changes of a Trip go through its handle, `trip(tripId)`. Reads go
  * through `read` and `readAll`: what a screen shows, the outbox on top of the pulled Trip.
- * The device reaches the server through the transports `connect` makes: one sending the
- * token kept with each Trip, or with a Trip forgotten here (`ForgottenTrip`), and one per
- * join, sending the token the Trip is being opened with.
+ * The device reaches the server through `transport`, as the signed-in Account; `deviceId`
+ * names its push subscriptions.
  */
-export function createDevice(
-  db: DeviceDb,
-  connect: (tokenOf: TokenLookup) => Transport,
-  deviceId: string,
-) {
-  const transport = connect(
-    async (tripId) =>
-      (await db.trips.get(tripId))?.token ?? (await db.forgotten.get(tripId))?.token,
-  );
+export function createDevice(db: DeviceDb, transport: Transport, deviceId: string) {
   // The sync running for each Trip, and whether a change was made meanwhile.
   const running = new Map<string, Promise<void>>();
   const again = new Set<string>();
@@ -219,18 +191,11 @@ export function createDevice(
   }
 
   /**
-   * Queues a change in the outbox, stamped with its id, you as its `claimId` and the device, as
-   * `queuedChangeSchema` outputs it. Throws for a change the server couldn't read: the forms
-   * guard its shape, so that is a bug.
+   * Queues a change in the outbox with a new id, as `queuedChangeSchema` outputs it. Throws for
+   * a change the server couldn't read: the forms guard its shape, so that is a bug.
    */
   async function enqueue(tripId: string, change: NewChange): Promise<void> {
-    const device = await db.trips.get(tripId);
-    const queued = queuedChangeSchema.parse({
-      ...change,
-      id: uuidv7(),
-      claimId: (device && youIn(device))?.id ?? null,
-      deviceId,
-    });
+    const queued = queuedChangeSchema.parse({ ...change, id: uuidv7() });
     await db.outbox.add({ tripId, change: queued, held: null });
   }
 
@@ -245,16 +210,20 @@ export function createDevice(
   }
 
   /**
-   * Creates a Trip on this device, maybe offline, with `token` as its Trip link's token. The
-   * first Participant is the creator and becomes the Claim. It syncs by itself.
+   * Creates a Trip on this device, maybe offline, with `creator`, from "Your name", as you, and
+   * `others` as its other Participants. The change that creates it names the creator, so the
+   * server makes the signed-in Account its Owner (ADR 0007). It syncs by itself.
    */
-  async function createTrip(trip: TripWithParticipants, token: string): Promise<void> {
-    const { id, name, currency, participants } = trip;
+  async function createTrip(
+    trip: Omit<TripWithParticipants, 'participants'>,
+    creator: Participant,
+    others: readonly Participant[],
+  ): Promise<void> {
+    const { id, name, currency } = trip;
     await db.transaction('rw', db.trips, db.outbox, async () => {
       await db.trips.add({
         id,
-        token,
-        claim: participants[0] ?? null,
+        you: creator.id,
         openedAt: new Date().toISOString(),
         snapshot: null,
         rates: [],
@@ -263,45 +232,38 @@ export function createDevice(
         notifications: NOTIFICATIONS_OFF,
         acceptedVersions: {},
       });
-      await enqueue(id, { kind: 'trip', trip: { name, currency } });
-      for (const participant of participants)
+      await enqueue(id, { kind: 'trip', trip: { name, currency }, creator });
+      for (const participant of others)
         await enqueue(id, { kind: 'participant', participant, removed: false });
     });
     changed(id);
   }
 
   /**
-   * Opens a Trip from its Trip link on this device, keeping any Claim it had: pulls it with
-   * `token` and keeps it on the device. Needs a connection, unless the device has the Trip
-   * with that token already: then it answers `known` and asks nothing of the server.
+   * Brings a Trip this device doesn't have yet from the server, e.g. one whose address was
+   * opened: pulls it and keeps it on the device. Answers `notInTrip` when the signed-in Account
+   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal).
    */
-  async function joinTrip(
-    tripId: string,
-    token: string,
-  ): Promise<'joined' | 'known' | 'invalidLink' | 'unreachable'> {
-    if ((await db.trips.get(tripId))?.token === token) return 'known';
-    const pulled = await connect(async () => token)
-      .pull(tripId)
-      .catch(() => null);
+  async function fetchTrip(tripId: string): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
+    const pulled = await transport.pull(tripId).catch(() => null);
     if (pulled === null) return 'unreachable';
-    if (pulled === 'invalidLink' || !pulled.trip) return 'invalidLink';
-    const { trip: serverTrip, rates } = pulled;
+    if (pulled === 'notInTrip' || !pulled.trip) return 'notInTrip';
+    const { trip: serverTrip, rates, you } = pulled;
     await db.transaction('rw', db.trips, async () => {
-      const known = await db.trips.get(tripId);
-      await db.trips.put({
+      if (await db.trips.get(tripId)) return;
+      await db.trips.add({
         id: tripId,
-        token,
-        claim: known?.claim ?? null,
+        you,
         openedAt: new Date().toISOString(),
         snapshot: serverTrip,
-        rates: cachedRates(known?.rates ?? [], rates),
-        lastCurrency: known?.lastCurrency ?? null,
-        notices: known?.notices ?? [],
-        notifications: known?.notifications ?? NOTIFICATIONS_OFF,
-        acceptedVersions: known?.acceptedVersions ?? {},
+        rates,
+        lastCurrency: null,
+        notices: [],
+        notifications: NOTIFICATIONS_OFF,
+        acceptedVersions: {},
       });
     });
-    return 'joined';
+    return 'fetched';
   }
 
   /**
@@ -418,9 +380,9 @@ export function createDevice(
       },
 
       /**
-       * Forgets the Trip on this device, with its Claim and every change not synced yet: those
-       * are lost. The Trip and its Participants stay on the server; the Trip link opens it
-       * again. A push subscription the server may have goes on a later `syncForgotten`.
+       * Forgets the Trip on this device, with every change not synced yet: those are lost. The
+       * Trip and its Participants stay on the server; its address opens it again. A push
+       * subscription the server may have goes on a later `syncForgotten`.
        */
       async forget(): Promise<void> {
         await db.transaction('rw', db.trips, db.outbox, db.forgotten, async () => {
@@ -433,32 +395,15 @@ export function createDevice(
       },
 
       /**
-       * Sets which Participant this device is in the Trip. The server's push subscription
-       * follows it while notifications are on, so then the Trip syncs.
-       */
-      async claim(participant: Participant): Promise<void> {
-        const device = await db.transaction('rw', db.trips, async () => {
-          await db.trips.update(tripId, { claim: participant });
-          return db.trips.get(tripId);
-        });
-        if (device?.notifications.subscription) changed(tripId);
-      },
-
-      /**
        * Turns push notifications on for the Trip with the browser's subscription. The server
-       * gets it for you, as long as it is known who you are.
+       * gets it for you on the next sync.
        */
       turnOnNotifications: syncing((subscription: BrowserSubscription) =>
-        notifications.set(tripId, { subscription, offered: true }),
+        notifications.set(tripId, { subscription }),
       ),
 
       /** Turns push notifications off for the Trip. */
-      turnOffNotifications: syncing(() =>
-        notifications.set(tripId, { subscription: null, offered: true }),
-      ),
-
-      /** "Not now" to the offer of notifications after a Claim: never offered again by itself. */
-      declineNotifications: (): Promise<void> => notifications.set(tripId, { offered: true }),
+      turnOffNotifications: syncing(() => notifications.set(tripId, { subscription: null })),
 
       /** Adds or renames a Participant. */
       addParticipant: syncing((participant: Participant) =>
@@ -607,10 +552,8 @@ export function createDevice(
        * queued. Rejects offline, as the creditor then shares a message instead.
        */
       async remind(to: string): Promise<Reminded> {
-        const device = await tripOnDevice(tripId);
-        const you = youIn(device);
-        if (!you) return 'notSuggested';
-        return transport.remind(tripId, { from: you.id, to });
+        await tripOnDevice(tripId);
+        return transport.remind(tripId, { to });
       },
 
       /**
@@ -665,32 +608,16 @@ export function createDevice(
       /* keep pushing */
     }
     const pulled = await transport.pull(tripId, device.snapshot?.version);
-    if (pulled === 'invalidLink') return;
-    const { trip: serverTrip } = pulled;
+    if (pulled === 'notInTrip') return;
+    const { trip: serverTrip, you } = pulled;
     const rates = cachedRates(device.rates, pulled.rates);
-    if (serverTrip) {
-      await db.transaction('rw', db.trips, db.outbox, async () => {
-        await db.trips.update(tripId, { snapshot: serverTrip, rates });
-        await dropRemovedClaim(tripId);
-      });
-    } else {
-      await db.trips.update(tripId, { rates });
-    }
+    await db.trips.update(
+      tripId,
+      serverTrip ? { snapshot: serverTrip, rates, you } : { rates, you },
+    );
     // Last: a Trip created offline exists on the server only after its push. Its failure is no
     // failure of the Trip's sync: a push service the server refuses would never clear it.
     await notifications.reconcile(tripId).catch(() => {});
-  }
-
-  /**
-   * Drops the Claim of a Participant someone else removed, unless a change still on this
-   * device brings them back, and notes it so the device is asked "Who are you?" again.
-   */
-  async function dropRemovedClaim(tripId: string): Promise<void> {
-    const claim = (await db.trips.get(tripId))?.claim;
-    const removed = (await read(tripId))?.trip?.removedParticipants ?? [];
-    if (!claim || !removed.some(({ id }) => id === claim.id)) return;
-    await db.trips.update(tripId, { claim: null });
-    await notify(tripId, { kind: 'claimRemoved', participant: claim });
   }
 
   /**
@@ -773,7 +700,7 @@ export function createDevice(
     read,
     readAll,
     createTrip,
-    joinTrip,
+    fetchTrip,
     renewSubscription,
     trip,
     sync,
