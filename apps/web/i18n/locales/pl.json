@@ -560,7 +560,8 @@
   "otherAccount": {
     "title": "Usunąć niewysłane zmiany?",
     "body": "Na tym telefonie jest niewysłana zmiana konta {previous}. Wejście jako {next} ją usunie. Po anulowaniu nastąpi wyjście z konta, a zmiana zaczeka, aż {previous} wejdzie ponownie. | Na tym telefonie są niewysłane zmiany konta {previous} ({count}). Wejście jako {next} je usunie. Po anulowaniu nastąpi wyjście z konta, a zmiany zaczekają, aż {previous} wejdzie ponownie.",
-    "delete": "Usuń i kontynuuj"
+    "delete": "Usuń i kontynuuj",
+    "failed": "Nie udało się. Spróbuj ponownie."
   },
   "conflict": {
     "title": "Konflikt",

@@ -560,7 +560,8 @@
   "otherAccount": {
     "title": "Delete the unsent changes?",
     "body": "This phone has {count} unsent change by {previous}. Signing in as {next} deletes it. Cancel signs out, and it waits for {previous} to sign in again. | This phone has {count} unsent changes by {previous}. Signing in as {next} deletes them. Cancel signs out, and they wait for {previous} to sign in again.",
-    "delete": "Delete and continue"
+    "delete": "Delete and continue",
+    "failed": "That didn't go through. Try again."
   },
   "conflict": {
     "title": "Conflict",

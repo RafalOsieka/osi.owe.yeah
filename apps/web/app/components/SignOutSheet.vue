@@ -32,7 +32,8 @@ const held = computed(() =>
 
 async function confirm(discardHeld = false): Promise<void> {
   if (phase.value === 'sending') return;
-  sending.value = unsynced.value;
+  // Held changes don't send: what is left to sign out with.
+  sending.value = discardHeld ? 0 : Math.max(0, unsynced.value - held.value.length);
   phase.value = 'sending';
   try {
     if ((await signOut({ discardHeld })) === 'held') {

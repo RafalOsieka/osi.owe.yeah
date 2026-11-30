@@ -621,7 +621,8 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     if (pulled === 'notInTrip' || !pulled.trip) return 'notInTrip';
     const { trip: serverTrip, rates, you } = pulled;
     await db.transaction('rw', db.trips, async () => {
-      if (await db.trips.get(tripId)) return;
+      // A sign-out meanwhile forgot the Account, so its Trip doesn't come back.
+      if (signingOut || (await db.trips.get(tripId))) return;
       await db.trips.add({
         id: tripId,
         you,

@@ -7,11 +7,15 @@ const device = useDevice();
 const { continueAsOtherAccount, keepPreviousAccount } = useSignIn();
 const asked = device.otherAccount;
 const answering = ref(false);
+const { t } = useI18n();
+const toast = useToast();
 
 async function answer(choice: () => Promise<void>): Promise<void> {
   answering.value = true;
   try {
     await choice();
+  } catch {
+    toast.add({ title: t('otherAccount.failed'), color: 'error' });
   } finally {
     answering.value = false;
   }
