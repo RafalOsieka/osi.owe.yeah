@@ -1,7 +1,8 @@
 import type { SubscriptionRequest } from '@osi/owe-yeah-domain';
 import { and, eq, getTableColumns, gt, inArray, ne, or, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { notificationSubscriptions, participants, sessions, trips } from '../db/schema';
+import { notificationSubscriptions, participants, sessions } from '../db/schema';
+import { lockTrip } from '../trip/store';
 import { isKnownPushService } from './push-services';
 
 // How many sessions' subscriptions a Trip keeps at most, so a Notification reaches a bounded
@@ -79,7 +80,7 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
       }
       const subscription = { endpoint, p256dh: keys.p256dh, auth: keys.auth };
       return db.transaction(async (tx) => {
-        await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
+        await lockTrip(tx, tripId);
         const others = await tx.$count(
           notificationSubscriptions,
           and(

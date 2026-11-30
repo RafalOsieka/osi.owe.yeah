@@ -1,7 +1,7 @@
 import { invitationRequestSchema, type NewInvitation } from '@osi/owe-yeah-domain';
 import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server';
 import { invitations } from '../../../trip';
-import { requireTrip } from '../../../utils/trip-access';
+import { notAdminError, requireTrip } from '../../../utils/trip-access';
 
 /**
  * An Admin's new Invitation to the Trip (`Invitations.create`), online only: its id and token,
@@ -13,7 +13,6 @@ export default defineEventHandler(async (event): Promise<NewInvitation> => {
   const { trip, you } = await requireTrip(event);
   const created = await invitations().create(trip.id, you, request);
   if (!('refused' in created)) return created;
-  if (created.refused === 'notAdmin')
-    throw createError({ status: 403, statusText: 'Not an Admin' });
+  if (created.refused === 'notAdmin') throw notAdminError();
   throw createError({ status: 409, statusText: created.refused });
 });

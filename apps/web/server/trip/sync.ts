@@ -21,7 +21,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, invitations, participants, revisions, trips } from '../db/schema';
 import type { Rates } from './rates';
-import { createTripStore, tripAccounts, tripPeople, type WholeTrip } from './store';
+import { isAdminIn } from './people-changes';
+import { createTripStore, lockTrip, tripAccounts, tripPeople, type WholeTrip } from './store';
 
 /**
  * An Expense change the sync push has just applied (not a retry), with the version it made and
@@ -59,8 +60,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 
   /**
    * Applies one change made by the `acting` Participant unless it was applied before, in a
-   * transaction of its own that locks the Trip first (`lockTrip`). `fresh` says whether this
-   * push applied it, not an earlier one.
+   * transaction of its own that locks the Trip first (`lockAndReadTrip` in each `apply*`).
+   * `fresh` says whether this push applied it, not an earlier one.
    */
   async function applyOnce(
     change: SyncChange,
@@ -99,8 +100,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   ): Promise<ChangeResult> {
     const changeId = change.id;
     return db.transaction(async (tx): Promise<ChangeResult> => {
-      const trip = await lockTrip(tx, tripId);
-      if (!isAdminIn(trip, acting)) return { changeId, status: 'rejected', problems: ['notAdmin'] };
+      const trip = await lockAndReadTrip(tx, tripId);
+      if (!isAdminIn(trip.participants, acting))
+        return { changeId, status: 'rejected', problems: ['notAdmin'] };
       const { name, currency } = change.trip;
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       if (currency !== trip.currency && tripCurrencyLocked(live)) {
@@ -126,14 +128,14 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   ): Promise<ChangeResult> {
     const { id: changeId, participant, removed } = change;
     return db.transaction(async (tx): Promise<ChangeResult> => {
-      const trip = await lockTrip(tx, tripId);
+      const trip = await lockAndReadTrip(tx, tripId);
       const withAccount = trip.participants.some(
         ({ id, hasAccount }) => id === participant.id && hasAccount,
       );
       if (removed && withAccount) {
         return { changeId, status: 'rejected', problems: ['participantHasAccount'] };
       }
-      if (removed && !isAdminIn(trip, acting)) {
+      if (removed && !isAdminIn(trip.participants, acting)) {
         return { changeId, status: 'rejected', problems: ['notAdmin'] };
       }
       const live = trip.expenses.filter(({ deleted }) => !deleted);
@@ -187,7 +189,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     const { id, ...state } = change.expense;
     const { id: changeId, deleted } = change;
     return db.transaction(async (tx): Promise<ChangeResult | null> => {
-      const trip = await lockTrip(tx, tripId);
+      const trip = await lockAndReadTrip(tx, tripId);
       const people = tripPeople(trip.participants);
       const problems = expenseChangeProblems(change, people);
       if (problems.length > 0) return { changeId, status: 'rejected', problems };
@@ -325,7 +327,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         isolationLevel: 'repeatable read',
         accessMode: 'read only',
       });
-      // As in `lockTrip`: only a pull racing the operator's deletion of the Trip fails here.
+      // As in `lockAndReadTrip`: only a pull racing the operator's deletion of the Trip fails here.
       if (!trip) throw new Error(`Trip ${tripId} is gone`);
       return {
         trip: since === trip.version ? null : serverTripOf(trip),
@@ -338,23 +340,14 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 
 export type TripSync = ReturnType<typeof createTripSync>;
 
-/**
- * Locks the Trip until the transaction ends and reads it whole, through the Trip store.
- * Changes to one Trip are then applied one at a time, so no check races another change: e.g.
- * an Expense referencing a Participant that is being removed.
- */
-async function lockTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
-  await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
+/** Locks the Trip until the transaction ends (`lockTrip`) and reads it whole. */
+async function lockAndReadTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
+  await lockTrip(tx, tripId);
   const trip = await createTripStore(tx).readTrip(tripId);
   // The guard found the Trip before. Only the operator deletes a Trip (the erasure steps in
   // deploy/osieka-dev), so a push that races that fails here.
   if (!trip) throw new Error(`Trip ${tripId} is gone`);
   return trip;
-}
-
-/** `isAdmin` of `people-changes.ts`, on the Trip `lockTrip` has read, with no query of its own. */
-function isAdminIn({ participants }: WholeTrip, acting: string): boolean {
-  return participants.some(({ id, role }) => id === acting && role !== null);
 }
 
 /** Whether `adding` more live Participants would make the Trip's more than `PARTICIPANT_LIMIT`. */

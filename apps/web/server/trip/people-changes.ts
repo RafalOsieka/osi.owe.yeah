@@ -1,26 +1,38 @@
+import type { Role } from '@osi/owe-yeah-domain';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
 import { participants, trips } from '../db/schema';
 
-// What the online-only changes of a Trip's people share (Invitations, Admins): each runs in a
-// transaction that locks the Trip first, and raises the Trip version once it changed it.
+// What the changes of a Trip's people share: the one Admin check, which Trip sync applies too,
+// and how a refusal reads. The online-only ones (Invitations, Admins, Accounts) each run in a
+// transaction that locks the Trip first (`lockTrip` of the store), and raise the Trip version
+// once they changed it.
 
-/** Whether the Participant `acting` is the Trip's Owner or one of its Admins. */
+/** A change the module refused, and why (`R`), as the Trip modules answer it. */
+export type Refused<R> = { refused: R };
+
+/** A change refused as the acting Participant isn't the Trip's Owner or one of its Admins. */
+export type NotAdmin = Refused<'notAdmin'>;
+
+/** Whether the Participant `acting`, among the Trip's `people`, is its Owner or an Admin. */
+export function isAdminIn(
+  people: readonly { id: string; role: Role | null }[],
+  acting: string,
+): boolean {
+  return people.some(({ id, role }) => id === acting && role !== null);
+}
+
+/** `isAdminIn`, for a change that hasn't read the Trip's people: it reads only `acting`. */
 export async function isAdmin(
   tx: Database | Transaction,
   tripId: string,
   acting: string,
 ): Promise<boolean> {
-  const [found] = await tx
-    .select({ role: participants.role })
+  const found = await tx
+    .select({ id: participants.id, role: participants.role })
     .from(participants)
     .where(and(eq(participants.id, acting), eq(participants.tripId, tripId)));
-  return Boolean(found?.role);
-}
-
-/** Locks the Trip until the transaction ends, as Trip sync does before any change of it. */
-export async function lockTrip(tx: Transaction, tripId: string): Promise<void> {
-  await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
+  return isAdminIn(found, acting);
 }
 
 /** Raises the Trip version, so every device's next pull brings the Trip's people as they are. */

@@ -13,7 +13,8 @@ import { and, asc, eq, inArray, isNull, notExists, type SQL } from 'drizzle-orm'
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
 import { accounts, invitations, participants, trips } from '../db/schema';
-import { isAdmin, lockTrip, raiseVersion } from './people-changes';
+import { isAdmin, isAdminIn, raiseVersion, type NotAdmin, type Refused } from './people-changes';
+import { lockTrip } from './store';
 import { hashToken, newToken } from '../utils/token';
 
 /**
@@ -34,12 +35,6 @@ export type JoinRefusal = 'otherEmail';
 
 /** The Trip an Invitation shows read-only, and its Participant there (`Invitations.readOnly`). */
 export type SeenReadOnly = { tripId: string; you: string };
-
-/** A refusal of `R`, as the module answers it. */
-type Refused<R> = { refused: R };
-
-/** Why an Admin's change to an Invitation is refused: the acting Participant isn't an Admin. */
-export type NotAdmin = Refused<'notAdmin'>;
 
 /**
  * Invitations (ADR 0007): the one server module that makes them, lists, replaces, changes and
@@ -206,7 +201,7 @@ export function createInvitations(db: Database) {
           .from(participants)
           .where(eq(participants.tripId, tripId));
         const refuse = (refused: InvitationRefusal) => ({ refused });
-        if (!people.find(({ id }) => id === acting)?.role) return refuse('notAdmin');
+        if (!isAdminIn(people, acting)) return refuse('notAdmin');
 
         const participantId = participant.id;
         const existing = people.find(({ id }) => id === participantId);

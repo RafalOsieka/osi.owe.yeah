@@ -67,6 +67,15 @@ export function tripAccounts(participants: readonly StoredParticipant[]): TripAc
 }
 
 /**
+ * Locks the Trip `tripId` until the transaction ends. Every change of a Trip takes it first, so
+ * changes to one Trip apply one at a time and no check races another change: e.g. an Expense
+ * referencing a Participant that is being removed, or devices registering past a limit together.
+ */
+export async function lockTrip(tx: Transaction, tripId: string): Promise<void> {
+  await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).for('update');
+}
+
+/**
  * Every server read of a Trip, each parsed by the domain schemas on the way out, so their
  * defaults apply to rows stored before them. Expense state is untyped JSON until
  * `expenseStateSchema` parses it. Built on the database, or on a transaction to
