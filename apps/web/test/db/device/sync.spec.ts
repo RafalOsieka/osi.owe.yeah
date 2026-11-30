@@ -1211,10 +1211,12 @@ describeDb('the device, syncing with the real Trip sync', () => {
   it('drops a rename of a Participant an Admin removed meanwhile, noting it', async () => {
     const { croatia, trip, ania, ola } = await setUp();
     const anias = await joined(trip, ania);
-    // Offline, Ania's device renames Ola, while Kasia's removes her.
+    // Offline, Ania's device renames Ola, while Kasia's removes her. Kasia's sync is awaited:
+    // the one the removal starts by itself could reach the server after Ania's rename.
     anias.connection.offline = true;
     await anias.croatia.addParticipant({ ...ola, name: 'Ola K.' });
     expect(await croatia.removeParticipant(ola)).toBe(0);
+    await croatia.sync();
 
     anias.connection.offline = false;
     await anias.croatia.sync();
