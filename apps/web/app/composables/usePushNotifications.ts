@@ -72,7 +72,7 @@ export async function browserSubscription(): Promise<BrowserSubscription> {
  */
 export function usePushNotifications() {
   const { $pwa } = useNuxtApp();
-  const installed = () => !!$pwa?.isPWAInstalled;
+  const installed = () => !!$pwa.isPWAInstalled;
   const support = ref<PushSupport>(currentSupport(installed()));
 
   async function subscribe(): Promise<Subscribed> {
