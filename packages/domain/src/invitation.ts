@@ -57,6 +57,35 @@ export const invitationResponseSchema = z.object({
 
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
 
+/**
+ * A live Invitation of a Trip as its Admins see it, online on the People page and never in the
+ * pull: the Participant without an Account it is for, and the email that joins, if it names one.
+ */
+export const tripInvitationSchema = z.object({
+  id: z.uuid(),
+  participantId: participantIdSchema,
+  email: z.string().nullable(),
+});
+
+export type TripInvitation = z.infer<typeof tripInvitationSchema>;
+
+/** A Trip's live Invitations, for its Admins. */
+export const tripInvitationsResponseSchema = z.object({
+  invitations: z.array(tripInvitationSchema),
+});
+
+export type TripInvitationsResponse = z.infer<typeof tripInvitationsResponseSchema>;
+
+/**
+ * An Admin's new email for a live Invitation, which keeps its link; `null` leaves it a link that
+ * only shows the Trip.
+ */
+export const invitationEmailRequestSchema = z.object({
+  email: invitationEmailSchema.nullable(),
+});
+
+export type InvitationEmailRequest = z.infer<typeof invitationEmailRequestSchema>;
+
 /** The Trip an Account is in once it joined through an Invitation, or was in already. */
 export const joinResponseSchema = z.object({ tripId: tripIdSchema });
 

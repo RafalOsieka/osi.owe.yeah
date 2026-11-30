@@ -1,10 +1,12 @@
 import {
   PARTICIPANT_LIMIT,
   tripSchema,
+  type InvitationEmailRequest,
   type InvitationRequest,
   type InvitationResponse,
   type JoinResponse,
   type NewInvitation,
+  type TripInvitation,
 } from '@osi/owe-yeah-domain';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -31,11 +33,14 @@ export type JoinRefusal = 'otherEmail';
 /** A refusal of `R`, as the module answers it. */
 type Refused<R> = { refused: R };
 
+/** Why an Admin's change to an Invitation is refused: the acting Participant isn't an Admin. */
+type NotAdmin = Refused<'notAdmin'>;
+
 /**
- * Invitations (ADR 0007): the one server module that makes them, shows them to whoever holds
- * their link, and joins an Account to a Trip through one. A Trip's Invitations, and their
- * emails, never reach its pull. Everything here raises the Trip version, as the Trip's people
- * change with it.
+ * Invitations (ADR 0007): the one server module that makes them, lists, replaces, changes and
+ * revokes them for a Trip's Admins, shows them to whoever holds their link, and joins an Account
+ * to a Trip through one. A Trip's Invitations, and their emails, never reach its pull.
+ * Everything here that changes one raises the Trip version, as the Trip's people change with it.
  */
 export function createInvitations(db: Database) {
   /** The live Invitation `id` and `token` name, of a Trip the operator hasn't blocked. */
@@ -59,6 +64,24 @@ export function createInvitations(db: Database) {
         ),
       );
     return found;
+  }
+
+  /**
+   * Runs `change` to the Trip's Invitations for its Admin `acting`, in one transaction that
+   * locks the Trip, and raises the Trip version when it changed one: refused for anyone else.
+   */
+  async function manage<T>(
+    tripId: string,
+    acting: string,
+    change: (tx: Transaction) => Promise<T | null>,
+  ): Promise<T | NotAdmin | null> {
+    return db.transaction(async (tx) => {
+      await lockTrip(tx, tripId);
+      if (!(await isAdmin(tx, tripId, acting))) return { refused: 'notAdmin' } as const;
+      const changed = await change(tx);
+      if (changed !== null) await raiseVersion(tx, tripId);
+      return changed;
+    });
   }
 
   return {
@@ -113,6 +136,92 @@ export function createInvitations(db: Database) {
         await raiseVersion(tx, tripId);
         // SAFETY: an insert without a conflict clause returns its row or throws.
         return { id: created!.id, token };
+      });
+    },
+
+    /**
+     * The Trip's live Invitations, with their emails, for its Admin `acting`: only Admins see
+     * them, never in the pull.
+     */
+    async list(tripId: string, acting: string): Promise<TripInvitation[] | NotAdmin> {
+      if (!(await isAdmin(db, tripId, acting))) return { refused: 'notAdmin' };
+      return db
+        .select({
+          id: invitations.id,
+          participantId: invitations.participantId,
+          email: invitations.email,
+        })
+        .from(invitations)
+        .where(eq(invitations.tripId, tripId))
+        .orderBy(asc(invitations.createdAt), asc(invitations.id));
+    },
+
+    /**
+     * Replaces the link of the Trip's live Invitation `id` for its Admin `acting`: a new
+     * Invitation for the same Participant and email, whose new token is given only here, and
+     * the old link dead. `null` for an Invitation the Trip has no more, or never had.
+     */
+    async replace(
+      tripId: string,
+      acting: string,
+      id: string,
+    ): Promise<NewInvitation | NotAdmin | null> {
+      return manage(tripId, acting, async (tx) => {
+        const [old] = await tx
+          .delete(invitations)
+          .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))
+          .returning({ participantId: invitations.participantId, email: invitations.email });
+        if (!old) return null;
+        const token = newToken();
+        const [created] = await tx
+          .insert(invitations)
+          .values({ tripId, ...old, tokenHash: hashToken(token) })
+          .returning({ id: invitations.id });
+        // SAFETY: an insert without a conflict clause returns its row or throws.
+        return { id: created!.id, token };
+      });
+    },
+
+    /**
+     * Sets the email of the Trip's live Invitation `id` for its Admin `acting`, keeping its
+     * link: the Account with the new email joins through it, and `null` leaves a link that only
+     * shows the Trip. `null` for an Invitation the Trip has no more, or never had.
+     */
+    async changeEmail(
+      tripId: string,
+      acting: string,
+      id: string,
+      { email }: InvitationEmailRequest,
+    ): Promise<TripInvitation | NotAdmin | null> {
+      return manage(tripId, acting, async (tx) => {
+        const [changed] = await tx
+          .update(invitations)
+          .set({ email })
+          .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))
+          .returning({
+            id: invitations.id,
+            participantId: invitations.participantId,
+            email: invitations.email,
+          });
+        return changed ?? null;
+      });
+    },
+
+    /**
+     * Revokes the Trip's live Invitation `id` for its Admin `acting`: its link stops working.
+     * Its id once revoked; `null` for an Invitation the Trip has no more, or never had.
+     */
+    async revoke(
+      tripId: string,
+      acting: string,
+      id: string,
+    ): Promise<{ id: string } | NotAdmin | null> {
+      return manage(tripId, acting, async (tx) => {
+        const [revoked] = await tx
+          .delete(invitations)
+          .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))
+          .returning({ id: invitations.id });
+        return revoked ?? null;
       });
     },
 
@@ -184,6 +293,15 @@ export function createInvitations(db: Database) {
 }
 
 export type Invitations = ReturnType<typeof createInvitations>;
+
+/** Whether the Participant `acting` is the Trip's Owner or one of its Admins. */
+async function isAdmin(tx: Database | Transaction, tripId: string, acting: string) {
+  const [found] = await tx
+    .select({ role: participants.role })
+    .from(participants)
+    .where(and(eq(participants.id, acting), eq(participants.tripId, tripId)));
+  return Boolean(found?.role);
+}
 
 /** Locks the Trip until the transaction ends, as Trip sync does before any change of it. */
 async function lockTrip(tx: Transaction, tripId: string): Promise<void> {

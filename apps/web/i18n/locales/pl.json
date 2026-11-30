@@ -141,7 +141,8 @@
     "emailInvalid": "Wpisz adres e-mail albo zostaw to pole puste.",
     "create": "Utwórz zaproszenie",
     "offline": "Wymaga połączenia z internetem",
-    "failed": "Nie udało się utworzyć zaproszenia. Spróbuj ponownie."
+    "failed": "Nie udało się utworzyć zaproszenia. Spróbuj ponownie.",
+    "titleFor": "Zaproś: {name}"
   },
   "invitationLink": {
     "title": "Zaproszenie dla: {name}",
@@ -842,6 +843,47 @@
     "law": {
       "title": "Prawo właściwe",
       "body": "Regulamin podlega prawu polskiemu. Jeśli jesteś konsumentem, zachowujesz ochronę, którą dają Ci bezwzględnie obowiązujące przepisy kraju, w którym mieszkasz."
+    }
+  },
+  "people": {
+    "title": "Osoby",
+    "count": "Brak uczestników | Uczestnicy: 1 | Uczestnicy: {count}",
+    "withAccountCount": "Nikt nie ma konta | Z kontem: 1 | Z kontem: {count}",
+    "invitedCount": "zaproszeni: {count}",
+    "withAccount": "Z kontem",
+    "withoutAccount": "Bez konta",
+    "withoutAccountHelp": "Wydatki za nich wpisują inni.",
+    "withoutAccountHelpAdmin": "Wydatki za nich wpisują inni. Zaproszenie pozwala jednemu z nich dołączyć z jego wydatkami.",
+    "invitedWithEmail": "Zaproszenie · {email}",
+    "invitedReadOnly": "Zaproszenie · link tylko do odczytu",
+    "noAccount": "Bez konta",
+    "owner": "Właściciel",
+    "admin": "Admin",
+    "nameInTrip": "Imię w tej podróży",
+    "saveName": "Zapisz",
+    "notFound": "{name} nie jest już w podróży.",
+    "invitation": {
+      "title": "Zaproszenie",
+      "offline": "Szczegóły zaproszenia wymagają połączenia z internetem",
+      "loading": "Wczytywanie zaproszenia…",
+      "loadFailed": "Nie udało się wczytać zaproszenia.",
+      "retry": "Spróbuj ponownie",
+      "none": "Nie ma jeszcze zaproszenia. Zaproszenie pozwala osobie {name} dołączyć z wydatkami wpisanymi za nią.",
+      "withEmail": "Wejście jako {email} dołącza jako {name}. Każdy inny z tym linkiem widzi podróż tylko do odczytu.",
+      "withoutEmail": "Bez adresu e-mail: link pokazuje podróż tylko do odczytu, jako {name}. Dodaj adres e-mail, aby ta osoba mogła dołączyć.",
+      "replace": "Wymień link",
+      "replaceTitle": "Wymienić link?",
+      "replaceHelp": "Obecny link zaproszenia dla: {name} przestanie działać, a dostaniesz nowy do wysłania.",
+      "addEmail": "Dodaj e-mail",
+      "changeEmail": "Zmień e-mail",
+      "emailKeepsLink": "Link się nie zmieni, więc nie trzeba wysyłać nowego.",
+      "saveEmail": "Zapisz e-mail",
+      "emailSaved": "Zapisano e-mail",
+      "revoke": "Cofnij zaproszenie",
+      "revokeTitle": "Cofnąć zaproszenie dla: {name}?",
+      "revokeHelp": "Link przestanie działać: nikt nie dołączy przez niego jako {name} ani nie zobaczy przez niego podróży.",
+      "revoked": "Cofnięto zaproszenie",
+      "failed": "Nie udało się. Spróbuj ponownie."
     }
   }
 }

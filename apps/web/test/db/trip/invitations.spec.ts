@@ -211,6 +211,115 @@ describeDb('Invitations', () => {
     expect(await invitations.open(third.id, third.token)).toBeNull();
   });
 
+  it("lists the Trip's live Invitations with their emails for its Admins only", async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const kasiasInvitation = await invite(trip.id, ania.id, {
+      participant: existing(kasia),
+      email,
+    });
+    const bartek = participant('Bartek');
+    const barteksInvitation = await invite(trip.id, ania.id, {
+      participant: someoneNew(bartek),
+      email: null,
+    });
+    const ola = participant('Ola');
+    await push(trip.id, anias, participantChange(ola));
+    await join(db(), await newAccount(db(), 'Ola'), ola.id);
+
+    expect(await invitations.list(trip.id, ania.id)).toEqual([
+      { id: kasiasInvitation.id, participantId: kasia.id, email },
+      { id: barteksInvitation.id, participantId: bartek.id, email: null },
+    ]);
+    expect(await invitations.list(trip.id, ola.id)).toEqual({ refused: 'notAdmin' });
+    // Nor does the pull carry them.
+    expect(JSON.stringify(await pulled(trip.id, anias))).not.toContain(email);
+  });
+
+  it('replaces the link: a new token for the same email, and the old link dead', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const old = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const before = (await pulled(trip.id, anias)).version;
+
+    const replaced = await invitations.replace(trip.id, ania.id, old.id);
+    if (!replaced || 'refused' in replaced) throw new Error('The link was not replaced');
+
+    expect(replaced.token).not.toBe(old.token);
+    expect(await invitations.open(old.id, old.token)).toBeNull();
+    expect(await invitations.open(replaced.id, replaced.token)).toMatchObject({
+      you: kasia,
+      email,
+    });
+    expect((await pulled(trip.id, anias)).version).toBeGreaterThan(before);
+    // The old Invitation is gone, so it can't be replaced again.
+    expect(await invitations.replace(trip.id, ania.id, old.id)).toBeNull();
+  });
+
+  it('adds an email to a link without one, and changes it, keeping the link', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    // Without an email, as a declined Invitation is too.
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email: null });
+    const typo = newEmail('kasia');
+    const before = (await pulled(trip.id, anias)).version;
+
+    expect(await invitations.changeEmail(trip.id, ania.id, created.id, { email: typo })).toEqual({
+      id: created.id,
+      participantId: kasia.id,
+      email: typo,
+    });
+    expect((await pulled(trip.id, anias)).version).toBeGreaterThan(before);
+    const email = newEmail('kasia');
+    await invitations.changeEmail(trip.id, ania.id, created.id, { email });
+
+    // The same link now joins with the new email, and no longer with the old one.
+    expect(await invitations.open(created.id, created.token)).toMatchObject({ email });
+    const typos = await accountWith(typo);
+    expect(await invitations.join(created.id, created.token, typos)).toEqual({
+      refused: 'otherEmail',
+    });
+    const kasias = await accountWith(email);
+    expect(await invitations.join(created.id, created.token, kasias)).toEqual({ tripId: trip.id });
+  });
+
+  it('revokes an Invitation: its link stops working', async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const created = await invite(trip.id, ania.id, {
+      participant: existing(kasia),
+      email: newEmail('kasia'),
+    });
+    const before = (await pulled(trip.id, anias)).version;
+
+    expect(await invitations.revoke(trip.id, ania.id, created.id)).toEqual({ id: created.id });
+
+    expect(await invitations.open(created.id, created.token)).toBeNull();
+    expect(await invitations.list(trip.id, ania.id)).toEqual([]);
+    expect((await pulled(trip.id, anias)).version).toBeGreaterThan(before);
+    expect(await invitations.revoke(trip.id, ania.id, created.id)).toBeNull();
+  });
+
+  it("lets only an Admin replace, change or revoke an Invitation, and only of the Admin's Trip", async () => {
+    const { trip, anias, ania, kasia } = await croatia();
+    const email = newEmail('kasia');
+    const created = await invite(trip.id, ania.id, { participant: existing(kasia), email });
+    const ola = participant('Ola');
+    await push(trip.id, anias, participantChange(ola));
+    await join(db(), await newAccount(db(), 'Ola'), ola.id);
+    const { trip: tatry, ania: tatrysAdmin } = await croatia();
+
+    for (const [tripId, acting, refused] of [
+      [trip.id, ola.id, { refused: 'notAdmin' }],
+      [tatry.id, tatrysAdmin.id, null],
+    ] as const) {
+      expect(await invitations.replace(tripId, acting, created.id)).toEqual(refused);
+      expect(await invitations.changeEmail(tripId, acting, created.id, { email: null })).toEqual(
+        refused,
+      );
+      expect(await invitations.revoke(tripId, acting, created.id)).toEqual(refused);
+    }
+    expect(await invitations.open(created.id, created.token)).toMatchObject({ email });
+  });
+
   it("shows nothing for a wrong token, an id that isn't one, or a blocked Trip's Invitation", async () => {
     const { trip, ania, kasia } = await croatia();
     const email = newEmail('kasia');

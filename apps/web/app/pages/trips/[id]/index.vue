@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // The Expenses tab: the Trip's Expenses, each opening its detail page, and "+ Expense".
-// While there are none, a welcome offers Add Expense. Opened from a notification,
+// While there are none, a welcome offers Add Expense, and to Admins Invite under it (online
+// only: offline it is disabled, saying why); to anyone else nothing more. Opened from a notification,
 // `?highlight=<id>` marks the Expense it was about (#41), until the tab is opened again: the
 // address loses it at once, so a reload doesn't mark it again.
 definePageMeta({ scrollToTop: false });
 useKeptScroll();
 
 const { trip, you } = useOpenTrip();
+const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
+const online = useOnline();
 const route = useRoute();
 const router = useRouter();
 const highlight = ref<string | null>(null);
@@ -56,6 +59,21 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         size="xl"
         class="mt-8 px-6"
       />
+      <template v-if="admin">
+        <UButton
+          icon="i-lucide-send"
+          :label="$t('invite.action')"
+          :to="online ? `/trips/${trip.id}/invite` : undefined"
+          :disabled="!online"
+          :aria-describedby="online ? undefined : 'invite-offline'"
+          color="neutral"
+          variant="ghost"
+          class="mt-2"
+        />
+        <p v-if="!online" id="invite-offline" class="mt-2 text-sm text-muted">
+          {{ $t('invite.offline') }}
+        </p>
+      </template>
     </div>
 
     <!-- While the list is empty, the empty state offers the button instead. -->

@@ -11,3 +11,14 @@ export function invitationToken(event: RequestEvent): string {
   if (!token) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
   return token;
 }
+
+/**
+ * What an Admin's change to one of the Trip's Invitations answers, once made: refused with 403
+ * for an Account that isn't the Trip's Owner or an Admin, and with the one 404 for an Invitation
+ * the Trip doesn't have, whether it never had it or it died meanwhile.
+ */
+export function managed<T extends object>(result: T | { refused: 'notAdmin' } | null): T {
+  if (result === null) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if ('refused' in result) throw createError({ status: 403, statusText: 'Not an Admin' });
+  return result;
+}
