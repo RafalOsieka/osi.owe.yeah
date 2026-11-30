@@ -18,7 +18,7 @@ import {
   expenses as expenseRows,
   participants as participantRows,
 } from '../../../server/db/schema';
-import { createTripAdmins } from '../../../server/trip/admins';
+import { createTripAccounts } from '../../../server/trip/accounts';
 import { createTripMembers, type TripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
@@ -415,7 +415,7 @@ describeDb('Trip sync', () => {
 
   it('keeps the last write of the Trip details, with who changed them and when', async () => {
     const { trip, kasias, anias, kasia, ania } = await tripWithKasiaAndAnia();
-    await createTripAdmins(db()).makeAdmin(trip.id, kasia.id, ania.id);
+    await createTripAccounts(db()).makeAdmin(trip.id, kasia.id, ania.id);
 
     await push(trip.id, anias, tripChange({ name: 'Chorwacja', currency: 'PLN' }));
     await push(trip.id, kasias, tripChange({ name: 'Croatia', currency: 'PLN' }));
@@ -433,8 +433,8 @@ describeDb('Trip sync', () => {
     const marta = participant('Marta');
     await push(trip.id, kasias, participantChange(ola));
     // Queued on Ania's device while she was an Admin.
-    await createTripAdmins(db()).makeAdmin(trip.id, kasia.id, ania.id);
-    await createTripAdmins(db()).takeAdmin(trip.id, kasia.id, ania.id);
+    await createTripAccounts(db()).makeAdmin(trip.id, kasia.id, ania.id);
+    await createTripAccounts(db()).takeAdmin(trip.id, kasia.id, ania.id);
     const rename = tripChange({ name: 'Chorwacja', currency: 'EUR' });
     const removeOla = participantChange(ola, true);
     const addMarta = participantChange(marta);

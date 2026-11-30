@@ -96,6 +96,11 @@ export type Transport = {
    * on any other answer, such as a proxy's block or rate limit, as it does offline.
    */
   remind(tripId: string, request: ReminderRequest): Promise<Reminded>;
+  /**
+   * Takes the Account out of the Trip, as its Participant `you` there: it leaves. Rejects on
+   * any answer but done, e.g. offline, or for the Trip's Owner.
+   */
+  leave(tripId: string, you: string): Promise<void>;
 };
 
 /**
@@ -169,7 +174,8 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * holds its push subscriptions. Once the server refuses the session (`signedOut`), the device
  * keeps its Trips and outbox and changes keep queueing, but sync waits for the next run of the
  * app, after signing in again. A Trip the server says the Account is no longer in leaves the
- * device with its queued changes, and a Notice on My Trips says so (`readNotices`).
+ * device with its queued changes, and a Notice on My Trips says so (`readNotices`); one the
+ * Account leaves on this device (`TripHandle.leave`) leaves it with none.
  */
 export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
@@ -178,6 +184,9 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   // Why each Trip's last sync failed, until one gets through; reactive, for the Trip header.
   const failures = shallowReactive(new Map<string, SyncFailure>());
   const signedOut = ref(false);
+  // The Trips being left on this device, which sync no more: the server's 404 after leaving
+  // is no news to tell on My Trips.
+  const leaving = new Set<string>();
   const notifications = createNotifications(db, transport);
 
   async function entriesOf(tripId: string): Promise<OutboxEntry[]> {
@@ -231,6 +240,46 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       });
     });
     failures.delete(tripId);
+  }
+
+  /**
+   * Leaves a Trip (`TripHandle.leave`): sends its outbox first; then, unless changes are held
+   * and not to be discarded, the server takes the Account out of the Trip, and only then does
+   * the Trip leave this device, held changes included, with no Notice, as you know why.
+   */
+  async function leave(tripId: string, discardHeld: boolean): Promise<'left' | 'held'> {
+    await sync(tripId);
+    // Whether nothing but held changes, if any, waits: checked again once no sync runs.
+    const ready = async (): Promise<'ready' | 'held'> => {
+      if (signedOut.value) throw new SignedOutError();
+      const failure = failures.get(tripId);
+      if (failure === 'offline') throw new OfflineError();
+      if (failure) throw new Error(`Trip ${tripId} didn't sync`);
+      const entries = await entriesOf(tripId);
+      const held = heldEntries(entries).length;
+      if (entries.length > held) throw new Error(`Trip ${tripId} has changes to send`);
+      return held > 0 && !discardHeld ? 'held' : 'ready';
+    };
+    if ((await ready()) === 'held') return 'held';
+
+    leaving.add(tripId);
+    try {
+      // A sync that started meanwhile, so none pulls the Trip once it is left.
+      await running.get(tripId);
+      if ((await ready()) === 'held') return 'held';
+      const device = await db.trips.get(tripId);
+      // Gone meanwhile, as the Account is no longer in it: a Notice on My Trips says so.
+      if (!device) return 'left';
+      await transport.leave(tripId, device.you);
+      await db.transaction('rw', db.trips, db.outbox, async () => {
+        await db.outbox.where('tripId').equals(tripId).delete();
+        await db.trips.delete(tripId);
+      });
+    } finally {
+      leaving.delete(tripId);
+    }
+    failures.delete(tripId);
+    return 'left';
   }
 
   /**
@@ -609,6 +658,17 @@ export function createDevice(db: DeviceDb, transport: Transport) {
        */
       lastFailure: computed(() => failures.get(tripId) ?? null),
 
+      /**
+       * Leaves the Trip, online only: sends its outbox first; then the server takes the Account
+       * out of the Trip, keeping its Participant without an Account, and the Trip leaves this
+       * device with every change of it, and no Notice. Changes held (an Expense in Conflict, or
+       * with a rejected change) never send by themselves: while there are any, it resolves to
+       * `held` and stays, unless `discardHeld`, which drops them once the server took the
+       * Account out. Rejects when the outbox didn't get through or the server refused, e.g.
+       * offline or for the Owner; the Trip stays, held changes and all.
+       */
+      leave: ({ discardHeld = false } = {}): Promise<'left' | 'held'> => leave(tripId, discardHeld),
+
       /** Syncs the Trip now, e.g. on pull-to-refresh, as `sync` does. */
       sync: (): Promise<void> => sync(tripId),
 
@@ -661,7 +721,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   async function syncOnce(tripId: string): Promise<void> {
-    if (signedOut.value) return;
+    if (signedOut.value || leaving.has(tripId)) return;
     const device = await db.trips.get(tripId);
     if (!device) return;
     // An accepted change can free the next change of its Expense, so push until none is.
@@ -802,6 +862,19 @@ function cachedRates(cached: readonly RateEntry[], pulled: readonly RateEntry[])
   const key = ({ date, from, to }: RateEntry) => `${date} ${from} ${to}`;
   const brought = new Set(pulled.map(key));
   return [...cached.filter((entry) => !brought.has(key(entry))), ...pulled];
+}
+
+/**
+ * The outbox entries that wait on a held change: every change of an Expense whose first change
+ * is held (only the first can be), which doesn't send until someone deals with it.
+ */
+function heldEntries(entries: readonly OutboxEntry[]): OutboxEntry[] {
+  const held = new Set<string>();
+  return entries.filter(({ change, held: answer }) => {
+    if (change.kind !== 'expense') return false;
+    if (answer) held.add(change.expense.id);
+    return held.has(change.expense.id);
+  });
 }
 
 /** A queued change as the push sends it: an Expense change's base is known by now. */

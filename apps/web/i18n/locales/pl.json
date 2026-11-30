@@ -888,7 +888,7 @@
     "saveName": "Zapisz",
     "role": {
       "title": "W podróży",
-      "ownerYou": "Twoja rola: właściciel. Nikt nie może cię usunąć ani odebrać ci roli administratora.",
+      "ownerYou": "Twoja rola: właściciel. Nikt nie może cię usunąć ani odebrać ci roli administratora. Możesz przekazać podróż innej osobie.",
       "owner": "Rola osoby {name}: właściciel. Nikt nie może tej osoby usunąć ani odebrać jej roli administratora.",
       "adminYou": "Twoja rola: administrator. Zapraszasz osoby, usuwasz je, nadajesz rolę administratora i zmieniasz nazwę i walutę podróży.",
       "admin": "Rola osoby {name}: administrator. Zaprasza osoby, usuwa je, nadaje rolę administratora i zmienia nazwę i walutę podróży.",
@@ -917,6 +917,38 @@
         "done": "Nie masz już roli administratora"
       },
       "failed": "Nie udało się. Spróbuj ponownie."
+    },
+    "handOver": {
+      "title": "Przekaż rolę właściciela",
+      "help": "Nowy właściciel przejmuje podróż od razu, bez potwierdzania. Zachowujesz rolę administratora.",
+      "noOne": "Nikt inny nie ma jeszcze konta.",
+      "action": "Przekaż rolę właściciela osobie {name}",
+      "confirmTitle": "Przekazać rolę właściciela osobie {name}?",
+      "confirmHelp": "Zmiana działa od razu, a osoba {name} nie musi jej akceptować. Zachowujesz rolę administratora i możesz potem z niej zrezygnować albo opuścić podróż.",
+      "confirm": "Przekaż rolę właściciela",
+      "done": "Osoba {name} ma teraz rolę właściciela"
+    },
+    "removeAccount": {
+      "title": "Usunąć konto osoby {name} z podróży?",
+      "help": "Osoba {name} zostaje w podróży ze swoimi wydatkami i saldem, jako uczestnik bez konta. Podróż zniknie z jej urządzeń. Może wrócić przez nowe zaproszenie.",
+      "confirm": "Usuń",
+      "done": "Usunięto konto osoby {name} z podróży"
+    },
+    "leave": {
+      "action": "Opuść podróż",
+      "title": "Opuścić podróż {trip}?",
+      "help": "Zostajesz w podróży jako {name}, ze swoimi wydatkami i saldem, ale bez konta. Podróż zniknie z tego telefonu i twoich innych urządzeń. Powrót wymaga nowego zaproszenia od administratora.",
+      "owner": "Masz rolę właściciela. Najpierw przekaż ją komuś innemu, potem możesz opuścić podróż.",
+      "onlyAccount": "Tylko ty masz konto w tej podróży, więc nie możesz jej opuścić.",
+      "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
+      "sending": "Wysyłanie twoich zmian…",
+      "heldTitle": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
+      "heldHelp": "Konfliktów i zmian odrzuconych przez serwer nie da się wysłać w tej postaci. Rozwiąż je albo je odrzuć i opuść podróż.",
+      "conflict": "Konflikt",
+      "rejected": "Serwer nie przyjął zmiany",
+      "resolve": "Rozwiąż",
+      "discardAndLeave": "Odrzuć i opuść",
+      "done": "Nie jesteś już w podróży {trip}"
     },
     "invitation": {
       "title": "Zaproszenie",

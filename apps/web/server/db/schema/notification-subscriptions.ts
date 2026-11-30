@@ -6,9 +6,9 @@ import { trips } from './trips';
  * A session's subscription to Notifications in one Trip (#41): one per session per Trip,
  * replaced when its device registers it again, and deleted when it turns notifications off,
  * forgets the Trip, the push service says the endpoint is gone, its keys can't encrypt a
- * message, or the session ends. It is the session's Account's, so it reaches whichever
- * Participant that Account is in the Trip. One browser has one endpoint, so its Trips share
- * it.
+ * message, the session ends, or its Account leaves the Trip or is removed from it. It is the
+ * session's Account's, so it reaches whichever Participant that Account is in the Trip. One
+ * browser has one endpoint, so its Trips share it.
  */
 export const notificationSubscriptions = pgTable(
   'notification_subscriptions',

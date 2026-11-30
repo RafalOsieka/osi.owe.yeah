@@ -888,7 +888,7 @@
     "saveName": "Save",
     "role": {
       "title": "In the Trip",
-      "ownerYou": "You're the Owner: no one can remove you or take Admin away.",
+      "ownerYou": "You're the Owner: no one can remove you or take Admin away. You can hand the Trip over.",
       "owner": "{name} is the Owner: no one can remove them or take Admin away.",
       "adminYou": "You're an Admin: you invite people, remove them, make Admins, and change the Trip name and Trip currency.",
       "admin": "{name} is an Admin: invites people, removes them, makes Admins, and changes the Trip name and Trip currency.",
@@ -917,6 +917,38 @@
         "done": "You're no longer an Admin"
       },
       "failed": "That didn't work. Try again."
+    },
+    "handOver": {
+      "title": "Hand over ownership",
+      "help": "The new Owner takes over at once, with no accept step. You stay an Admin.",
+      "noOne": "No one else has an Account yet.",
+      "action": "Make {name} the Owner",
+      "confirmTitle": "Make {name} the Owner?",
+      "confirmHelp": "It takes effect at once, and {name} doesn't have to accept. You stay an Admin, and can then step down or leave.",
+      "confirm": "Hand over ownership",
+      "done": "{name} is the Owner now"
+    },
+    "removeAccount": {
+      "title": "Remove {name}'s Account?",
+      "help": "{name} stays in the Trip with their Expenses and Balance, as a Participant without an Account. The Trip leaves their devices. They can come back with a new Invitation.",
+      "confirm": "Remove",
+      "done": "{name}'s Account was removed from the Trip"
+    },
+    "leave": {
+      "action": "Leave Trip",
+      "title": "Leave {trip}?",
+      "help": "You stay in the Trip as {name}, with your Expenses and Balance, but without your Account. The Trip leaves this phone and your other devices. Coming back takes a new Invitation from an Admin.",
+      "owner": "You're the Owner. Hand over ownership to someone first, then you can leave.",
+      "onlyAccount": "You're the only one with an Account in this Trip, so you can't leave it.",
+      "sendsFirst": "{count} change on this phone is sent first. | {count} changes on this phone are sent first.",
+      "sending": "Sending your changes…",
+      "heldTitle": "{count} change needs your attention | {count} changes need your attention",
+      "heldHelp": "Conflicts and changes the server rejected can't be sent as they are. Resolve them, or discard them and leave.",
+      "conflict": "Conflict",
+      "rejected": "Rejected",
+      "resolve": "Resolve",
+      "discardAndLeave": "Discard and leave",
+      "done": "You left {trip}"
     },
     "invitation": {
       "title": "Invitation",

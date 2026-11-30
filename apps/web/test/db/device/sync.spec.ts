@@ -19,7 +19,7 @@ import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
-import { createTripAdmins } from '../../../server/trip/admins';
+import { createTripAccounts } from '../../../server/trip/accounts';
 import { createInvitations } from '../../../server/trip/invitations';
 import { createTripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
@@ -100,7 +100,15 @@ describeDb('the device, syncing with the real Trip sync', () => {
       async notifyAffected() {},
     });
     const members = createTripMembers(db());
-    server = { accounts: createAccounts(db()), members, sync, store, rates, subscriptions };
+    server = {
+      accounts: createAccounts(db()),
+      members,
+      tripAccounts: createTripAccounts(db()),
+      sync,
+      store,
+      rates,
+      subscriptions,
+    };
   });
 
   /**
@@ -192,7 +200,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
   /** Kasia, the Trip's Owner, makes `as` an Admin (`role`) or takes it away (`null`). */
   async function adminOf(trip: TripWithParticipants, as: Participant, role: 'admin' | null) {
     const [kasia] = trip.participants;
-    const admins = createTripAdmins(db());
+    const admins = createTripAccounts(db());
     const changed = role
       ? await admins.makeAdmin(trip.id, kasia!.id, as.id)
       : await admins.takeAdmin(trip.id, kasia!.id, as.id);
@@ -1266,5 +1274,96 @@ describeDb('the device, syncing with the real Trip sync', () => {
       { version: 1, title: 'Lidl Rovinj', deleted: false },
     ]);
     expect((await onServer(trip, account)).participants).toContainEqual(marek);
+  });
+
+  it('leaves a Trip once its queued changes are sent, with no Notice, while its other devices get one', async () => {
+    const { trip, kasia, ania, account } = await setUp();
+    const anias = await joined(trip, ania);
+    const laptop = newDevice((await signedInAgain(db(), anias.account)).session);
+    expect(await laptop.device.fetchTrip(trip.id)).toBe('fetched');
+    // Offline, Ania's phone saves an Expense, and then leaves once back online.
+    anias.connection.offline = true;
+    const lidl = plainExpense(ania, [kasia, ania]);
+    await anias.croatia.saveExpense(lidl, null);
+    anias.connection.offline = false;
+
+    expect(await anias.croatia.leave()).toBe('left');
+
+    expect(await anias.device.readAll()).toEqual([]);
+    expect(await anias.device.unsynced()).toBe(0);
+    expect(await anias.device.readNotices()).toEqual([]);
+    // The Expense went first, and Ania stays, without an Account.
+    const left = await onServer(trip, account);
+    expect(left.expenses).toMatchObject([{ id: lidl.id, mainPayerId: ania.id }]);
+    expect(left.participants).toContainEqual(ania);
+    expect(left.accounts).toEqual([{ participantId: kasia.id, role: 'owner' }]);
+
+    await laptop.device.trip(trip.id).sync();
+    expect(await laptop.device.read(trip.id)).toBeUndefined();
+    expect(await laptop.device.readNotices()).toMatchObject([
+      { kind: 'noLongerInTrip', tripName: 'Croatia 2026', unsaved: 0 },
+    ]);
+  });
+
+  it('leaves no sooner than its held changes are resolved or discarded, sending the rest first', async () => {
+    const { device, croatia, trip, kasia, ania, account } = await setUp();
+    const anias = await joined(trip, ania);
+    const lidl = plainExpense(kasia, [kasia, ania]);
+    await croatia.saveExpense(lidl, null);
+    await croatia.sync();
+    await anias.croatia.sync();
+    const [seen] = (await anias.device.read(trip.id))!.trip!.expenses;
+    // Kasia makes Lidl Rovinj "Spar" while Ania's phone, offline, makes it "Konzum" and adds
+    // Marek: a Conflict once it syncs.
+    const [kasiasLidl] = (await device.read(trip.id))!.trip!.expenses;
+    await croatia.saveExpense({ ...lidl, title: 'Spar' }, kasiasLidl!);
+    await croatia.sync();
+    anias.connection.offline = true;
+    await anias.croatia.saveExpense({ ...lidl, title: 'Konzum' }, seen!);
+    const marek = participant('Marek');
+    await anias.croatia.addParticipant(marek);
+    anias.connection.offline = false;
+
+    expect(await anias.croatia.leave()).toBe('held');
+
+    expect(await anias.device.read(trip.id)).toMatchObject({
+      unsynced: 1,
+      trip: { expenses: [{ title: 'Konzum', unsynced: { status: 'conflict' } }] },
+    });
+    expect((await onServer(trip, account)).participants).toContainEqual(marek);
+    expect(await server.members.open(trip.id, anias.account)).not.toBeNull();
+
+    // Discarding goes with leaving: offline, it keeps the Conflict.
+    anias.connection.offline = true;
+    await expect(anias.croatia.leave({ discardHeld: true })).rejects.toThrow(OfflineError);
+    expect(await anias.device.read(trip.id)).toMatchObject({ unsynced: 1 });
+    anias.connection.offline = false;
+
+    expect(await anias.croatia.leave({ discardHeld: true })).toBe('left');
+
+    expect(await anias.device.readAll()).toEqual([]);
+    expect(await anias.device.readNotices()).toEqual([]);
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ title: 'Spar' }]);
+    expect(await server.members.open(trip.id, anias.account)).toBeNull();
+  });
+
+  it('keeps a Trip it could not leave: offline, or as its Owner', async () => {
+    const { device, croatia, trip, kasia, ania, account } = await setUp();
+    const anias = await joined(trip, ania);
+    anias.connection.offline = true;
+    await anias.croatia.addParticipant(participant('Marek'));
+
+    await expect(anias.croatia.leave()).rejects.toThrow(OfflineError);
+    expect(await anias.device.read(trip.id)).toMatchObject({ unsynced: 1 });
+    expect(await server.members.open(trip.id, anias.account)).not.toBeNull();
+
+    // Kasia, the Owner, hands the Trip over first.
+    await expect(croatia.leave()).rejects.toThrow();
+    expect(await device.read(trip.id)).toMatchObject({ you: kasia, unsynced: 0 });
+    expect(await device.readNotices()).toEqual([]);
+    expect((await onServer(trip, account)).accounts).toContainEqual({
+      participantId: kasia.id,
+      role: 'owner',
+    });
   });
 });

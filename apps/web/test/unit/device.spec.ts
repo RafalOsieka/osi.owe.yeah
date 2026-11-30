@@ -17,6 +17,7 @@ const unreachable: Transport = {
   unsubscribe: noSignal,
   reminderStatus: noSignal,
   remind: noSignal,
+  leave: noSignal,
 };
 
 const kasia = participant('Kasia');
