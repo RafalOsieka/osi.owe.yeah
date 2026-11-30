@@ -678,6 +678,7 @@
     "removalRefusedBy": "{name} wasn't removed: {title} includes them now.",
     "participantHasAccount": "{name} wasn't removed: they have an Account now.",
     "removalNotAdmin": "{name} wasn't removed: you're no longer an Admin.",
+    "removedMeanwhile": "Your change to {name} wasn't saved: an Admin removed them from the Trip meanwhile.",
     "notAdmin": {
       "name": "Your change to the Trip name wasn't saved: you're no longer an Admin.",
       "currency": "Your change to the Trip currency wasn't saved: you're no longer an Admin.",

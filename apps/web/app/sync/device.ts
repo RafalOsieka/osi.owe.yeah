@@ -1211,7 +1211,8 @@ function noticesFor(
     return [{ kind: 'participantHasAccount', participant: change.participant }];
   }
   if (change.kind === 'participant' && result.problems.includes('notAdmin')) {
-    return [{ kind: 'removalNotAdmin', participant: change.participant }];
+    const kind = change.removed ? 'removalNotAdmin' : 'removedMeanwhile';
+    return [{ kind, participant: change.participant }];
   }
   if (change.kind === 'trip' && result.problems.includes('notAdmin')) {
     const name = change.trip.name !== details?.name;

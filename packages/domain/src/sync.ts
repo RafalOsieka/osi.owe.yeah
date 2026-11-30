@@ -67,7 +67,7 @@ export const tripChangeSchema = z.object({
 /**
  * A Participant added, renamed, removed or brought back, last-write-wins (ADR 0002); never a
  * Conflict. Removing is soft, only an Admin's, and refused while an Expense references the
- * Participant.
+ * Participant. Only an Admin brings one back this way.
  */
 export const participantChangeSchema = z.object({
   ...changeMeta,
@@ -155,12 +155,12 @@ export type PushEnvelope = z.infer<typeof pushEnvelopeSchema>;
  * Why the server refused a change outright: a Trip rule (`expenseProblems`), an id another
  * Trip uses, an edit of an Expense the server does not have, removing a Participant an
  * Expense references or one that has an Account by now (`participantHasAccount`), a change of
- * the Trip details or a removal by an Account that isn't an Admin (`notAdmin`, e.g. no longer
- * one when its queued change arrives), a new Trip currency once the Trip has a Repayment
- * (`tripCurrencyLocked`), a change it can't read
- * (`malformed`, not `syncChangeSchema`), or a Participant change or Expense change that would
- * make the Trip's live Participants more than `PARTICIPANT_LIMIT`, by adding one or bringing
- * removed ones back, or a new Expense past `EXPENSE_LIMIT`.
+ * the Trip details, a removal or a Participant change bringing a removed one back by an
+ * Account that isn't an Admin (`notAdmin`, e.g. no longer one when its queued change
+ * arrives), a new Trip currency once the Trip has a Repayment (`tripCurrencyLocked`), a change
+ * it can't read (`malformed`, not `syncChangeSchema`), or a Participant change or Expense
+ * change that would make the Trip's live Participants more than `PARTICIPANT_LIMIT`, by adding
+ * one or bringing removed ones back, or a new Expense past `EXPENSE_LIMIT`.
  */
 export const pushProblemSchema = z.enum([
   ...expenseProblemSchema.options,

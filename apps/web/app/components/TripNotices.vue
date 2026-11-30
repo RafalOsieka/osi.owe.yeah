@@ -59,7 +59,8 @@ const shown = computed(() =>
     if (
       notice.kind === 'tooManyParticipants' ||
       notice.kind === 'participantHasAccount' ||
-      notice.kind === 'removalNotAdmin'
+      notice.kind === 'removalNotAdmin' ||
+      notice.kind === 'removedMeanwhile'
     ) {
       const { id, participant } = notice;
       const keypath = `notices.${notice.kind}`;

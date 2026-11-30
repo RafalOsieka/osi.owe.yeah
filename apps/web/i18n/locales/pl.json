@@ -678,6 +678,7 @@
     "removalRefusedBy": "Uczestnik {name} nie został usunięty: obejmuje go teraz wydatek {title}.",
     "participantHasAccount": "Uczestnik {name} nie został usunięty: ma teraz konto.",
     "removalNotAdmin": "Uczestnik {name} nie został usunięty: nie masz już roli administratora.",
+    "removedMeanwhile": "Twoja zmiana uczestnika {name} nie została zapisana: w międzyczasie administrator usunął tego uczestnika z podróży.",
     "notAdmin": {
       "name": "Twoja zmiana nazwy podróży nie została zapisana: nie masz już roli administratora.",
       "currency": "Twoja zmiana waluty podróży nie została zapisana: nie masz już roli administratora.",
