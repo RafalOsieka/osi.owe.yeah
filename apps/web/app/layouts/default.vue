@@ -5,7 +5,8 @@ import type { DropdownMenuItem } from '@nuxt/ui';
 // large heading (or the app's name, e.g. on a first visit), and a "⋯" menu holding the color
 // mode. An optional `#action` floats at the bottom right; the page's last element can sit at the
 // bottom (`mt-auto`), just above the action or the safe area. The page fills what the header
-// (and a test environment's banner) leave of the screen, so that bottom stays on screen.
+// (and a test environment's banner) leave of the screen, so that bottom stays on screen. While
+// the session is expired, a strip under the header says sync waits (`ExpiredSessionStrip`).
 const { title = null } = defineProps<{
   /** The page's heading, shown large in the header instead of the app's name. */
   title?: string | null;
@@ -71,6 +72,7 @@ const menu = computed<DropdownMenuItem[]>(() => [
         />
       </UDropdownMenu>
     </div>
+    <ExpiredSessionStrip />
   </header>
   <main
     class="flex flex-1 flex-col px-4 pt-2"

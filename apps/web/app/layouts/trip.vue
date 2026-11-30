@@ -4,20 +4,28 @@
 // was pulled may be stale: a cloud with an amber dot; its popover points at it, spans the
 // content column and says whether the connection or the server holds sync up), what sync has
 // to tell (`TripNotices`) above the tab, the tab bar at the bottom and an optional `#action`
-// floating just above it. Pulling a tab down syncs the Trip. Only for pages under
-// `pages/trips/[id].vue`, which provides the open Trip.
+// floating just above it. Pulling a tab down syncs the Trip. While the session is expired
+// (#317 B-14), the sync status is an amber cloud with an alert, its popover says the device's
+// changes wait for signing in again, and a strip under the header says so too. Only for pages
+// under `pages/trips/[id].vue`, which provides the open Trip.
 const { trip, you, unsynced, lastFailure, sync } = useOpenTrip();
+const { expired, waiting, sheetOpen } = useExpiredSession();
 const { t } = useI18n();
 const back = useBack();
 const { pulled, ready, refreshing } = usePullToRefresh(sync);
 const syncOpen = ref(false);
 const serverFailed = computed(() => lastFailure.value === 'server');
-const needsSync = computed(() => unsynced.value > 0 || serverFailed.value);
-const syncStatus = computed(() =>
-  unsynced.value === 0 && serverFailed.value
+const needsSync = computed(() => expired.value || unsynced.value > 0 || serverFailed.value);
+const syncStatus = computed(() => {
+  if (expired.value) return t('expired.status');
+  return unsynced.value === 0 && serverFailed.value
     ? t('sync.serverFailed')
-    : t('sync.unsynced', unsynced.value),
-);
+    : t('sync.unsynced', unsynced.value);
+});
+const syncIcon = computed(() => {
+  if (expired.value) return 'i-lucide-cloud-alert';
+  return needsSync.value ? 'i-lucide-cloud' : 'i-lucide-cloud-check';
+});
 
 const tabs = computed(() => {
   const base = `/trips/${trip.value.id}`;
@@ -64,8 +72,9 @@ const tabs = computed(() => {
       >
         <span class="relative">
           <UIcon
-            :name="needsSync ? 'i-lucide-cloud' : 'i-lucide-cloud-check'"
-            class="block size-5 text-muted"
+            :name="syncIcon"
+            class="block size-5"
+            :class="expired ? 'text-warning' : 'text-muted'"
           />
           <span
             v-if="needsSync"
@@ -79,19 +88,29 @@ const tabs = computed(() => {
     <div v-if="syncOpen" id="sync-status" class="flex gap-3 border-t border-default px-4 py-3">
       <span class="relative mt-0.5 shrink-0">
         <UIcon
-          :name="needsSync ? 'i-lucide-cloud' : 'i-lucide-cloud-check'"
+          :name="syncIcon"
           class="block size-5"
-          :class="needsSync ? 'text-muted' : 'text-success'"
+          :class="expired ? 'text-warning' : needsSync ? 'text-muted' : 'text-success'"
         />
         <span v-if="needsSync" class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-warning" />
       </span>
       <div>
         <p class="font-semibold text-highlighted">{{ syncStatus }}</p>
-        <p v-if="needsSync" class="mt-0.5 text-sm text-muted">
+        <template v-if="expired">
+          <p class="mt-0.5 text-sm text-muted">{{ $t('expired.statusHelp', waiting) }}</p>
+          <UButton
+            :label="$t('expired.signInAgain')"
+            icon="i-lucide-log-in"
+            class="mt-2.5"
+            @click="sheetOpen = true"
+          />
+        </template>
+        <p v-else-if="needsSync" class="mt-0.5 text-sm text-muted">
           {{ serverFailed ? $t('sync.serverFailedHelp') : $t('sync.unsyncedHelp') }}
         </p>
       </div>
     </div>
+    <ExpiredSessionStrip />
   </header>
   <div
     v-if="pulled > 0 || refreshing"

@@ -461,6 +461,15 @@
     "releaseToRefresh": "Puść, aby zsynchronizować",
     "conflictShown": "Poniżej twoja zmiana, jeszcze niezsynchronizowana."
   },
+  "expired": {
+    "strip": "Brak synchronizacji | Brak synchronizacji · czekające zmiany: 1 | Brak synchronizacji · czekające zmiany: {count}",
+    "signInAgain": "Wejdź ponownie",
+    "status": "Brak synchronizacji: trzeba wejść ponownie",
+    "statusHelp": "Wejdź ponownie, aby zsynchronizować. | Twoja zmiana zostaje na tym telefonie. Wejdź ponownie, aby ją zsynchronizować. | Twoje zmiany zostają na tym telefonie (czekające: {count}). Wejdź ponownie, aby je zsynchronizować.",
+    "sheetTitle": "Wejdź ponownie, aby synchronizować",
+    "sheetBody": "Użyj tego samego konta co poprzednio. | Użyj tego samego konta co poprzednio. Twoja niewysłana zmiana zostaje na tym telefonie i wyśle się, gdy wrócisz. | Użyj tego samego konta co poprzednio. Twoje niewysłane zmiany (czekające: {count}) zostają na tym telefonie i wyślą się, gdy wrócisz.",
+    "notNow": "Nie teraz"
+  },
   "conflict": {
     "title": "Konflikt",
     "help": "Ty i ktoś inny zmieniliście ten wydatek przed synchronizacją. Wybierz, którą zmianę zachować; różnice są podświetlone.",

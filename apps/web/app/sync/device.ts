@@ -23,7 +23,7 @@ import {
   type TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { v7 as uuidv7 } from 'uuid';
-import { computed, shallowReactive } from 'vue';
+import { computed, readonly, ref, shallowReactive } from 'vue';
 import {
   NOTIFICATIONS_OFF,
   type AcceptedVersion,
@@ -56,11 +56,22 @@ export class OfflineError extends Error {
 }
 
 /**
+ * A sync API call the server refused for want of a live session (a 401): it expired, or the
+ * device lost it. Signing in again with the same Account brings it back.
+ */
+export class SignedOutError extends Error {
+  constructor() {
+    super('The server refused the session');
+  }
+}
+
+/**
  * How the device reaches the sync API, as the signed-in Account: the session is the
  * transport's to carry (ADR 0007), so no call takes a credential. Every call rejects when no
- * answer comes back (e.g. no signal), `push` and `pull` with an `OfflineError`, and with
- * another error for an answer they can't take, such as a 5xx, or a refused session; `pull`
- * answers `notInTrip` when the Account is in no such Trip.
+ * answer comes back (e.g. no signal), `push` and `pull` with an `OfflineError`; `push` and
+ * `pull` reject with a `SignedOutError` when the server refuses the session, and every call
+ * with another error for an answer it can't take, such as a 5xx; `pull` answers `notInTrip`
+ * when the Account is in no such Trip.
  */
 export type Transport = {
   push(tripId: string, request: PushRequest): Promise<PushResponse>;
@@ -150,7 +161,9 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * order and pulls the Trip. Changes of a Trip go through its handle, `trip(tripId)`. Reads go
  * through `read` and `readAll`: what a screen shows, the outbox on top of the pulled Trip.
  * The device reaches the server through `transport`, as the signed-in Account, whose session
- * holds its push subscriptions.
+ * holds its push subscriptions. Once the server refuses the session (`signedOut`), the device
+ * keeps its Trips and outbox and changes keep queueing, but sync waits for the next run of the
+ * app, after signing in again.
  */
 export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
@@ -158,6 +171,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   const again = new Set<string>();
   // Why each Trip's last sync failed, until one gets through; reactive, for the Trip header.
   const failures = shallowReactive(new Map<string, SyncFailure>());
+  const signedOut = ref(false);
   const notifications = createNotifications(db, transport);
 
   async function entriesOf(tripId: string): Promise<OutboxEntry[]> {
@@ -242,10 +256,14 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   /**
    * Brings a Trip this device doesn't have yet from the server, e.g. one whose address was
    * opened: pulls it and keeps it on the device. Answers `notInTrip` when the signed-in Account
-   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal).
+   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal) or
+   * refuses the session, which makes the device `signedOut`.
    */
   async function fetchTrip(tripId: string): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
-    const pulled = await transport.pull(tripId).catch(() => null);
+    const pulled = await transport.pull(tripId).catch((error) => {
+      if (error instanceof SignedOutError) signedOut.value = true;
+      return null;
+    });
     if (pulled === null) return 'unreachable';
     if (pulled === 'notInTrip' || !pulled.trip) return 'notInTrip';
     const { trip: serverTrip, rates, you } = pulled;
@@ -558,7 +576,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
       /**
        * Why the Trip's last sync failed on this device, kept in memory only: `null` until one
-       * fails, and again once one gets through.
+       * fails, and again once one gets through. A refused session is the device's `signedOut`.
        */
       lastFailure: computed(() => failures.get(tripId) ?? null),
 
@@ -570,7 +588,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   /**
    * Pushes the Trip's outbox and pulls the Trip, or joins the sync of it running already. A
    * change needs no call: it syncs by itself. Never rejects: whatever doesn't get through
-   * waits for the next sync.
+   * waits for the next sync. Does nothing once the device is `signedOut`.
    */
   function sync(tripId: string): Promise<void> {
     return running.get(tripId) ?? start(tripId);
@@ -583,7 +601,10 @@ export function createDevice(db: DeviceDb, transport: Transport) {
         again.delete(tripId);
         await syncOnce(tripId).then(
           () => failures.delete(tripId),
-          (error) => failures.set(tripId, error instanceof OfflineError ? 'offline' : 'server'),
+          (error) => {
+            if (error instanceof SignedOutError) signedOut.value = true;
+            else failures.set(tripId, error instanceof OfflineError ? 'offline' : 'server');
+          },
         );
       } while (again.has(tripId));
       // Right after the last check, so a change made from now on starts a sync of its own.
@@ -601,6 +622,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   async function syncOnce(tripId: string): Promise<void> {
+    if (signedOut.value) return;
     const device = await db.trips.get(tripId);
     if (!device) return;
     // An accepted change can free the next change of its Expense, so push until none is.
@@ -697,8 +719,15 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   return {
+    /**
+     * Whether the server refused the device's session, expired or lost, in this run of the app:
+     * sync waits, while the Trips, the outbox and editing stay as they are.
+     */
+    signedOut: readonly(signedOut),
     read,
     readAll,
+    /** How many changes on this device, in every Trip, the server has not accepted yet. */
+    unsynced: (): Promise<number> => db.outbox.count(),
     createTrip,
     fetchTrip,
     renewSubscription,
