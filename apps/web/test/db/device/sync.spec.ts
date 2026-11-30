@@ -1532,7 +1532,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     connection.offline = true;
     const lidl = plainExpense(kasia, [kasia, ania]);
     await croatia.saveExpense(lidl, null);
-    connection.offline = false;
+    await croatia.sync();
 
     // Tomek signs in on the phone, which opens the app again with his session.
     const tomek = await signedInAccount(db(), 'Tomek');
@@ -1563,6 +1563,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(await reopened.readAccount()).toMatchObject({ id: account });
 
     // Kasia signs in again, and the change she made sends.
+    connection.offline = false;
     connection.session = (await signedInAgain(db(), account)).session;
     const kasiasAgain = createDevice(deviceDb, connection);
     await kasiasAgain.trip(trip.id).sync();
