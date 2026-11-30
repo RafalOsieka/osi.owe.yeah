@@ -22,6 +22,10 @@ Specs and issues live in GitHub Issues (`RafalOsieka/osi.owe.yeah`), via the `gh
 
 Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
+### Dependency updates
+
+Dependencies move in a deliberate agent session, not through bot PRs: Vite+ moves with `vp migrate`, holds live in `update.ignoreDeps`, and toolchain steps are the user's. See `docs/agents/dependency-updates.md`.
+
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`. UI work also follows `docs/design/principles.md`.

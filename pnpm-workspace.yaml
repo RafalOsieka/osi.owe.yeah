@@ -11,6 +11,18 @@ allowBuilds:
 
 update:
   githubActions: true
+  # Packages `vp update -r --latest` leaves alone. See docs/agents/dependency-updates.md.
+  ignoreDeps:
+    # Vite+ pins vite, vitest and coverage together: they move only with `vp migrate`.
+    - vite-plus
+    - vite
+    - vitest
+    - '@vitest/*'
+    - '@voidzero-dev/*'
+    # Matches the oxlint bundled in vite-plus (`vp toolchain oxlint`); moved by hand with it.
+    - eslint-plugin-oxlint
+    # @typescript-eslint/parser supports TypeScript <6.1 only. Drop once it supports 7.
+    - typescript
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
