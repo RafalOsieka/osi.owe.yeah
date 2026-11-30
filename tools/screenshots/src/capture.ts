@@ -99,9 +99,14 @@ const SCREENS = {
     'My Trips on iPhone Safari: the dismissible nudge to add the app to the Home Screen above the Trips.',
     'light',
   ],
-  'a11-app-menu': [
-    'App menu',
-    'The ⋯ menu of My Trips open: the color mode (System, Light, Dark).',
+  'a11-account': [
+    'Your Account',
+    "The page the avatar on My Trips opens: the Account's initial, name, email and provider, Appearance (the color mode) and Sign out.",
+    'both',
+  ],
+  'a11-sign-out': [
+    'Sign out',
+    'Signing out asked first: the phone forgets the Trips and their Notifications, which stay in the Account.',
     'light',
   ],
   'a12-expenses': [
@@ -883,9 +888,12 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await link(/Croatia 2026/).waitFor();
   await link(/Tatry weekend/).waitFor();
   await snap('a09-my-trips');
-  await button('More').click();
-  await page.getByRole('menu').waitFor();
-  await snap('a11-app-menu');
+  await link('Your Account').click();
+  await page.getByText('Your name and email come from there.').waitFor();
+  await snap('a11-account');
+  await button('Sign out').click();
+  await page.getByRole('dialog', { name: 'Sign out?' }).waitFor();
+  await snap('a11-sign-out');
   await page.keyboard.press('Escape');
 
   // The Expenses tab and its header.

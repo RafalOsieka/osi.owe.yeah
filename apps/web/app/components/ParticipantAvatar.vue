@@ -20,7 +20,7 @@ const {
 const colorOf = useAvatarColor();
 const tint = computed(() => color ?? colorOf(participant.id));
 
-const initial = computed(() => Array.from(participant.name)[0]?.toLocaleUpperCase() ?? '');
+const initial = computed(() => initialOf(participant.name));
 </script>
 
 <template>

@@ -532,7 +532,35 @@
     "statusHelp": "Wejdź ponownie, aby zsynchronizować. | Twoja zmiana zostaje na tym telefonie. Wejdź ponownie, aby ją zsynchronizować. | Twoje zmiany zostają na tym telefonie (czekające: {count}). Wejdź ponownie, aby je zsynchronizować.",
     "sheetTitle": "Wejdź ponownie, aby synchronizować",
     "sheetBody": "Użyj tego samego konta co poprzednio. | Użyj tego samego konta co poprzednio. Twoja niewysłana zmiana zostaje na tym telefonie i wyśle się, gdy wrócisz. | Użyj tego samego konta co poprzednio. Twoje niewysłane zmiany (czekające: {count}) zostają na tym telefonie i wyślą się, gdy wrócisz.",
-    "notNow": "Nie teraz"
+    "notNow": "Nie teraz",
+    "sheetBodyAs": "Użyj tego samego konta co poprzednio ({email}). | Użyj tego samego konta co poprzednio ({email}). Twoja niewysłana zmiana zostaje na tym telefonie i wyśle się, gdy wrócisz. | Użyj tego samego konta co poprzednio ({email}). Twoje niewysłane zmiany (czekające: {count}) zostają na tym telefonie i wyślą się, gdy wrócisz."
+  },
+  "account": {
+    "title": "Twoje konto",
+    "openExpired": "Twoje konto, brak synchronizacji",
+    "signedInWith": "Wchodzisz przez {provider}. Stamtąd pochodzą twoje imię i adres e-mail.",
+    "appearance": "Wygląd",
+    "signOut": {
+      "action": "Wyjdź z konta",
+      "help": "Wyjście z konta wysyła to, co czeka na synchronizację, a potem ten telefon zapomina twoje podróże.",
+      "title": "Wyjść z konta?",
+      "body": "Ten telefon zapomni twoje podróże i przestanie dostawać ich powiadomienia. Zostają na twoim koncie: wejdź ponownie, aby je odzyskać.",
+      "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
+      "sending": "Wychodzenie z konta… | Wysyłanie zmiany… | Wysyłanie zmian ({count})…",
+      "offline": "Do wyjścia z konta potrzebne jest połączenie. | Do wyjścia z konta potrzebne jest połączenie: zmiana z tego telefonu nie została jeszcze wysłana. | Do wyjścia z konta potrzebne jest połączenie: zmiany z tego telefonu nie zostały jeszcze wysłane ({count}).",
+      "heldTitle": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
+      "heldHelp": "Konfliktów i zmian odrzuconych przez serwer nie da się wysłać w tej postaci. Rozwiąż je albo je odrzuć i wyjdź z konta.",
+      "heldItem": "{trip} · {status}",
+      "resolve": "Rozwiąż",
+      "discardAndSignOut": "Odrzuć i wyjdź",
+      "done": "Gotowe: ten telefon nie ma już twoich podróży.",
+      "failed": "Nie udało się wyjść z konta. Spróbuj ponownie."
+    }
+  },
+  "otherAccount": {
+    "title": "Usunąć niewysłane zmiany?",
+    "body": "Na tym telefonie jest niewysłana zmiana konta {previous}. Wejście jako {next} ją usunie. Po anulowaniu nastąpi wyjście z konta, a zmiana zaczeka, aż {previous} wejdzie ponownie. | Na tym telefonie są niewysłane zmiany konta {previous} ({count}). Wejście jako {next} je usunie. Po anulowaniu nastąpi wyjście z konta, a zmiany zaczekają, aż {previous} wejdzie ponownie.",
+    "delete": "Usuń i kontynuuj"
   },
   "conflict": {
     "title": "Konflikt",

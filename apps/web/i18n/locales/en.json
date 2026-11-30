@@ -532,7 +532,35 @@
     "statusHelp": "Sign in again to sync. | Your change stays on this phone. Sign in again to sync. | Your {count} changes stay on this phone. Sign in again to sync.",
     "sheetTitle": "Sign in again to sync",
     "sheetBody": "Use the account you signed in with before. | Use the account you signed in with before. Your unsent change stays on this phone and sends once you're back. | Use the account you signed in with before. Your {count} unsent changes stay on this phone and send once you're back.",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "sheetBodyAs": "Use the account you signed in with before ({email}). | Use the account you signed in with before ({email}). Your unsent change stays on this phone and sends once you're back. | Use the account you signed in with before ({email}). Your {count} unsent changes stay on this phone and send once you're back."
+  },
+  "account": {
+    "title": "Your Account",
+    "openExpired": "Your Account, not syncing",
+    "signedInWith": "Signed in with {provider}. Your name and email come from there.",
+    "appearance": "Appearance",
+    "signOut": {
+      "action": "Sign out",
+      "help": "Signing out sends what's left to sync, then this phone forgets your Trips.",
+      "title": "Sign out?",
+      "body": "This phone forgets your Trips and stops getting their Notifications. They stay in your Account: sign in again to get them back.",
+      "sendsFirst": "{count} change on this phone is sent first. | {count} changes on this phone are sent first.",
+      "sending": "Signing out… | Sending {count} change… | Sending {count} changes…",
+      "offline": "Signing out needs a connection. | Signing out needs a connection: {count} change on this phone hasn't been sent yet. | Signing out needs a connection: {count} changes on this phone haven't been sent yet.",
+      "heldTitle": "{count} change needs your attention | {count} changes need your attention",
+      "heldHelp": "Conflicts and changes the server rejected can't be sent as they are. Resolve them, or discard them and sign out.",
+      "heldItem": "{trip} · {status}",
+      "resolve": "Resolve",
+      "discardAndSignOut": "Discard and sign out",
+      "done": "You signed out. This phone no longer holds your Trips.",
+      "failed": "Couldn't sign out. Try again."
+    }
+  },
+  "otherAccount": {
+    "title": "Delete the unsent changes?",
+    "body": "This phone has {count} unsent change by {previous}. Signing in as {next} deletes it. Cancel signs out, and it waits for {previous} to sign in again. | This phone has {count} unsent changes by {previous}. Signing in as {next} deletes them. Cancel signs out, and they wait for {previous} to sign in again.",
+    "delete": "Delete and continue"
   },
   "conflict": {
     "title": "Conflict",

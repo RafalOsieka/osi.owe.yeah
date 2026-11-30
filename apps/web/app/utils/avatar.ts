@@ -19,6 +19,11 @@ export const AVATAR_COLORS = [
 
 export type AvatarColor = (typeof AVATAR_COLORS)[number];
 
+/** The first character of a name, uppercased, as an avatar or a tile shows it. */
+export function initialOf(name: string): string {
+  return Array.from(name)[0]?.toLocaleUpperCase() ?? '';
+}
+
 /**
  * The avatar color picked from an id alone, so every device shows the same one: for a
  * Participant the Trip doesn't know, or one shown outside a Trip. The whole id is hashed: ids

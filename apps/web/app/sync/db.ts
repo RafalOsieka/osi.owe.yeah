@@ -5,6 +5,7 @@ import {
   tripChangeSchema,
   type ChangeResult,
   type Currency,
+  type MeResponse,
   type Participant,
   type ParticipantChange,
   type RateEntry,
@@ -53,6 +54,13 @@ export type DeviceNotice = {
   tripName: string;
   unsaved: number;
 };
+
+/**
+ * The Account whose data the device holds, as the server last said it (`/api/me`): for the
+ * Account page offline, the Sign in again sheet's email, and the check for a different Account
+ * signing in. A device holds one Account's data at a time.
+ */
+export type DeviceAccount = MeResponse;
 
 /** The browser's push subscription: where the server sends to, and the keys it encrypts with. */
 export type BrowserSubscription = SubscriptionRequest;
@@ -164,6 +172,8 @@ export class DeviceDb extends Dexie {
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   /** The Notices on My Trips, oldest first by their UUIDv7 ids. */
   notices!: EntityTable<DeviceNotice, 'id'>;
+  /** The Account whose data the device holds: one row at most. */
+  account!: EntityTable<DeviceAccount, 'id'>;
 
   constructor(name = 'owe-yeah') {
     super(name);

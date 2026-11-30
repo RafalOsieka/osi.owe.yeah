@@ -1563,11 +1563,19 @@ exports[`the wire contract > changes only together with a decision about the syn
         "name": {
           "type": "string",
         },
+        "provider": {
+          "enum": [
+            "google",
+            "microsoft",
+          ],
+          "type": "string",
+        },
       },
       "required": [
         "id",
         "name",
         "email",
+        "provider",
       ],
       "type": "object",
     },

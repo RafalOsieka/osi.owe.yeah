@@ -1466,4 +1466,143 @@ describeDb('the device, syncing with the real Trip sync', () => {
       role: 'owner',
     });
   });
+
+  it('signs out once its queued changes are sent, forgetting its Trips, Notices and Account, as its session ends with its subscriptions', async () => {
+    const { device, croatia, connection, trip, kasia, ania, account, session } = await setUp();
+    await croatia.turnOnNotifications(browserSubscription);
+    await croatia.sync();
+    expect(await subscriptions.ofTrip(trip.id)).toHaveLength(1);
+    // A Trip the operator blocked leaves a Notice on My Trips.
+    const { tatry } = await tatryOf(device);
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, tatry.id));
+    await device.trip(tatry.id).sync();
+    expect(await device.readNotices()).toHaveLength(1);
+    expect(await device.readAccount()).toMatchObject({
+      id: account,
+      name: 'Kasia',
+      provider: 'google',
+    });
+    // Offline, an Expense waits, and signing out with it.
+    connection.offline = true;
+    const lidl = plainExpense(kasia, [kasia, ania]);
+    await croatia.saveExpense(lidl, null);
+    await expect(device.signOut()).rejects.toThrow(OfflineError);
+    expect(await device.read(trip.id)).toMatchObject({ unsynced: 1 });
+    expect(await server.accounts.session(session)).not.toBeNull();
+    connection.offline = false;
+
+    expect(await device.signOut()).toBe('signedOut');
+
+    expect(await device.readAll()).toEqual([]);
+    expect(await device.unsynced()).toBe(0);
+    expect(await device.readNotices()).toEqual([]);
+    expect(await device.readAccount()).toBeNull();
+    expect(await server.accounts.session(session)).toBeNull();
+    expect(await subscriptions.ofTrip(trip.id)).toEqual([]);
+    // The Expense went first, and the Trip stays in the Account.
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ id: lidl.id }]);
+  });
+
+  it('signs out no sooner than its held changes are resolved or discarded, sending the rest first', async () => {
+    const { device, croatia, connection, trip, account, session } = await inConflict();
+    const marek = participant('Marek');
+    connection.offline = true;
+    await croatia.addParticipant(marek);
+    connection.offline = false;
+
+    expect(await device.signOut()).toBe('held');
+
+    expect(await device.read(trip.id)).toMatchObject({
+      unsynced: 1,
+      trip: { expenses: [{ title: 'Konzum', unsynced: { status: 'conflict' } }] },
+    });
+    expect((await onServer(trip, account)).participants).toContainEqual(marek);
+    expect(await server.accounts.session(session)).not.toBeNull();
+
+    expect(await device.signOut({ discardHeld: true })).toBe('signedOut');
+
+    expect(await device.readAll()).toEqual([]);
+    expect(await device.unsynced()).toBe(0);
+    expect(await server.accounts.session(session)).toBeNull();
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ title: 'Spar' }]);
+  });
+
+  it('asks before another Account signing in deletes the unsent changes of the one before, and Cancel keeps them for it', async () => {
+    const { deviceDb, croatia, connection, trip, kasia, ania, account } = await setUp();
+    connection.offline = true;
+    const lidl = plainExpense(kasia, [kasia, ania]);
+    await croatia.saveExpense(lidl, null);
+    connection.offline = false;
+
+    // Tomek signs in on the phone, which opens the app again with his session.
+    const tomek = await signedInAccount(db(), 'Tomek');
+    const tomeks = new Connection(server, tomek.session);
+    const reopened = createDevice(deviceDb, tomeks);
+    expect(await reopened.checkAccount()).toEqual({
+      status: 'otherAccount',
+      account: expect.objectContaining({ id: tomek.accountId, name: 'Tomek' }),
+    });
+    expect(reopened.otherAccount.value).toMatchObject({
+      previous: { id: account, name: 'Kasia' },
+      next: { id: tomek.accountId, name: 'Tomek' },
+      unsent: 1,
+    });
+
+    // Nothing syncs while it asks: no change goes as Tomek, and no Trip leaves the phone.
+    await reopened.trip(trip.id).sync();
+    await reopened.refreshTrips();
+    expect({ pushes: tomeks.pushes, pulls: tomeks.pulls }).toEqual({ pushes: [], pulls: [] });
+    expect(await reopened.read(trip.id)).toMatchObject({ unsynced: 1 });
+    expect(await reopened.readNotices()).toEqual([]);
+
+    await reopened.keepPreviousAccount();
+
+    expect(reopened.otherAccount.value).toBeNull();
+    expect(reopened.signedOut.value).toBe(true);
+    expect(await server.accounts.session(tomek.session)).toBeNull();
+    expect(await reopened.readAccount()).toMatchObject({ id: account });
+
+    // Kasia signs in again, and the change she made sends.
+    connection.session = (await signedInAgain(db(), account)).session;
+    const kasiasAgain = createDevice(deviceDb, connection);
+    await kasiasAgain.trip(trip.id).sync();
+    expect(await kasiasAgain.unsynced()).toBe(0);
+    expect((await onServer(trip, account)).expenses).toMatchObject([{ id: lidl.id }]);
+  });
+
+  it("deletes another Account's unsent changes once the Account signing in says to, and brings its own Trips", async () => {
+    const { deviceDb, croatia, connection, trip, kasia, ania, account } = await setUp();
+    connection.offline = true;
+    await croatia.saveExpense(plainExpense(kasia, [kasia, ania]), null);
+    const tomek = await signedInAccount(db(), 'Tomek');
+    const { tatry } = await tatryOf(newDevice(tomek.session).device);
+
+    const tomeks = new Connection(server, tomek.session);
+    const reopened = createDevice(deviceDb, tomeks);
+    expect(await reopened.checkAccount()).toMatchObject({ status: 'otherAccount' });
+
+    await reopened.continueAsOtherAccount();
+    await reopened.refreshTrips();
+
+    expect(reopened.otherAccount.value).toBeNull();
+    expect(await reopened.readAll()).toMatchObject([{ id: tatry.id, unsynced: 0 }]);
+    expect(await reopened.readNotices()).toEqual([]);
+    expect(await reopened.readAccount()).toMatchObject({ id: tomek.accountId, name: 'Tomek' });
+    expect((await onServer(trip, account)).expenses).toEqual([]);
+  });
+
+  it('clears the Trips of another Account without asking when none of its changes is unsent', async () => {
+    const { deviceDb, trip } = await setUp();
+    const tomek = await signedInAccount(db(), 'Tomek');
+    const { tatry } = await tatryOf(newDevice(tomek.session).device);
+
+    const reopened = createDevice(deviceDb, new Connection(server, tomek.session));
+    await reopened.refreshTrips();
+
+    expect(reopened.otherAccount.value).toBeNull();
+    expect(await reopened.read(trip.id)).toBeUndefined();
+    expect(await reopened.readAll()).toMatchObject([{ id: tatry.id }]);
+    expect(await reopened.readNotices()).toEqual([]);
+    expect(await reopened.readAccount()).toMatchObject({ id: tomek.accountId });
+  });
 });

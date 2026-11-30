@@ -15,7 +15,7 @@ const FACES = 4;
 const cards = computed(() =>
   device.invitations.value.map((invitation) => ({
     invitation,
-    initial: Array.from(invitation.trip.name)[0]?.toLocaleUpperCase() ?? '',
+    initial: initialOf(invitation.trip.name),
     faces: invitation.participants.slice(0, FACES),
     more: Math.max(0, invitation.participants.length - FACES),
     // Tinted as in the Trip, as far as its live Participants tell.

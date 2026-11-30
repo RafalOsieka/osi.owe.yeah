@@ -120,10 +120,17 @@ export function createAccounts(db: Database) {
       return { id, accountId, expiresAt, slid: true };
     },
 
-    /** The Account as its owner sees it, or `null` when it is gone. */
-    async account(id: string): Promise<{ id: string; email: string; name: string } | null> {
+    /** The Account as its owner sees it, with its issuer, or `null` when it is gone. */
+    async account(
+      id: string,
+    ): Promise<{ id: string; email: string; name: string; issuer: string } | null> {
       const [found] = await db
-        .select({ id: accounts.id, email: accounts.email, name: accounts.name })
+        .select({
+          id: accounts.id,
+          email: accounts.email,
+          name: accounts.name,
+          issuer: accounts.issuer,
+        })
         .from(accounts)
         .where(eq(accounts.id, id));
       return found ?? null;

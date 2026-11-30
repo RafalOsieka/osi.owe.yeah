@@ -32,6 +32,7 @@ import {
   NOTIFICATIONS_OFF,
   type AcceptedVersion,
   type BrowserSubscription,
+  type DeviceAccount,
   type DeviceDb,
   type DeviceNotice,
   type DeviceNotifications,
@@ -116,7 +117,31 @@ export type Transport = {
    * any answer but done, e.g. offline, or for the Trip's Owner.
    */
   leave(tripId: string, you: string): Promise<void>;
+  /**
+   * The Account the session is, as `/api/me` gives it. Rejects like `pull`: with an
+   * `OfflineError` or a `SignedOutError`.
+   */
+  me(): Promise<DeviceAccount>;
+  /** Ends the session, and with it its push subscriptions. Rejects when that isn't done, e.g. offline. */
+  signOut(): Promise<void>;
 };
+
+/**
+ * A different Account signed in over the changes the device holds unsent for the Account whose
+ * data it holds (`previous`): sync waits until the person says what to do with them.
+ */
+export type OtherAccount = { previous: DeviceAccount; next: DeviceAccount; unsent: number };
+
+/**
+ * How the session's Account checked out against the one whose data the device holds
+ * (`Device.checkAccount`): `signedIn` as that Account, or as another over nothing unsent, whose
+ * data the device then cleared; `otherAccount` while asking about another's unsent changes;
+ * `signedOut` as the server refused the session; `unreachable` with no answer it could take.
+ */
+export type AccountCheck =
+  | { status: 'signedIn' | 'otherAccount'; account: DeviceAccount }
+  | 'signedOut'
+  | 'unreachable';
 
 /**
  * How the server answered a Reminder: sent, or refused, as it doesn't suggest that
@@ -192,7 +217,9 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * the server for the Account's Trips, brings those new to it and pulls those that changed. A
  * Trip the server says the Account is no longer in leaves the device with its queued changes,
  * and a Notice on My Trips says so (`readNotices`); one the Account leaves on this device
- * (`TripHandle.leave`) leaves it with none, as leaving is the only way to drop a Trip.
+ * (`TripHandle.leave`) leaves it with none, as leaving is the only way to drop a Trip. The
+ * device holds one Account's data at a time (`readAccount`): sync first checks the session's
+ * Account against it (`checkAccount`), and signing out (`signOut`) forgets it all.
  */
 export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
@@ -212,6 +239,12 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   const answeredInvitations = new Set<string>();
   // The refresh of My Trips running, which a second ask joins.
   let refreshing: Promise<void> | null = null;
+  // The check of the session's Account, once per run of the app, which every sync waits for:
+  // the session's Account, and whether sync may go on as it (`confirmAccount`).
+  let accountCheck: Promise<{ account: DeviceAccount; confirmed: boolean }> | null = null;
+  const otherAccount = shallowRef<OtherAccount | null>(null);
+  // Whether the device is signing out, or signed out in this run of the app: nothing syncs.
+  let signingOut = false;
 
   async function entriesOf(tripId: string): Promise<OutboxEntry[]> {
     return db.outbox.where('tripId').equals(tripId).sortBy('seq');
@@ -245,6 +278,144 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       );
       return Promise.all(trips.map(async (stored) => viewOf(stored, await entriesOf(stored.id))));
     });
+  }
+
+  /**
+   * Checks the session's Account against the one whose data the device holds, once per run of
+   * the app; every sync waits for it, and a second ask joins the first. Sync goes on as the
+   * same Account, whose copy is refreshed; as the first one on the device; or as another Account
+   * over nothing unsent, whose Trips, Notices and copy the device first clears without asking.
+   * Over another Account's unsent changes, sync waits and the device asks what to do with them
+   * (`otherAccount`). Rejects like `transport.me`, refused session included (`signedOut`), and
+   * asks again the next time.
+   */
+  function confirmAccount(): Promise<{ account: DeviceAccount; confirmed: boolean }> {
+    accountCheck ??= checkAccountOnce().catch((error) => {
+      accountCheck = null;
+      if (error instanceof SignedOutError) signedOut.value = true;
+      throw error;
+    });
+    return accountCheck;
+  }
+
+  async function checkAccountOnce(): Promise<{ account: DeviceAccount; confirmed: boolean }> {
+    const account = await transport.me();
+    const tables = [db.account, db.trips, db.outbox, db.notices];
+    const confirmed = await db.transaction('rw', tables, async () => {
+      const previous = await db.account.toCollection().first();
+      const unsent = await db.outbox.count();
+      if (previous && previous.id !== account.id && unsent > 0) {
+        otherAccount.value = { previous, next: account, unsent };
+        return false;
+      }
+      await keepAccount(account);
+      return true;
+    });
+    return { account, confirmed };
+  }
+
+  /**
+   * Makes `account` the one whose data the device holds: its copy refreshed, or, for another
+   * Account, everything the device held of the one before forgotten.
+   */
+  async function keepAccount(account: DeviceAccount): Promise<void> {
+    await db.transaction('rw', [db.account, db.trips, db.outbox, db.notices], async () => {
+      const previous = await db.account.toCollection().first();
+      if (previous && previous.id !== account.id) await forgetAccount();
+      await db.account.clear();
+      await db.account.add(account);
+    });
+  }
+
+  /** Forgets the Account's data on the device: its Trips, outbox, Notices and its copy. */
+  async function forgetAccount(): Promise<void> {
+    await db.transaction('rw', [db.account, db.trips, db.outbox, db.notices], async () => {
+      await Promise.all([db.trips.clear(), db.outbox.clear(), db.notices.clear()]);
+      await db.account.clear();
+    });
+    failures.clear();
+  }
+
+  /**
+   * Checks the session's Account against the one whose data the device holds, as sync does
+   * before it runs first (`confirmAccount`), and joins that check: for the app as it opens.
+   */
+  async function checkAccount(): Promise<AccountCheck> {
+    try {
+      const { account, confirmed } = await confirmAccount();
+      return { status: confirmed ? 'signedIn' : 'otherAccount', account };
+    } catch (error) {
+      return error instanceof SignedOutError ? 'signedOut' : 'unreachable';
+    }
+  }
+
+  /**
+   * Answers the device's question about another Account's unsent changes (`otherAccount`) with
+   * Delete and continue: everything the device held of the Account before is forgotten, unsent
+   * changes included, and sync goes on as the Account signed in now, bringing its Trips.
+   */
+  async function continueAsOtherAccount(): Promise<void> {
+    const asked = otherAccount.value;
+    if (!asked) return;
+    await keepAccount(asked.next);
+    accountCheck = Promise.resolve({ account: asked.next, confirmed: true });
+    otherAccount.value = null;
+    void refreshTrips();
+  }
+
+  /**
+   * Answers the device's question about another Account's unsent changes (`otherAccount`) with
+   * Cancel: the Account signed in now is signed out again, and the device keeps everything
+   * for the Account before, its changes waiting as for an expired session (`signedOut`) until
+   * it signs in again. Should the server not end the session, e.g. offline, the device asks
+   * again the next time the app opens.
+   */
+  async function keepPreviousAccount(): Promise<void> {
+    if (!otherAccount.value) return;
+    otherAccount.value = null;
+    signedOut.value = true;
+    await transport.signOut().catch(() => {});
+  }
+
+  /**
+   * Signs out (`Device.signOut`): sends every Trip's outbox first; then, unless changes are held
+   * and not to be discarded, the server ends the session, and only then does the device forget
+   * the Account.
+   */
+  async function signOut(discardHeld: boolean): Promise<'signedOut' | 'held'> {
+    const withChanges = new Set((await db.outbox.toArray()).map(({ tripId }) => tripId));
+    await Promise.all([...withChanges].map((tripId) => sync(tripId)));
+    // Whether nothing but held changes, if any, waits: checked again once no sync runs.
+    const ready = async (): Promise<'ready' | 'held'> => {
+      if (signedOut.value || otherAccount.value) throw new SignedOutError();
+      for (const tripId of withChanges) {
+        const failure = failures.get(tripId);
+        if (failure === 'offline') throw new OfflineError();
+        if (failure) throw new Error(`Trip ${tripId} didn't sync`);
+      }
+      const entries = await db.outbox.orderBy('seq').toArray();
+      const held = heldEntries(entries).length;
+      if (entries.length > held) throw new Error('This device has changes to send');
+      return held > 0 && !discardHeld ? 'held' : 'ready';
+    };
+    if ((await ready()) === 'held') return 'held';
+
+    signingOut = true;
+    try {
+      // Syncs started meanwhile, so none brings a Trip back once the device forgot it.
+      await Promise.all([...running.values(), refreshing]);
+      if ((await ready()) === 'held') {
+        signingOut = false;
+        return 'held';
+      }
+      await transport.signOut();
+    } catch (error) {
+      signingOut = false;
+      throw error;
+    }
+    await forgetAccount();
+    invitations.value = [];
+    return 'signedOut';
   }
 
   /**
@@ -288,7 +459,9 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   async function refreshOnce(): Promise<void> {
-    if (signedOut.value) return;
+    if (signedOut.value || signingOut) return;
+    const { confirmed } = await confirmAccount().catch(() => ({ confirmed: false }));
+    if (!confirmed) return;
     const listed = await transport.myTrips().catch((error) => {
       if (error instanceof SignedOutError) signedOut.value = true;
       return null;
@@ -356,7 +529,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     await sync(tripId);
     // Whether nothing but held changes, if any, waits: checked again once no sync runs.
     const ready = async (): Promise<'ready' | 'held'> => {
-      if (signedOut.value) throw new SignedOutError();
+      if (signedOut.value || otherAccount.value) throw new SignedOutError();
       const failure = failures.get(tripId);
       if (failure === 'offline') throw new OfflineError();
       if (failure) throw new Error(`Trip ${tripId} didn't sync`);
@@ -447,6 +620,9 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     tripId: string,
     { opened = true } = {},
   ): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
+    if (signingOut) return 'unreachable';
+    const { confirmed } = await confirmAccount().catch(() => ({ confirmed: false }));
+    if (!confirmed) return 'unreachable';
     const pulled = await transport.pull(tripId).catch((error) => {
       if (error instanceof SignedOutError) signedOut.value = true;
       return null;
@@ -815,7 +991,8 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   async function syncOnce(tripId: string): Promise<void> {
-    if (signedOut.value || leaving.has(tripId)) return;
+    if (signedOut.value || signingOut || leaving.has(tripId)) return;
+    if (!(await confirmAccount()).confirmed) return;
     const device = await db.trips.get(tripId);
     if (!device) return;
     // An accepted change can free the next change of its Expense, so push until none is.
@@ -932,6 +1109,30 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     async dismissNotice(noticeId: string): Promise<void> {
       await db.notices.delete(noticeId);
     },
+    /** The Account whose data the device holds, as last confirmed; `null` with none. */
+    readAccount: async (): Promise<DeviceAccount | null> =>
+      (await db.account.toCollection().first()) ?? null,
+    checkAccount,
+    /**
+     * A different Account that signed in over the unsent changes of the one whose data the
+     * device holds, while sync waits for the answer: `continueAsOtherAccount` (Delete and
+     * continue) or `keepPreviousAccount` (Cancel). `null` otherwise.
+     */
+    otherAccount: computed(() => otherAccount.value),
+    continueAsOtherAccount,
+    keepPreviousAccount,
+    /**
+     * Signs the Account out of the device, online only: sends every Trip's outbox first; then
+     * the server ends the session, and with it the device's push subscriptions, and only then
+     * does the device forget the Account: its Trips, outbox, Notices and its copy of the
+     * Account. Nothing syncs after that in this run of the app; signing in again starts a new
+     * one. Changes held (an Expense in Conflict, or with a rejected change) never send by
+     * themselves: while there are any, it resolves to `held` and keeps everything, unless
+     * `discardHeld`, which drops them once the server ended the session. Rejects when the
+     * outbox didn't get through or the server refused, e.g. offline or with an expired
+     * session; the device then keeps everything.
+     */
+    signOut: ({ discardHeld = false } = {}): Promise<'signedOut' | 'held'> => signOut(discardHeld),
     createTrip,
     fetchTrip,
     renewSubscription,

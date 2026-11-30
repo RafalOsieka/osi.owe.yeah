@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Signing in again after the session expired (#317 B-15): a sheet with a button per provider,
 // each returning to the page shown now, where the device's waiting changes send by themselves.
-// It names the account to use without its email until the device keeps its Account. Offline,
+// It names the account to use by the email of the Account whose data the device holds. Offline,
 // the buttons are disabled under a note saying why, as on the sign-in screen; a sign-in the rate
 // limiter stopped opens the sheet again under a note saying so.
 const { waiting, sheetOpen } = useExpiredSession();
+const device = useDevice();
+const account = useLiveQuery(() => device.readAccount());
 const { providers, refusal } = useSignIn();
 const online = useOnline();
 const rateLimited = computed(() => refusal.value?.refused === 'rateLimited');
@@ -15,7 +17,11 @@ watch(rateLimited, (limited) => limited && (sheetOpen.value = true), { immediate
   <UDrawer
     v-model:open="sheetOpen"
     :title="$t('expired.sheetTitle')"
-    :description="$t('expired.sheetBody', waiting)"
+    :description="
+      account
+        ? $t('expired.sheetBodyAs', { email: account.email, count: waiting }, waiting)
+        : $t('expired.sheetBody', waiting)
+    "
     :ui="{ footer: 'pb-2' }"
   >
     <template #body>
