@@ -46,7 +46,7 @@ export function createTripAccounts(db: Database) {
         .from(participants)
         .where(eq(participants.tripId, tripId));
       const actingPerson = people.find(({ id }) => id === acting);
-      // Only an Account acts on its own: leaving, or stepping down.
+      // An Account acting on itself needs no Admin: leaving, or stepping down.
       if (participantId !== acting && !actingPerson?.role) return { refused: 'notAdmin' } as const;
       const account = people.find(({ id }) => id === participantId);
       if (!account?.accountId) return null;

@@ -160,6 +160,18 @@ test('leaving lists a change the server rejected first, and leaves once it is di
     .click();
   const held = kasia.getByRole('dialog', { name: '1 change needs your attention' });
   await expect(held).toContainText(/Taxi\s*Rejected/);
+
+  // Resolve opens the Expense, where the change can be fixed or discarded.
+  await held.getByRole('button', { name: 'Resolve' }).click();
+  await expect(kasia.getByRole('heading', { name: 'Taxi' })).toBeVisible();
+  await expect(kasia.getByRole('main')).toContainText('Edit it to fix it, or discard your change.');
+
+  await kasia.goto(kasiasPage);
+  await kasia.getByRole('button', { name: 'Leave Trip' }).click();
+  await kasia
+    .getByRole('dialog', { name: 'Leave Brač 2026?' })
+    .getByRole('button', { name: 'Leave Trip' })
+    .click();
   await held.getByRole('button', { name: 'Discard and leave' }).click();
   await expect(kasia).toHaveURL('/');
   await expect(kasia.getByRole('main')).not.toContainText('Brač 2026');

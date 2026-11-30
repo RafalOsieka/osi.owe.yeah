@@ -1333,6 +1333,12 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect((await onServer(trip, account)).participants).toContainEqual(marek);
     expect(await server.members.open(trip.id, anias.account)).not.toBeNull();
 
+    // Discarding goes with leaving: offline, it keeps the Conflict.
+    anias.connection.offline = true;
+    await expect(anias.croatia.leave({ discardHeld: true })).rejects.toThrow(OfflineError);
+    expect(await anias.device.read(trip.id)).toMatchObject({ unsynced: 1 });
+    anias.connection.offline = false;
+
     expect(await anias.croatia.leave({ discardHeld: true })).toBe('left');
 
     expect(await anias.device.readAll()).toEqual([]);

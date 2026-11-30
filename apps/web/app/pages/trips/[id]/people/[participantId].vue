@@ -15,7 +15,7 @@ import type { FormError } from '@nuxt/ui';
 // offline it says the details need a connection instead. For someone with an Account, In the
 // Trip (#315 B-06) says what their role means, with Make Admin or Remove Admin for Admins, and
 // on your own page Step down as Admin (B-07), unless you're the Owner; the Owner also gets Make
-// … the Owner there, and on their own page a Hand over ownership list of the other Accounts.
+// Kasia the Owner there, and on their own page a Hand over ownership list of the other Accounts.
 // Each asks first with a plain confirmation, and offline is disabled, saying it needs a
 // connection. Last, on its own, Remove from Trip for Admins: for someone without an Account it
 // queues offline too and is refused while an Expense references them; for an Account other
@@ -100,11 +100,7 @@ async function changeRole(): Promise<void> {
 }
 
 // Whether you're the Trip's Owner, who hands it over, and the other Accounts it can go to.
-const owner = computed(
-  () =>
-    trip.value.accounts.find(({ participantId }) => participantId === you.value?.id)?.role ===
-    'owner',
-);
+const owner = computed(() => isOwner(trip.value.accounts, you.value?.id));
 const otherAccounts = computed(() =>
   peopleOf(trip.value).withAccount.filter(({ participant }) => participant.id !== you.value?.id),
 );
@@ -740,6 +736,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
               block
               size="xl"
               :label="$t('people.leave.discardAndLeave')"
+              :disabled="!online"
               @click="confirmLeave(true)"
             />
           </template>

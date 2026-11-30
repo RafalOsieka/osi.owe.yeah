@@ -8,6 +8,13 @@ export function isAdmin(accounts: readonly TripAccount[], participantId: string 
   return accounts.some((account) => account.participantId === participantId && account.role);
 }
 
+/** Whether the Participant `participantId` is the Owner of the Trip whose Accounts are `accounts`. */
+export function isOwner(accounts: readonly TripAccount[], participantId: string | undefined) {
+  return accounts.some(
+    (account) => account.participantId === participantId && account.role === 'owner',
+  );
+}
+
 /** Where a role puts its Account on the People page: the Owner, then Admins, then the rest. */
 const RANK = { owner: 0, admin: 1, none: 2 } satisfies Record<Role | 'none', number>;
 

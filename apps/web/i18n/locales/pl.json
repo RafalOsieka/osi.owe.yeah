@@ -945,7 +945,7 @@
       "heldTitle": "Zmiana wymaga twojej uwagi | Zmiany wymagające twojej uwagi: {count}",
       "heldHelp": "Konfliktów i zmian odrzuconych przez serwer nie da się wysłać w tej postaci. Rozwiąż je albo je odrzuć i opuść podróż.",
       "conflict": "Konflikt",
-      "rejected": "Odrzucona zmiana",
+      "rejected": "Serwer nie przyjął zmiany",
       "resolve": "Rozwiąż",
       "discardAndLeave": "Odrzuć i opuść",
       "done": "Nie jesteś już w podróży {trip}"

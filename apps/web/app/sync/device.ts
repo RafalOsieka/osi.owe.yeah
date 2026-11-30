@@ -243,32 +243,33 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   }
 
   /**
-   * Leaves a Trip (`TripHandle.leave`): sends its outbox first, unless changes are held, then
-   * the server takes the Account out of the Trip, and the Trip leaves this device with no
-   * Notice, as you know why.
+   * Leaves a Trip (`TripHandle.leave`): sends its outbox first; then, unless changes are held
+   * and not to be discarded, the server takes the Account out of the Trip, and only then does
+   * the Trip leave this device, held changes included, with no Notice, as you know why.
    */
   async function leave(tripId: string, discardHeld: boolean): Promise<'left' | 'held'> {
-    if (discardHeld) {
-      await db.transaction('rw', db.outbox, async () => {
-        await db.outbox.bulkDelete(heldEntries(await entriesOf(tripId)).map(({ seq }) => seq));
-      });
-    }
     await sync(tripId);
-    if (signedOut.value) throw new SignedOutError();
-    const failure = failures.get(tripId);
-    if (failure === 'offline') throw new OfflineError();
-    if (failure) throw new Error(`Trip ${tripId} didn't sync`);
-    const device = await db.trips.get(tripId);
-    // Gone meanwhile, as the Account is no longer in it: a Notice on My Trips says so.
-    if (!device) return 'left';
-    const entries = await entriesOf(tripId);
-    if (heldEntries(entries).length > 0) return 'held';
-    if (entries.length > 0) throw new Error(`Trip ${tripId} has changes to send`);
+    // Whether nothing but held changes, if any, waits: checked again once no sync runs.
+    const ready = async (): Promise<'ready' | 'held'> => {
+      if (signedOut.value) throw new SignedOutError();
+      const failure = failures.get(tripId);
+      if (failure === 'offline') throw new OfflineError();
+      if (failure) throw new Error(`Trip ${tripId} didn't sync`);
+      const entries = await entriesOf(tripId);
+      const held = heldEntries(entries).length;
+      if (entries.length > held) throw new Error(`Trip ${tripId} has changes to send`);
+      return held > 0 && !discardHeld ? 'held' : 'ready';
+    };
+    if ((await ready()) === 'held') return 'held';
 
     leaving.add(tripId);
     try {
       // A sync that started meanwhile, so none pulls the Trip once it is left.
       await running.get(tripId);
+      if ((await ready()) === 'held') return 'held';
+      const device = await db.trips.get(tripId);
+      // Gone meanwhile, as the Account is no longer in it: a Notice on My Trips says so.
+      if (!device) return 'left';
       await transport.leave(tripId, device.you);
       await db.transaction('rw', db.trips, db.outbox, async () => {
         await db.outbox.where('tripId').equals(tripId).delete();
@@ -662,8 +663,9 @@ export function createDevice(db: DeviceDb, transport: Transport) {
        * out of the Trip, keeping its Participant without an Account, and the Trip leaves this
        * device with every change of it, and no Notice. Changes held (an Expense in Conflict, or
        * with a rejected change) never send by themselves: while there are any, it resolves to
-       * `held` and stays, unless `discardHeld` drops them first. Rejects when the outbox didn't
-       * get through or the server refused, e.g. offline or for the Owner; the Trip stays.
+       * `held` and stays, unless `discardHeld`, which drops them once the server took the
+       * Account out. Rejects when the outbox didn't get through or the server refused, e.g.
+       * offline or for the Owner; the Trip stays, held changes and all.
        */
       leave: ({ discardHeld = false } = {}): Promise<'left' | 'held'> => leave(tripId, discardHeld),
 

@@ -57,10 +57,11 @@ export type Server = {
  * `SignedOutError`, and one about a Trip the Account isn't in as the 404 is. While `offline`
  * nothing gets through; a lost response reaches the server, but its answer never comes back.
  * Calls outside the sync protocol reach the server module behind them too (rate lookups, push
- * subscriptions, leaving), or are stubs until they get a module of their own: Reminders. While `failing`, the server answers pushes and pulls with an error instead;
- * while `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate
- * does. The sync schema version is the HTTP adapter's check; an in-process device is always
- * built from the same code as the server.
+ * subscriptions, leaving), or are stubs until they get a module of their own: Reminders. While
+ * `failing`, the server answers pushes and pulls with an error instead; while
+ * `refusingNewTrips`, it refuses a push that would create a Trip, as the creation gate does.
+ * The sync schema version is the HTTP adapter's check; an in-process device is always built
+ * from the same code as the server.
  */
 export class Connection implements Transport {
   offline = false;
