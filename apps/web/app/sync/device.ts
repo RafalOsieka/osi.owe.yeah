@@ -29,6 +29,7 @@ import {
   type AcceptedVersion,
   type BrowserSubscription,
   type DeviceDb,
+  type DeviceNotice,
   type DeviceNotifications,
   type DeviceTrip,
   type ExpenseBase,
@@ -70,11 +71,11 @@ export class SignedOutError extends Error {
  * transport's to carry (ADR 0007), so no call takes a credential. Every call rejects when no
  * answer comes back (e.g. no signal), `push` and `pull` with an `OfflineError`; `push` and
  * `pull` reject with a `SignedOutError` when the server refuses the session, and every call
- * with another error for an answer it can't take, such as a 5xx; `pull` answers `notInTrip`
- * when the Account is in no such Trip.
+ * with another error for an answer it can't take, such as a 5xx; `push` and `pull` answer
+ * `notInTrip` when the Account is in no such Trip.
  */
 export type Transport = {
-  push(tripId: string, request: PushRequest): Promise<PushResponse>;
+  push(tripId: string, request: PushRequest): Promise<PushResponse | 'notInTrip'>;
   pull(tripId: string, since?: number): Promise<PullResponse | 'notInTrip'>;
   /** The automatic rate of `from` in the Trip currency on a local `date`, ahead of the pull. */
   lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup>;
@@ -152,6 +153,9 @@ type NewChange = {
 /** A Notice about to be kept, before it gets its id. */
 type NewNotice = Notice extends infer N ? (N extends Notice ? Omit<N, 'id'> : never) : never;
 
+/** How a push round went (`pushRound`). */
+type PushRound = 'accepted' | 'none' | 'notInTrip';
+
 /** An outbox entry holding an Expense change. */
 type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expense' }> };
 
@@ -163,7 +167,8 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * The device reaches the server through `transport`, as the signed-in Account, whose session
  * holds its push subscriptions. Once the server refuses the session (`signedOut`), the device
  * keeps its Trips and outbox and changes keep queueing, but sync waits for the next run of the
- * app, after signing in again.
+ * app, after signing in again. A Trip the server says the Account is no longer in leaves the
+ * device with its queued changes, and a Notice on My Trips says so (`readNotices`).
  */
 export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
@@ -202,6 +207,29 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       );
       return Promise.all(trips.map(async (stored) => viewOf(stored, await entriesOf(stored.id))));
     });
+  }
+
+  /**
+   * Deletes a Trip the signed-in Account is no longer in, with every change it had queued, and
+   * keeps a Notice on My Trips naming it as this device showed it and how many changes were
+   * lost. Nothing happens when the Trip is gone already.
+   */
+  async function deleteTripNoLongerIn(tripId: string): Promise<void> {
+    await db.transaction('rw', db.trips, db.outbox, db.notices, async () => {
+      const stored = await db.trips.get(tripId);
+      if (!stored) return;
+      const entries = await entriesOf(tripId);
+      const tripName = viewOf(stored, entries).trip?.name ?? '';
+      await db.outbox.bulkDelete(entries.map(({ seq }) => seq));
+      await db.trips.delete(tripId);
+      await db.notices.add({
+        id: uuidv7(),
+        kind: 'noLongerInTrip',
+        tripName,
+        unsaved: entries.length,
+      });
+    });
+    failures.delete(tripId);
   }
 
   /**
@@ -626,11 +654,12 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     const device = await db.trips.get(tripId);
     if (!device) return;
     // An accepted change can free the next change of its Expense, so push until none is.
-    while (await pushRound(device)) {
-      /* keep pushing */
-    }
-    const pulled = await transport.pull(tripId, device.snapshot?.version);
-    if (pulled === 'notInTrip') return;
+    let pushed: PushRound;
+    do pushed = await pushRound(device);
+    while (pushed === 'accepted');
+    const pulled =
+      pushed === 'notInTrip' ? pushed : await transport.pull(tripId, device.snapshot?.version);
+    if (pulled === 'notInTrip') return deleteTripNoLongerIn(tripId);
     const { trip: serverTrip, you } = pulled;
     const rates = cachedRates(device.rates, pulled.rates);
     await db.trips.update(
@@ -646,9 +675,10 @@ export function createDevice(db: DeviceDb, transport: Transport) {
    * Sends every change that can go now: not held, and for an Expense, on a known base. One
    * Expense's changes go one per push, each on the version the last one got. A Conflict goes
    * again once a pull brought a newer version than it showed, so the answer shows that one.
-   * Resolves to whether anything was accepted.
+   * Resolves to whether anything was accepted, nothing was, or the server says the Account
+   * is no longer in the Trip.
    */
-  async function pushRound({ id: tripId }: DeviceTrip): Promise<boolean> {
+  async function pushRound({ id: tripId }: DeviceTrip): Promise<PushRound> {
     // Read again: a push round before this one may have taken its changes in.
     const serverTrip = (await db.trips.get(tripId))?.snapshot;
     const pulled = new Map(serverTrip?.expenses.map(({ id, version }) => [id, version]));
@@ -660,16 +690,17 @@ export function createDevice(db: DeviceDb, transport: Transport) {
           (!held || outdated(held)) && (change.kind !== 'expense' || 'version' in change.base),
       )
       .slice(0, PUSH_LIMIT);
-    if (ready.length === 0) return false;
+    if (ready.length === 0) return 'none';
 
-    const { results } = await transport.push(tripId, {
+    const pushed = await transport.push(tripId, {
       changes: ready.map(({ change }) => toSyncChange(change)),
     });
+    if (pushed === 'notInTrip') return pushed;
 
     const known = [...(serverTrip?.participants ?? []), ...(serverTrip?.removedParticipants ?? [])];
     let accepted = false;
     await db.transaction('rw', db.trips, db.outbox, async () => {
-      for (const result of results) {
+      for (const result of pushed.results) {
         const entry = ready.find(({ change }) => change.id === result.changeId);
         if (!entry) continue;
         await notify(tripId, ...noticesFor(entry.change, result, known));
@@ -684,7 +715,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
         }
       }
     });
-    return accepted;
+    return accepted ? 'accepted' : 'none';
   }
 
   /**
@@ -728,6 +759,12 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     readAll,
     /** How many changes on this device, in every Trip, the server has not accepted yet. */
     unsynced: (): Promise<number> => db.outbox.count(),
+    /** The Notices on My Trips, which belong to the device rather than to a Trip, oldest first. */
+    readNotices: (): Promise<DeviceNotice[]> => db.notices.toArray(),
+    /** Dismisses one of the Notices on My Trips. */
+    async dismissNotice(noticeId: string): Promise<void> {
+      await db.notices.delete(noticeId);
+    },
     createTrip,
     fetchTrip,
     renewSubscription,

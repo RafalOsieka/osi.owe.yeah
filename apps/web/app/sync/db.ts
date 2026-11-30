@@ -36,6 +36,19 @@ export type Notice = { id: string } & (
     }
 );
 
+/**
+ * A Notice on My Trips, which belongs to the device rather than to a Trip: the signed-in Account
+ * is no longer in the Trip `tripName` (removed, left on another device, or the Trip erased or
+ * blocked), so the device deleted it, losing the `unsaved` changes it had queued. It never says
+ * why, as the server doesn't either.
+ */
+export type DeviceNotice = {
+  id: string;
+  kind: 'noLongerInTrip';
+  tripName: string;
+  unsaved: number;
+};
+
 /** The browser's push subscription: where the server sends to, and the keys it encrypts with. */
 export type BrowserSubscription = SubscriptionRequest;
 
@@ -148,6 +161,8 @@ export class DeviceDb extends Dexie {
   trips!: EntityTable<DeviceTrip, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   forgotten!: EntityTable<ForgottenTrip, 'tripId'>;
+  /** The Notices on My Trips, oldest first by their UUIDv7 ids. */
+  notices!: EntityTable<DeviceNotice, 'id'>;
 
   constructor(name = 'owe-yeah') {
     super(name);

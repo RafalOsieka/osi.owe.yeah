@@ -1,4 +1,5 @@
 import {
+  NO_SUCH_TRIP,
   pullResponseSchema,
   pushResponseSchema,
   rateLookupSchema,
@@ -6,6 +7,7 @@ import {
   reminderStatusSchema,
   revisionsResponseSchema,
 } from '@osi/owe-yeah-domain';
+import { z } from 'zod';
 import { DeviceDb } from '~/sync/db';
 import {
   createDevice,
@@ -14,6 +16,17 @@ import {
   type Device,
   type Transport,
 } from '~/sync/device';
+
+/** The body of the server's own 404 for a Trip the Account isn't in (`NO_SUCH_TRIP`). */
+const noSuchTripSchema = z.object({ statusMessage: z.literal(NO_SUCH_TRIP) });
+
+/**
+ * Whether the server itself says the Account is in no such Trip, which makes the device delete
+ * it: a 404 from something in front of the server is an error like any other.
+ */
+function notInTrip(response: { status: number; _data?: unknown }): boolean {
+  return response.status === 404 && noSuchTripSchema.safeParse(response._data).success;
+}
 
 /** Rejects with an `OfflineError`: the fetch itself failed, as no answer came back. */
 function offline(): never {
@@ -36,6 +49,7 @@ export function createHttpTransport(): Transport {
         })
         .catch(offline);
       if (response.status === 401) throw new SignedOutError();
+      if (notInTrip(response)) return 'notInTrip';
       if (!response.ok) throw new Error(`Push failed with ${response.status}`);
       return pushResponseSchema.parse(response._data);
     },
@@ -47,7 +61,7 @@ export function createHttpTransport(): Transport {
         })
         .catch(offline);
       if (response.status === 401) throw new SignedOutError();
-      if (response.status === 404) return 'notInTrip';
+      if (notInTrip(response)) return 'notInTrip';
       if (!response.ok) throw new Error(`Pull failed with ${response.status}`);
       return pullResponseSchema.parse(response._data);
     },

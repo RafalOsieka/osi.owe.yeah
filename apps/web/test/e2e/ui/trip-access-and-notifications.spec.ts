@@ -1,4 +1,9 @@
-import { pullResponseSchema, SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
+import {
+  meResponseSchema,
+  pullResponseSchema,
+  SYNC_SCHEMA_HEADER,
+  SYNC_SCHEMA_VERSION,
+} from '@osi/owe-yeah-domain';
 import { request as apiRequest, type Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
 import { expect, signedInAs, test, tripFor, tripWithExpenses, type PushService } from './fixtures';
@@ -110,6 +115,54 @@ test("a Trip's address, an old Trip link's too, opens it for its Account, and te
   await ewas.getByRole('link', { name: 'My Trips' }).click();
   await expect(ewas).toHaveURL('/');
   await ewas.context().close();
+});
+
+test("a Trip you're no longer in leaves the phone with the changes made on it, and My Trips says so @webkit", async ({
+  page,
+  context,
+  accounts,
+}) => {
+  const address = await tripFor(page, 'Lisbon 2026', ['Kasia', 'Ania']);
+  const asked = await page.request.get('/api/me', {
+    headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
+  });
+  const me = meResponseSchema.parse(await asked.json());
+  await page.goto(address);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
+
+  // Offline, the phone queues two Expenses, while the Account is taken out of the Trip.
+  await context.setOffline(true);
+  for (const [title, amount] of [
+    ['Ferry', '12'],
+    ['Lunch', '30'],
+  ] as const) {
+    await page.getByRole('link', { name: 'Add Expense' }).click();
+    await page.getByLabel('Amount').fill(amount);
+    await page.getByLabel('Title').fill(title);
+    await page.getByRole('button', { name: 'Save Expense' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
+  }
+  await accounts.removeFromTrip(me.id, address.replace('/trips/', ''));
+
+  // Back online, the open Trip syncs, leaves the phone and returns to My Trips.
+  await context.setOffline(false);
+  await expect(page).toHaveURL('/');
+  const notice = page.getByRole('listitem').filter({ hasText: "You're no longer in Lisbon 2026." });
+  await expect(notice).toHaveText(
+    "You're no longer in Lisbon 2026. 2 changes made on this phone weren't saved.",
+  );
+  await expect(page.getByRole('link', { name: /Lisbon 2026/ })).toHaveCount(0);
+
+  // It stays until dismissed.
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await notice.getByRole('button', { name: 'Close' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'New Trip' })).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 test('notifications are turned on and off from the Trip tab', async ({ page, pushService }) => {

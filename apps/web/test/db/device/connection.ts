@@ -120,7 +120,7 @@ export class Connection implements Transport {
     throw new OfflineError();
   }
 
-  async push(tripId: string, request: PushRequest): Promise<PushResponse> {
+  async push(tripId: string, request: PushRequest): Promise<PushResponse | 'notInTrip'> {
     this.throwIfOffline();
     this.throwIfFailing();
     this.pushes.push(request);
@@ -134,7 +134,8 @@ export class Connection implements Transport {
     );
     if (!membership || membership === 'tooManyTrips') {
       this.throwIfLost('losePushResponses');
-      throw new Error(`The push was refused: ${membership ?? 'no such Trip'}`);
+      if (!membership) return 'notInTrip';
+      throw new Error(`The push was refused: ${membership}`);
     }
     const response = await this.server.sync.push(membership.trip.id, membership.you, envelope);
     this.throwIfLost('losePushResponses');

@@ -8,8 +8,7 @@ import type { LocalExpense } from '~/sync/local-trip';
 // someone recorded a Repayment meanwhile, a change of the Trip details or of a Participant
 // the server couldn't read, which is lost, or a Participant it didn't add because the Trip has
 // as many as it can have. Each says what happened and, when one Expense
-// explains it, offers "Show Expense". An outlined note on the canvas, so it doesn't read as one
-// of the Expenses: nothing is wrong, it only changed. A quoted title never breaks mid-quote.
+// explains it, offers "Show Expense" (`NoticeItem`). A quoted title never breaks mid-quote.
 const { trip, everyone, notices, dismissNotice } = useOpenTrip();
 
 // The Trip's Expenses that include `participant`, optionally only those titled `title`.
@@ -88,39 +87,24 @@ const shown = computed(() =>
 
 <template>
   <ul v-if="shown.length > 0" class="mb-4 space-y-2">
-    <li
-      v-for="notice in shown"
-      :key="notice.id"
-      class="flex items-start gap-3 rounded-xl py-3 ps-4 pe-2 ring-1 ring-accented ring-inset"
-    >
-      <UIcon name="i-lucide-info" class="mt-0.5 size-5 shrink-0 text-muted" aria-hidden="true" />
-      <div class="min-w-0 flex-1 pt-px">
-        <i18n-t :keypath="notice.keypath" tag="p" scope="global" class="text-sm text-default">
-          <template #name>{{ notice.name }}</template>
-          <template #currency>{{ notice.currency }}</template>
-          <template #title>
-            <span class="inline-block max-w-full truncate align-bottom whitespace-nowrap">
-              {{ $t('notices.quoted', { title: notice.title }) }}
-            </span>
-          </template>
-        </i18n-t>
-        <UButton
-          v-if="notice.expense"
-          :to="`/trips/${trip.id}/expenses/${notice.expense.id}`"
-          variant="link"
-          trailing-icon="i-lucide-chevron-right"
-          :label="$t('notices.showExpense')"
-          class="-ms-3.5 -mb-2"
-        />
-      </div>
+    <NoticeItem v-for="notice in shown" :key="notice.id" @dismiss="dismissNotice(notice.id)">
+      <i18n-t :keypath="notice.keypath" tag="p" scope="global" class="text-sm text-default">
+        <template #name>{{ notice.name }}</template>
+        <template #currency>{{ notice.currency }}</template>
+        <template #title>
+          <span class="inline-block max-w-full truncate align-bottom whitespace-nowrap">
+            {{ $t('notices.quoted', { title: notice.title }) }}
+          </span>
+        </template>
+      </i18n-t>
       <UButton
-        icon="i-lucide-x"
-        color="neutral"
-        variant="ghost"
-        class="-my-1 text-dimmed"
-        :aria-label="$t('form.close')"
-        @click="dismissNotice(notice.id)"
+        v-if="notice.expense"
+        :to="`/trips/${trip.id}/expenses/${notice.expense.id}`"
+        variant="link"
+        trailing-icon="i-lucide-chevron-right"
+        :label="$t('notices.showExpense')"
+        class="-ms-3.5 -mb-2"
       />
-    </li>
+    </NoticeItem>
   </ul>
 </template>

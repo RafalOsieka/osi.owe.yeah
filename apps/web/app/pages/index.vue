@@ -5,8 +5,10 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 // own group below the rest. Each row has the Trip's initial on its own tint (none repeated
 // while one is free), so Trips tell apart at a glance, the faces of its first Participants,
 // when its Expenses were (or "No Expenses yet"), your balance there under the name you are in
-// it, e.g. "Ania owes", and how many of your changes haven't synced yet. Above them, the install
-// nudge; below, the privacy notice and the terms. A first visit gets a welcome saying what the app does, with "New Trip".
+// it, e.g. "Ania owes", and how many of your changes haven't synced yet. Above them, the Notices
+// on My Trips first, then the install nudge; below, the privacy notice and the terms. A first
+// visit, or a device whose last Trip left it, gets a welcome saying what the app does, with
+// "New Trip".
 const { t, locale } = useI18n();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
@@ -84,6 +86,7 @@ useHead({ title: () => t('myTrips.title') });
 <template>
   <NuxtLayout name="default" :title="rows.length > 0 ? $t('myTrips.title') : null">
     <h1 v-if="rows.length === 0" class="sr-only">{{ $t('myTrips.title') }}</h1>
+    <MyTripsNotices />
     <!-- Once there are Trips to keep safe: a first visit gets "New Trip" alone. -->
     <template v-if="rows.length > 0">
       <InstallNudge class="mb-3" />

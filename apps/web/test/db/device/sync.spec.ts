@@ -14,7 +14,7 @@ import { DeviceDb } from '../../../app/sync/db';
 import { createDevice, OfflineError } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
 import { createAccounts } from '../../../server/accounts/accounts';
-import { changes, sessions } from '../../../server/db/schema';
+import { changes, sessions, trips } from '../../../server/db/schema';
 import {
   createSubscriptions,
   type Subscriptions,
@@ -26,7 +26,13 @@ import { createTripSync, type TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import { newTrip, participant, plainExpense } from '../../e2e/harness/trip-builders';
-import { join, signedInAccount, signedInAgain, useMigratedDatabase } from '../database';
+import {
+  join,
+  removeFromTrip,
+  signedInAccount,
+  signedInAgain,
+  useMigratedDatabase,
+} from '../database';
 import { Connection, type Server } from './connection';
 
 const describeDb = describeWithDocker();
@@ -315,16 +321,47 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(await stranger.read(trip.id)).toBeUndefined();
   });
 
-  it('pushes nothing for an Account not in the Trip, keeping its changes queued', async () => {
-    const { device, croatia, connection, trip, account, kasia } = await setUp();
-    // The device is signed in again, as an Account that isn't in the Trip.
-    connection.session = (await signedInAccount(db(), 'Ewa')).session;
+  it('deletes a Trip its Account was removed from, with its queued changes, and says so on My Trips', async () => {
+    const { trip, kasia, ania, account } = await setUp();
+    const anias = await joined(trip, ania);
+    // Ania's device queues two changes offline, while an Admin removes her Account.
+    anias.connection.offline = true;
+    await anias.croatia.saveExpense(plainExpense(ania, [kasia, ania]), null);
+    await anias.croatia.addParticipant(participant('Marek'));
+    await removeFromTrip(db(), anias.account, trip.id);
+    anias.connection.offline = false;
 
-    await croatia.saveExpense(plainExpense(kasia), null);
+    await anias.croatia.sync();
+
+    expect(await anias.device.read(trip.id)).toBeUndefined();
+    expect(await anias.device.unsynced()).toBe(0);
+    expect(await anias.device.readNotices()).toEqual([
+      { id: expect.any(String), kind: 'noLongerInTrip', tripName: 'Croatia 2026', unsaved: 2 },
+    ]);
+    // The server took none of them.
+    const { expenses, participants } = await onServer(trip, account);
+    expect({ expenses, participants }).toEqual({ expenses: [], participants: trip.participants });
+  });
+
+  it('deletes a Trip a pull no longer finds, saying so on My Trips until dismissed', async () => {
+    const { device, croatia, trip } = await setUp();
+    // The operator blocks the Trip.
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, trip.id));
+
     await croatia.sync();
 
-    expect((await device.read(trip.id))?.unsynced).toBe(1);
-    expect((await onServer(trip, account)).expenses).toEqual([]);
+    expect(await device.read(trip.id)).toBeUndefined();
+    const [notice, ...more] = await device.readNotices();
+    expect(notice).toEqual({
+      id: expect.any(String),
+      kind: 'noLongerInTrip',
+      tripName: 'Croatia 2026',
+      unsaved: 0,
+    });
+    expect(more).toEqual([]);
+
+    await device.dismissNotice(notice!.id);
+    expect(await device.readNotices()).toEqual([]);
   });
 
   it('sends a saved Expense, and then its deletion, to the server by itself', async () => {
