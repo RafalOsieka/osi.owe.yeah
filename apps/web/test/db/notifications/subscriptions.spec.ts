@@ -1,13 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import type { SubscriptionRequest } from '@osi/owe-yeah-domain';
+import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { participants, trips } from '../../../server/db/schema';
+import { createAccounts } from '../../../server/accounts/accounts';
+import { notificationSubscriptions, participants, trips } from '../../../server/db/schema';
 import { createSubscriptions } from '../../../server/notifications/subscriptions';
 import { describeWithDocker } from '../../e2e/harness/postgres';
-import { useMigratedDatabase } from '../database';
+import { signedInAccount, signedInAgain, useMigratedDatabase } from '../database';
 
 const describeDb = describeWithDocker();
+
+const DAY = 24 * 60 * 60 * 1000;
 
 /** `device`'s push subscription at Chrome's push service. */
 function registration(device: string): SubscriptionRequest {
@@ -23,79 +27,131 @@ function registration(device: string): SubscriptionRequest {
 describeDb('Notification subscriptions', () => {
   const db = useMigratedDatabase();
 
-  /** A stored Trip with Kasia and Ania: its id, and theirs. */
+  /**
+   * A stored Trip with Kasia and Ania, each an Account signed in on a phone: the Trip's id, the
+   * Participants' ids, and the phones' sign-ins.
+   */
   async function storedTrip() {
     const tripId = uuidv7();
     const [kasia, ania] = [uuidv7(), uuidv7()];
+    const kasiasPhone = await signedInAccount(db(), 'Kasia');
+    const aniasPhone = await signedInAccount(db(), 'Ania');
     await db().insert(trips).values({ id: tripId, name: 'Croatia 2026', currency: 'EUR' });
     await db()
       .insert(participants)
       .values([
-        { id: kasia, name: 'Kasia', tripId },
-        { id: ania, name: 'Ania', tripId },
+        { id: kasia, name: 'Kasia', tripId, accountId: kasiasPhone.accountId },
+        { id: ania, name: 'Ania', tripId, accountId: aniasPhone.accountId },
       ]);
-    return { tripId, kasia, ania };
+    return { tripId, kasia, ania, kasiasPhone, aniasPhone };
   }
 
-  it('takes at most 200 in a Trip, from devices registering at once too, and still replaces one it has', async () => {
+  /** The sessions whose subscription to the Trip is kept, whether it reaches anyone or not. */
+  async function keptFor(tripId: string): Promise<string[]> {
+    const kept = await db()
+      .select({ sessionId: notificationSubscriptions.sessionId })
+      .from(notificationSubscriptions)
+      .where(eq(notificationSubscriptions.tripId, tripId));
+    return kept.map(({ sessionId }) => sessionId).toSorted();
+  }
+
+  it('takes at most 200 in a Trip, from sessions registering at once too, and still replaces one it has', async () => {
     const subscriptions = createSubscriptions(db(), { anyEndpoint: false });
-    const { tripId, kasia, ania } = await storedTrip();
-    const devices = Array.from({ length: 201 }, () => uuidv7());
+    const { tripId, kasiasPhone } = await storedTrip();
+    const devices = await Promise.all(
+      Array.from({ length: 201 }, () => signedInAgain(db(), kasiasPhone.accountId)),
+    );
 
     const registered = await Promise.all(
-      devices.map((device) => subscriptions.register(tripId, device, kasia, registration(device))),
+      devices.map(({ sessionId }) =>
+        subscriptions.register(tripId, sessionId, registration(sessionId)),
+      ),
     );
 
     expect(registered.filter((answer) => answer === 'registered')).toHaveLength(200);
     expect(registered.filter((answer) => answer === 'tripFull')).toHaveLength(1);
-    // A device it has is registered again, by Ania's Account now.
     const device = devices.find((_, index) => registered[index] === 'registered');
     if (!device) throw new Error('No device was registered');
-    expect(await subscriptions.register(tripId, device, ania, registration(device))).toBe(
+    expect(await subscriptions.register(tripId, device.sessionId, registration('renewed'))).toBe(
       'registered',
     );
-    expect(await subscriptions.ofParticipant(tripId, ania)).toHaveLength(1);
     expect(await subscriptions.ofTrip(tripId)).toHaveLength(200);
   });
 
-  it("replaces a device's subscription when it registers again, for whoever registers it, and forgets it once removed", async () => {
+  it("keeps one per session, for its Account's Participant, which only that session replaces or removes", async () => {
     const subscriptions = createSubscriptions(db(), { anyEndpoint: false });
-    const { tripId, kasia, ania } = await storedTrip();
-    const [kasias, anias] = [uuidv7(), uuidv7()];
-    await subscriptions.register(tripId, kasias, kasia, registration(kasias));
-    await subscriptions.register(tripId, anias, ania, registration(anias));
+    const { tripId, kasia, ania, kasiasPhone, aniasPhone } = await storedTrip();
+    const kasiasLaptop = await signedInAgain(db(), kasiasPhone.accountId);
+    const anias = registration('anias-phone');
+    await subscriptions.register(tripId, kasiasPhone.sessionId, registration('kasias-phone'));
+    await subscriptions.register(tripId, kasiasLaptop.sessionId, registration('kasias-laptop'));
+    await subscriptions.register(tripId, aniasPhone.sessionId, anias);
 
-    // Ania's device, signed in with Kasia's Account now.
-    const renewed = registration(anias);
-    await subscriptions.register(tripId, anias, kasia, renewed);
+    const renewed = registration('kasias-phone-renewed');
+    await subscriptions.register(tripId, kasiasPhone.sessionId, renewed);
 
-    expect(await subscriptions.reachable(tripId)).toEqual([kasia]);
+    expect((await subscriptions.reachable(tripId)).toSorted()).toEqual([kasia, ania].toSorted());
     expect(await subscriptions.ofParticipant(tripId, kasia)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ deviceId: anias, endpoint: renewed.endpoint, ...renewed.keys }),
+        expect.objectContaining({ sessionId: kasiasPhone.sessionId, ...renewed.keys }),
+        expect.objectContaining({ sessionId: kasiasLaptop.sessionId }),
       ]),
     );
-    expect(await subscriptions.ofParticipant(tripId, ania)).toEqual([]);
+    expect(await subscriptions.ofParticipant(tripId, ania)).toEqual([
+      expect.objectContaining({ participantId: ania, endpoint: anias.endpoint, ...anias.keys }),
+    ]);
 
-    await subscriptions.remove(tripId, anias);
+    await subscriptions.remove(tripId, kasiasPhone.sessionId);
 
-    const left = await subscriptions.ofParticipant(tripId, kasia);
-    expect(left.map(({ deviceId }) => deviceId)).toEqual([kasias]);
+    const left = await subscriptions.ofTrip(tripId);
+    expect(left.map(({ sessionId }) => sessionId).toSorted()).toEqual(
+      [kasiasLaptop.sessionId, aniasPhone.sessionId].toSorted(),
+    );
+  });
+
+  it('goes with its session: signed out, or once expired, reaching no one and then purged', async () => {
+    const start = new Date('2026-07-01T10:00:00Z').getTime();
+    vi.useFakeTimers({ toFake: ['Date'], now: start });
+    onTestFinished(() => void vi.useRealTimers());
+    const subscriptions = createSubscriptions(db(), { anyEndpoint: false });
+    const accounts = createAccounts(db());
+    const { tripId, kasiasPhone, aniasPhone } = await storedTrip();
+    const kasiasLaptop = await signedInAgain(db(), kasiasPhone.accountId);
+    for (const { sessionId } of [kasiasPhone, kasiasLaptop, aniasPhone]) {
+      await subscriptions.register(tripId, sessionId, registration(sessionId));
+    }
+
+    await accounts.signOut(kasiasPhone.session);
+    expect(await keptFor(tripId)).toEqual(
+      [kasiasLaptop.sessionId, aniasPhone.sessionId].toSorted(),
+    );
+
+    // Ania's phone syncs a day later, so it lasts a day longer than Kasia's laptop.
+    vi.setSystemTime(start + DAY);
+    await accounts.session(aniasPhone.session);
+    vi.setSystemTime(start + 180 * DAY);
+    // Expired, the laptop's reaches no one while it waits for the purge.
+    const reaching = await subscriptions.ofTrip(tripId);
+    expect(reaching.map(({ sessionId }) => sessionId)).toEqual([aniasPhone.sessionId]);
+    expect(await keptFor(tripId)).toHaveLength(2);
+
+    await accounts.purgeExpiredSessions();
+    expect(await keptFor(tripId)).toEqual([aniasPhone.sessionId]);
   });
 
   it('takes an endpoint only at a known push service, unless it takes any', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
-    const { tripId, kasia } = await storedTrip();
-    const device = uuidv7();
-    const elsewhere = { ...registration(device), endpoint: 'https://example.com/push' };
+    const { tripId, kasiasPhone } = await storedTrip();
+    const { sessionId } = kasiasPhone;
+    const elsewhere = { ...registration(sessionId), endpoint: 'https://example.com/push' };
 
     const onlyKnown = createSubscriptions(db(), { anyEndpoint: false });
-    expect(await onlyKnown.register(tripId, device, kasia, elsewhere)).toBe('unknownPushService');
+    expect(await onlyKnown.register(tripId, sessionId, elsewhere)).toBe('unknownPushService');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('example.com'));
     expect(await onlyKnown.ofTrip(tripId)).toEqual([]);
 
     const any = createSubscriptions(db(), { anyEndpoint: true });
-    expect(await any.register(tripId, device, kasia, elsewhere)).toBe('registered');
+    expect(await any.register(tripId, sessionId, elsewhere)).toBe('registered');
   });
 });

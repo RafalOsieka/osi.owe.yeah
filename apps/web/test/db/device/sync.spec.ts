@@ -26,7 +26,7 @@ import { createTripSync, type TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import { newTrip, participant, plainExpense } from '../../e2e/harness/trip-builders';
-import { join, signedInAccount, useMigratedDatabase } from '../database';
+import { join, signedInAccount, signedInAgain, useMigratedDatabase } from '../database';
 import { Connection, type Server } from './connection';
 
 const describeDb = describeWithDocker();
@@ -95,10 +95,15 @@ describeDb('the device, syncing with the real Trip sync', () => {
     server = { accounts: createAccounts(db()), members, sync, store, rates, subscriptions };
   });
 
-  /** The push subscription the server has of `deviceId` in the Trip, as the device sent it. */
-  async function subscriptionOf(tripId: string, deviceId: string) {
+  /**
+   * The push subscription the server has of the session `token` names in the Trip, as the
+   * device sent it.
+   */
+  async function subscriptionOf(tripId: string, token: string | null) {
+    const session = token && (await server.accounts.session(token));
+    if (!session) throw new Error('Not signed in');
     const kept = await subscriptions.ofTrip(tripId);
-    const subscription = kept.find((device) => device.deviceId === deviceId);
+    const subscription = kept.find(({ sessionId }) => sessionId === session.id);
     if (!subscription) return undefined;
     const { endpoint, p256dh, auth, participantId } = subscription;
     return { endpoint, keys: { p256dh, auth }, participantId };
@@ -106,11 +111,10 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   /** A device of its own, with its own store, connected to the server with `session`. */
   function newDevice(session: string) {
-    const deviceId = uuidv7();
     const deviceDb = new DeviceDb(uuidv7());
     const connection = new Connection(server, session);
-    const device = createDevice(deviceDb, connection, deviceId);
-    return { device, deviceDb, connection, deviceId };
+    const device = createDevice(deviceDb, connection);
+    return { device, deviceDb, connection };
   }
 
   /**
@@ -126,21 +130,13 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await kasias.device.createTrip(detailsOf(made.trip), made.kasia, [made.ania, made.ola]);
     const croatia = kasias.device.trip(made.trip.id);
     await croatia.sync();
-    return { ...kasias, ...made, account, croatia };
+    return { ...kasias, ...made, account, session, croatia };
   }
 
   /** Another window of `kasias`' device: the same device store, with a sync of its own. */
-  function anotherWindow({
-    deviceDb,
-    deviceId,
-    connection,
-  }: {
-    deviceDb: DeviceDb;
-    deviceId: string;
-    connection: Connection;
-  }) {
+  function anotherWindow({ deviceDb, connection }: { deviceDb: DeviceDb; connection: Connection }) {
     const own = new Connection(server, connection.session);
-    return createDevice(new DeviceDb(deviceDb.name), own, deviceId);
+    return createDevice(new DeviceDb(deviceDb.name), own);
   }
 
   /**
@@ -393,18 +389,20 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('gives the server its push subscription by itself as notifications go on, for you, and as they go off', async () => {
-    const { croatia, deviceId, trip, kasia } = await setUp();
+    const { croatia, connection, trip, kasia } = await setUp();
 
     await croatia.turnOnNotifications(browserSubscription);
     await eventually(async () =>
-      expect(await subscriptionOf(trip.id, deviceId)).toEqual({
+      expect(await subscriptionOf(trip.id, connection.session)).toEqual({
         ...browserSubscription,
         participantId: kasia.id,
       }),
     );
 
     await croatia.turnOffNotifications();
-    await eventually(async () => expect(await subscriptionOf(trip.id, deviceId)).toBeUndefined());
+    await eventually(async () =>
+      expect(await subscriptionOf(trip.id, connection.session)).toBeUndefined(),
+    );
   });
 
   it('ends an edit started before a pull brought someone else’s version in a Conflict', async () => {
@@ -1053,12 +1051,12 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('sends its push subscription again once per run of the app, and a renewed one at once', async () => {
-    const { croatia, deviceDb, connection, deviceId, trip, kasia } = await setUp();
+    const { croatia, deviceDb, connection, trip, kasia } = await setUp();
     await croatia.turnOnNotifications(browserSubscription);
     await croatia.sync();
 
     // Opened again: the server may have dropped it meanwhile, as its push service said gone.
-    const reopened = createDevice(deviceDb, connection, deviceId);
+    const reopened = createDevice(deviceDb, connection);
     await reopened.trip(trip.id).sync();
     await reopened.trip(trip.id).sync();
     expect(connection.subscribeCalls).toBe(2);
@@ -1069,7 +1067,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     };
     await reopened.renewSubscription(renewed);
     await eventually(async () =>
-      expect(await subscriptionOf(trip.id, deviceId)).toEqual({
+      expect(await subscriptionOf(trip.id, connection.session)).toEqual({
         ...renewed,
         participantId: kasia.id,
       }),
@@ -1077,17 +1075,37 @@ describeDb('the device, syncing with the real Trip sync', () => {
   });
 
   it('removes the push subscription of a Trip forgotten offline once it is back online', async () => {
-    const { device, croatia, connection, deviceId, trip } = await setUp();
+    const { device, croatia, connection, trip } = await setUp();
     await croatia.turnOnNotifications(browserSubscription);
     await croatia.sync();
 
     connection.offline = true;
     await croatia.forget();
     await device.syncForgotten();
-    expect(await subscriptionOf(trip.id, deviceId)).toBeDefined();
+    expect(await subscriptionOf(trip.id, connection.session)).toBeDefined();
 
     connection.offline = false;
     await device.syncForgotten();
-    expect(await subscriptionOf(trip.id, deviceId)).toBeUndefined();
+    expect(await subscriptionOf(trip.id, connection.session)).toBeUndefined();
+  });
+
+  it('registers its push subscriptions again once signed in again, as they ended with the session', async () => {
+    const { croatia, deviceDb, connection, account, session, trip, kasia } = await setUp();
+    await croatia.turnOnNotifications(browserSubscription);
+    await croatia.sync();
+    expect(await subscriptions.ofTrip(trip.id)).toHaveLength(1);
+
+    // Signed out on the server, e.g. a sign-in on this device ended the session it had.
+    await server.accounts.signOut(session);
+    expect(await subscriptions.ofTrip(trip.id)).toEqual([]);
+
+    // Signing in again reloads the app: a new run of it, with the new session.
+    connection.session = (await signedInAgain(db(), account)).session;
+    await createDevice(deviceDb, connection).trip(trip.id).sync();
+
+    expect(await subscriptionOf(trip.id, connection.session)).toEqual({
+      ...browserSubscription,
+      participantId: kasia.id,
+    });
   });
 });

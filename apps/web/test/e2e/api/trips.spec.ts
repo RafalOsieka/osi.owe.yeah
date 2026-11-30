@@ -23,8 +23,8 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { generateVAPIDKeys } from 'web-push';
 import { createDatabaseClient, type DatabaseClient } from '../../../server/db/client';
-import { trips } from '../../../server/db/schema';
-import { join, signedInAccount } from '../../db/database';
+import { notificationSubscriptions, sessions, trips } from '../../../server/db/schema';
+import { join, signedInAccount, signedInAgain } from '../../db/database';
 import { startFrankfurter } from '../harness/frankfurter';
 import { describeWithDocker } from '../harness/postgres';
 import { startPushService } from '../harness/push-service';
@@ -76,6 +76,11 @@ function db() {
 async function signedIn(name = 'Alex') {
   const { accountId, session } = await signedInAccount(db(), name);
   return { accountId, cookie: `__Host-owe-yeah-session=${session}` };
+}
+
+/** Another device of the Account `accountId`, signed in on it: the cookie its requests carry. */
+async function signedInAgainOn(accountId: string): Promise<string> {
+  return `__Host-owe-yeah-session=${(await signedInAgain(db(), accountId)).session}`;
 }
 
 /**
@@ -174,8 +179,8 @@ async function tripWithKasiaAndAnia() {
 }
 
 /**
- * Registers `device`'s push subscription to the Trip, for the Participant whose session
- * `cookie` is: at the stand-in push service with keys it decrypts with, or with the endpoint or
+ * Registers the push subscription to the Trip of the session `cookie` names, as its device
+ * `device`: at the stand-in push service with keys it decrypts with, or with the endpoint or
  * keys of `overrides`.
  */
 function subscribe(
@@ -185,15 +190,15 @@ function subscribe(
   overrides: Partial<Pick<SubscriptionRequest, 'endpoint' | 'keys'>> = {},
 ) {
   const subscription = pushService.subscription(device);
-  return fetch(`/api/trips/${tripId}/subscriptions/${device}`, {
+  return fetch(`/api/trips/${tripId}/subscription`, {
     method: 'PUT',
     headers: deviceHeaders(cookie),
     body: JSON.stringify({ ...subscription, ...overrides }),
   });
 }
 
-function unsubscribe(tripId: string, cookie: string | undefined, device: string) {
-  return fetch(`/api/trips/${tripId}/subscriptions/${device}`, {
+function unsubscribe(tripId: string, cookie: string | undefined) {
+  return fetch(`/api/trips/${tripId}/subscription`, {
     method: 'DELETE',
     headers: deviceHeaders(cookie),
   });
@@ -469,7 +474,7 @@ describeApi('Trip API', () => {
     expect((await revisionsResponse(trip.id, stranger, uuidv7())).status).toBe(404);
     expect((await rateResponse(trip.id, stranger, 'HUF', '2026-07-14')).status).toBe(404);
     expect((await subscribe(trip.id, stranger, uuidv7())).status).toBe(404);
-    expect((await unsubscribe(trip.id, stranger, uuidv7())).status).toBe(404);
+    expect((await unsubscribe(trip.id, stranger)).status).toBe(404);
     expect((await remind(trip.id, stranger, participant('Ola'))).status).toBe(404);
     expect((await pulled(trip.id, kasias)).participants).toHaveLength(2);
   });
@@ -538,14 +543,44 @@ describeApi('Trip API', () => {
     expect((await pushResponse(eleventh.id, creation(eleventh), another)).status).toBe(200);
   });
 
-  it("registers and removes a push subscription for the session's Account in the Trip", async () => {
-    const { trip, kasias, kasia } = await tripWithKasiaAndAnia();
-    const device = uuidv7();
+  it("registers and removes the session's own push subscription, for its Account in the Trip", async () => {
+    const { trip, ania } = await tripWithKasiaAndAnia();
+    const anias = await signedIn('Ania');
+    await join(db(), anias.accountId, ania.id);
+    const aniasLaptop = await signedInAgainOn(anias.accountId);
 
-    expect((await subscribe(trip.id, kasias, device)).status).toBe(204);
-    expect(await reminderStatus(trip.id, kasias)).toMatchObject({ reachable: [kasia.id] });
-    expect((await unsubscribe(trip.id, kasias, device)).status).toBe(204);
+    expect((await subscribe(trip.id, anias.cookie, uuidv7())).status).toBe(204);
+    expect((await subscribe(trip.id, aniasLaptop, uuidv7())).status).toBe(204);
+    expect(await reminderStatus(trip.id, anias.cookie)).toMatchObject({ reachable: [ania.id] });
+    // The phone's removal leaves the laptop's.
+    expect((await unsubscribe(trip.id, anias.cookie)).status).toBe(204);
+    expect(await reminderStatus(trip.id, anias.cookie)).toMatchObject({ reachable: [ania.id] });
+    expect((await unsubscribe(trip.id, aniasLaptop)).status).toBe(204);
+    expect(await reminderStatus(trip.id, anias.cookie)).toMatchObject({ reachable: [] });
+  });
+
+  it('purges the sessions that have expired once it starts, and their push subscriptions', async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const anias = await signedIn('Ania');
+    await join(db(), anias.accountId, ania.id);
+    expect((await subscribe(trip.id, anias.cookie, uuidv7())).status).toBe(204);
+    await db()
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.accountId, anias.accountId));
+
+    // Expired, it reaches no one already; the purge deletes it.
     expect(await reminderStatus(trip.id, kasias)).toMatchObject({ reachable: [] });
+    expect(
+      await db().$count(notificationSubscriptions, eq(notificationSubscriptions.tripId, trip.id)),
+    ).toBe(1);
+
+    await startServer();
+
+    await expect.poll(() => db().$count(sessions, eq(sessions.accountId, anias.accountId))).toBe(0);
+    expect(
+      await db().$count(notificationSubscriptions, eq(notificationSubscriptions.tripId, trip.id)),
+    ).toBe(0);
   });
 
   it('takes a push subscription only at a known push service, as in production', async () => {

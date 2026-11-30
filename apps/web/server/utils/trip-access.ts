@@ -10,19 +10,23 @@ import { requireAccount } from './account-access';
  */
 type CreatingPush = { envelope: PushEnvelope; mayCreate: (accountId: string) => boolean };
 
+/** A request's way into a Trip: the Account's membership, and the session it came with. */
+export type TripAccess = Membership & { sessionId: string };
+
 /**
  * The guard of every Trip route: the Trip in the `id` route param, if the session's Account is
- * in it (`TripMembers.open`), and the Participant acting for the request, which the route
- * hands the Trip modules. A sync push passes `creating`, so a push that creates the Trip
- * creates it first (`TripMembers.openForPush`). Refused with 401 without a session
- * (`requireAccount`); with one 404 for a Trip the Account isn't in, one that doesn't exist and
- * one the operator blocked alike; and with 429 for a creation the gate refuses.
+ * in it (`TripMembers.open`), the Participant acting for the request, which the route hands
+ * the Trip modules, and the session, which holds the device's subscription. A sync push passes
+ * `creating`, so a push that creates the Trip creates it first (`TripMembers.openForPush`).
+ * Refused with 401 without a session (`requireAccount`); with one 404 for a Trip the Account
+ * isn't in, one that doesn't exist and one the operator blocked alike; and with 429 for a
+ * creation the gate refuses.
  */
 export async function requireTrip(
   event: RequestEvent,
   creating?: CreatingPush,
-): Promise<Membership> {
-  const { accountId } = await requireAccount(event);
+): Promise<TripAccess> {
+  const { accountId, sessionId } = await requireAccount(event);
   const id = getRouterParam(event, 'id') ?? '';
   const membership = creating
     ? await tripMembers().openForPush(id, accountId, creating.envelope, () =>
@@ -33,5 +37,5 @@ export async function requireTrip(
     throw createError({ status: 429, statusText: 'Too many new Trips' });
   }
   if (!membership) throw createError({ status: 404, statusText: 'No such Trip' });
-  return membership;
+  return { ...membership, sessionId };
 }

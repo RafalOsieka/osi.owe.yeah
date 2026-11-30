@@ -15,12 +15,13 @@ import {
 } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
 import { OfflineError, type Reminded, type Transport } from '../../../app/sync/device';
-import type { Accounts } from '../../../server/accounts/accounts';
+import type { Accounts, Session } from '../../../server/accounts/accounts';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
-import type { Membership, TripMembers } from '../../../server/trip/members';
+import type { TripMembers } from '../../../server/trip/members';
 import type { Rates } from '../../../server/trip/rates';
 import type { TripStore } from '../../../server/trip/store';
 import type { TripSync } from '../../../server/trip/sync';
+import type { TripAccess } from '../../../server/utils/trip-access';
 
 /**
  * `value` as it arrives on the other side of HTTP: through JSON, and checked by the schema
@@ -75,20 +76,25 @@ export class Connection implements Transport {
     public session: string | null,
   ) {}
 
-  /** The Account the session is of, as the server's guard finds it; throws as a 401 would. */
-  private async account(): Promise<string> {
+  /** The session, as the server's guard finds it; throws as a 401 would. */
+  private async liveSession(): Promise<Session> {
     const session = this.session && (await this.server.accounts.session(this.session));
     if (!session) throw new Error('Not signed in');
-    return session.accountId;
+    return session;
   }
 
-  /** The Trip the session's Account is in, and its Participant there; `null` as for the 404. */
-  private async opened(tripId: string): Promise<Membership | null> {
-    return this.server.members.open(tripId, await this.account());
+  /**
+   * The Trip the session's Account is in, its Participant there, and the session; `null` as
+   * for the 404.
+   */
+  private async opened(tripId: string): Promise<TripAccess | null> {
+    const { id: sessionId, accountId } = await this.liveSession();
+    const membership = await this.server.members.open(tripId, accountId);
+    return membership && { ...membership, sessionId };
   }
 
   /** The Trip as `opened` finds it, throwing as for the 404. */
-  private async mustOpen(tripId: string): Promise<Membership> {
+  private async mustOpen(tripId: string): Promise<TripAccess> {
     const membership = await this.opened(tripId);
     if (!membership) throw new Error('No such Trip');
     return membership;
@@ -117,7 +123,7 @@ export class Connection implements Transport {
     const envelope = overTheWire(pushEnvelopeSchema, request);
     const membership = await this.server.members.openForPush(
       tripId,
-      await this.account(),
+      (await this.liveSession()).accountId,
       envelope,
       () => !this.refusingNewTrips,
     );
@@ -154,18 +160,13 @@ export class Connection implements Transport {
     return overTheWire(rateLookupSchema, await this.server.rates.lookup(date, from, trip.currency));
   }
 
-  async subscribe(
-    tripId: string,
-    deviceId: string,
-    subscription: SubscriptionRequest,
-  ): Promise<void> {
+  async subscribe(tripId: string, subscription: SubscriptionRequest): Promise<void> {
     this.throwIfOffline();
     this.subscribeCalls++;
-    const { trip, you } = await this.mustOpen(tripId);
+    const { trip, sessionId } = await this.mustOpen(tripId);
     const registration = await this.server.subscriptions.register(
       trip.id,
-      deviceId,
-      you,
+      sessionId,
       overTheWire(subscriptionRequestSchema, subscription),
     );
     if (registration !== 'registered') {
@@ -173,10 +174,11 @@ export class Connection implements Transport {
     }
   }
 
-  async unsubscribe(tripId: string, deviceId: string): Promise<void> {
+  async unsubscribe(tripId: string): Promise<void> {
     this.throwIfOffline();
     const membership = await this.opened(tripId);
-    if (membership) await this.server.subscriptions.remove(membership.trip.id, deviceId);
+    if (membership)
+      await this.server.subscriptions.remove(membership.trip.id, membership.sessionId);
   }
 
   async reminderStatus() {

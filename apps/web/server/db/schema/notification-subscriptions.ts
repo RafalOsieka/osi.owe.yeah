@@ -1,12 +1,14 @@
-import { pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { participants } from './participants';
+import { index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sessions } from './accounts';
 import { trips } from './trips';
 
 /**
- * A device's subscription to Notifications in one Trip (#41): one per device per Trip,
- * replaced when the device registers it again, and deleted when it turns notifications off,
- * forgets the Trip, the push service says the endpoint is gone, or its keys can't encrypt a
- * message. One browser has one endpoint, so its Trips share it.
+ * A session's subscription to Notifications in one Trip (#41): one per session per Trip,
+ * replaced when its device registers it again, and deleted when it turns notifications off,
+ * forgets the Trip, the push service says the endpoint is gone, its keys can't encrypt a
+ * message, or the session ends. It is the session's Account's, so it reaches whichever
+ * Participant that Account is in the Trip. One browser has one endpoint, so its Trips share
+ * it.
  */
 export const notificationSubscriptions = pgTable(
   'notification_subscriptions',
@@ -14,17 +16,13 @@ export const notificationSubscriptions = pgTable(
     tripId: uuid()
       .notNull()
       .references(() => trips.id, { onDelete: 'cascade' }),
-    // The device's opaque id, the one its changes carry.
-    deviceId: text().notNull(),
+    sessionId: uuid()
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
     endpoint: text().notNull(),
     // The browser's keys that encrypt what is sent to the endpoint.
     p256dh: text().notNull(),
     auth: text().notNull(),
-    // The Participant of the Account that registered it: it is told about changes that
-    // affect them and that someone else made.
-    participantId: uuid()
-      .notNull()
-      .references(() => participants.id, { onDelete: 'cascade' }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     // Bumped by Drizzle on every update made through the schema.
     updatedAt: timestamp({ withTimezone: true })
@@ -32,5 +30,9 @@ export const notificationSubscriptions = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [primaryKey({ columns: [table.tripId, table.deviceId] })],
+  (table) => [
+    primaryKey({ columns: [table.tripId, table.sessionId] }),
+    // For the cascade from a session that ends.
+    index().on(table.sessionId),
+  ],
 );

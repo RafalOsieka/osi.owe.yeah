@@ -3,8 +3,9 @@ import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll } from 'vitest';
 import { createAccounts } from '../../server/accounts/accounts';
+import type { VerifiedIdentity } from '../../server/accounts/identity';
 import { createDatabaseClient, type Database, type DatabaseClient } from '../../server/db/client';
-import { allowlist, participants } from '../../server/db/schema';
+import { accounts, allowlist, participants } from '../../server/db/schema';
 import { provisionEmptyDatabase } from '../e2e/harness/postgres';
 
 /**
@@ -32,28 +33,33 @@ export function useMigratedDatabase(): () => Database {
   };
 }
 
-/**
- * A new Account, as its first sign-in creates it, signed in with a session of its own: the
- * Account's id, and the session's token, which a device's requests carry.
- */
-export async function signedInAccount(
-  db: Database,
-  name = 'Alex',
-): Promise<{ accountId: string; session: string }> {
+/** A signed-in Account: its id, its session's id, and the token a device's requests carry. */
+type SignedIn = { accountId: string; sessionId: string; session: string };
+
+/** Signs `identity` in, expecting it to be let in, with a new session. */
+async function signIn(db: Database, identity: VerifiedIdentity): Promise<SignedIn> {
+  const accountsOf = createAccounts(db);
+  const signedIn = await accountsOf.signIn(identity);
+  if (signedIn === 'notAllowed' || 'emailTakenBy' in signedIn) throw new Error('Not signed in');
+  const session = await accountsOf.session(signedIn.token);
+  if (!session) throw new Error('No session');
+  return { accountId: session.accountId, sessionId: session.id, session: signedIn.token };
+}
+
+/** A new Account, as its first sign-in creates it, signed in with a session of its own. */
+export async function signedInAccount(db: Database, name = 'Alex'): Promise<SignedIn> {
   const subject = uuidv7();
   const email = `${subject}@example.com`;
   await db.insert(allowlist).values({ email });
-  const accounts = createAccounts(db);
-  const signIn = await accounts.signIn({
-    issuer: 'https://accounts.google.com',
-    subject,
-    email,
-    name,
-  });
-  if (signIn === 'notAllowed' || 'emailTakenBy' in signIn) throw new Error('Not signed in');
-  const session = await accounts.session(signIn.token);
-  if (!session) throw new Error('No session');
-  return { accountId: session.accountId, session: signIn.token };
+  return signIn(db, { issuer: 'https://accounts.google.com', subject, email, name });
+}
+
+/** The Account `accountId` signed in again, as on another device: a session of its own. */
+export async function signedInAgain(db: Database, accountId: string): Promise<SignedIn> {
+  const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
+  if (!account) throw new Error(`No Account ${accountId}`);
+  const { issuer, subject, email, name } = account;
+  return signIn(db, { issuer, subject, email, name });
 }
 
 /** A new Account, signed in (`signedInAccount`): its id. */

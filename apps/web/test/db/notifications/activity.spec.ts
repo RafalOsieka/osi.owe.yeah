@@ -27,7 +27,7 @@ import {
   participant,
   plainExpense,
 } from '../../e2e/harness/trip-builders';
-import { join, newAccount, useMigratedDatabase } from '../database';
+import { join, signedInAccount, signedInAgain, useMigratedDatabase } from '../database';
 
 const describeDb = describeWithDocker();
 
@@ -100,38 +100,47 @@ describeDb('Notifications', () => {
   }
 
   /**
-   * Subscribes `device` to the Trip's Notifications, for the Participant whose Account
-   * registers it, with keys the stand-in decrypts with, or with `keys`.
+   * Subscribes the device signed in with the session `device` to the Trip's Notifications, at
+   * the stand-in under the session's id, with keys the stand-in decrypts with, or with `keys`.
    */
-  async function subscribe(
-    tripId: string,
-    device: string,
-    participantId: string,
-    keys?: PushKeys,
-  ): Promise<void> {
+  async function subscribe(tripId: string, device: string, keys?: PushKeys): Promise<void> {
     const subscription = pushService.subscription(device);
     const request = { ...subscription, keys: keys ?? subscription.keys };
-    expect(await registering.register(tripId, device, participantId, request)).toBe('registered');
+    expect(await registering.register(tripId, device, request)).toBe('registered');
+  }
+
+  /** Another device of the Account `accountId`, signed in on it: its session's id. */
+  async function anotherDevice(accountId: string): Promise<string> {
+    return (await signedInAgain(db(), accountId)).sessionId;
   }
 
   /**
    * A Trip with Kasia, Ania and Ola, created by Kasia's Account, which Ania's and Ola's have
-   * joined, with a device subscribed for each of them, named after them.
+   * joined, with a device of each of them subscribed: its session's id.
    */
   async function subscribedTrip() {
     const kasia = participant('Kasia');
     const ania = participant('Ania');
     const ola = participant('Ola');
     const trip = newTrip('Croatia 2026', [kasia, ania, ola]);
-    const kasias = await newAccount(db(), 'Kasia');
-    await push(trip.id, kasias, ...creation(trip));
-    const anias = await newAccount(db(), 'Ania');
-    await join(db(), anias, ania.id);
-    const devices = { kasia: uuidv7(), ania: uuidv7(), ola: uuidv7() };
-    await subscribe(trip.id, devices.kasia, kasia.id);
-    await subscribe(trip.id, devices.ania, ania.id);
-    await subscribe(trip.id, devices.ola, ola.id);
-    return { trip, kasias, anias, kasia, ania, ola, devices };
+    const kasias = await signedInAccount(db(), 'Kasia');
+    await push(trip.id, kasias.accountId, ...creation(trip));
+    const anias = await signedInAccount(db(), 'Ania');
+    await join(db(), anias.accountId, ania.id);
+    const olas = await signedInAccount(db(), 'Ola');
+    await join(db(), olas.accountId, ola.id);
+    const devices = { kasia: kasias.sessionId, ania: anias.sessionId, ola: olas.sessionId };
+    for (const device of Object.values(devices)) await subscribe(trip.id, device);
+    return {
+      trip,
+      kasias: kasias.accountId,
+      anias: anias.accountId,
+      olas: olas.accountId,
+      kasia,
+      ania,
+      ola,
+      devices,
+    };
   }
 
   it("tells the devices of the Participants a change affects what it did, but not the author's", async () => {
@@ -187,12 +196,12 @@ describeDb('Notifications', () => {
     expect(pushService.payloadsOf(devices.ola)).toEqual([activity(trip, second, latest, 2)]);
   });
 
-  it('tells every device an Account subscribed, and none of the Account that made the change', async () => {
-    const { trip, kasias, kasia, ania, devices } = await subscribedTrip();
-    const kasiasLaptop = uuidv7();
-    const aniasLaptop = uuidv7();
-    await subscribe(trip.id, kasiasLaptop, kasia.id);
-    await subscribe(trip.id, aniasLaptop, ania.id);
+  it('tells every device an Account subscribed on, and none of the Account that made the change', async () => {
+    const { trip, kasias, anias, kasia, ania, devices } = await subscribedTrip();
+    const kasiasLaptop = await anotherDevice(kasias);
+    const aniasLaptop = await anotherDevice(anias);
+    await subscribe(trip.id, kasiasLaptop);
+    await subscribe(trip.id, aniasLaptop);
     const lidl = plainExpense(kasia, [kasia, ania]);
 
     await push(trip.id, kasias, change(lidl));
@@ -205,9 +214,9 @@ describeDb('Notifications', () => {
   });
 
   it('sends at most 10 Notifications at a time, and all of them in the end', async () => {
-    const { trip, kasias, kasia, ania, devices } = await subscribedTrip();
-    const more = Array.from({ length: 24 }, () => uuidv7());
-    for (const device of more) await subscribe(trip.id, device, ania.id);
+    const { trip, kasias, anias, kasia, ania, devices } = await subscribedTrip();
+    const more = await Promise.all(Array.from({ length: 24 }, () => anotherDevice(anias)));
+    for (const device of more) await subscribe(trip.id, device);
     pushService.answerAfter(50);
     onTestFinished(() => pushService.answerAfter(0));
     pushService.mostAtOnce();
@@ -232,13 +241,13 @@ describeDb('Notifications', () => {
   });
 
   it('warns about a stored subscription its keys cannot encrypt for, and prunes it', async () => {
-    const { trip, kasias, kasia, ania, ola, devices } = await subscribedTrip();
+    const { trip, kasias, olas, kasia, ania, ola, devices } = await subscribedTrip();
     // Stored before registration checked the keys' lengths, which its request schema does.
-    await subscribe(trip.id, devices.ania, ania.id, { p256dh: 'p256dh', auth: 'auth' });
+    await subscribe(trip.id, devices.ania, { p256dh: 'p256dh', auth: 'auth' });
     // Of the right length, but no point on the curve: registration takes it.
-    const offCurve = uuidv7();
+    const offCurve = await anotherDevice(olas);
     const { auth } = pushService.subscription(offCurve).keys;
-    await subscribe(trip.id, offCurve, ola.id, {
+    await subscribe(trip.id, offCurve, {
       p256dh: Buffer.alloc(65).toString('base64url'),
       auth,
     });
@@ -251,7 +260,7 @@ describeDb('Notifications', () => {
     expect(warn).toHaveBeenCalledTimes(2);
     expect(pushService.payloadsOf(devices.ola)).toHaveLength(2);
     const left = await registering.ofTrip(trip.id);
-    expect(left.map(({ deviceId }) => deviceId).toSorted()).toEqual(
+    expect(left.map(({ sessionId }) => sessionId).toSorted()).toEqual(
       [devices.kasia, devices.ola].toSorted(),
     );
   });

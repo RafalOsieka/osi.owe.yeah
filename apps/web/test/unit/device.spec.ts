@@ -25,7 +25,7 @@ const { participants: _, ...trip } = newTrip('Croatia 2026');
 
 /** A device with the Trip created on it, Kasia its creator. */
 async function setUp() {
-  const device = createDevice(new DeviceDb(uuidv7()), unreachable, uuidv7());
+  const device = createDevice(new DeviceDb(uuidv7()), unreachable);
   await device.createTrip(trip, kasia, [ania]);
   return device;
 }
