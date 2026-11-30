@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   INVITATION_TOKEN_HEADER,
+  myTripsResponseSchema,
   newInvitationSchema,
   pullResponseSchema,
   reminderMessageSchema,
@@ -545,6 +546,46 @@ describeApi('Trip API', () => {
     expect(await joined.json()).toEqual({ tripId: trip.id });
     const pull = pullResponseSchema.parse(await (await pullTrip(trip.id, anias.cookie)).json());
     expect(pull.you).toBe(ania.id);
+  });
+
+  it('gives My Trips with the session, and joins or declines an Invitation to its email by its id', async () => {
+    const { trip, kasias, ania } = await tripWithKasiaAndAnia();
+    const anias = await signedIn('Ania');
+    const [account] = await db().select().from(accounts).where(eq(accounts.id, anias.accountId));
+    const invited = async (participant: InvitationRequest['participant']) =>
+      newInvitationSchema.parse(
+        await (await invite(trip.id, kasias, { participant, email: account!.email })).json(),
+      );
+    const toAnia = await invited({ kind: 'existing', id: ania.id });
+    const toOla = await invited({ kind: 'new', ...participant('Ola') });
+    const myTrips = (cookie?: string) => fetch('/api/trips', { headers: deviceHeaders(cookie) });
+    const answer = (id: string, cookie: string | undefined, method: 'POST' | 'DELETE') =>
+      fetch(`/api/me/invitations/${id}${method === 'POST' ? '/join' : ''}`, {
+        method,
+        headers: deviceHeaders(cookie),
+      });
+
+    expect((await myTrips()).status).toBe(401);
+    const listed = myTripsResponseSchema.parse(await (await myTrips(anias.cookie)).json());
+    expect(listed).toMatchObject({
+      trips: [],
+      invitations: [
+        { id: toAnia.id, you: ania },
+        { id: toOla.id, you: { name: 'Ola' } },
+      ],
+    });
+    expect((await answer(toOla.id, undefined, 'DELETE')).status).toBe(401);
+    expect((await answer(toOla.id, kasias, 'DELETE')).status).toBe(404);
+    expect((await answer(toOla.id, anias.cookie, 'DELETE')).status).toBe(204);
+    expect((await answer(toOla.id, anias.cookie, 'POST')).status).toBe(404);
+
+    const joined = await answer(toAnia.id, anias.cookie, 'POST');
+    expect(await joined.json()).toEqual({ tripId: trip.id });
+    const version = (await pulled(trip.id, anias.cookie)).version;
+    expect(myTripsResponseSchema.parse(await (await myTrips(anias.cookie)).json())).toEqual({
+      trips: [{ id: trip.id, version }],
+      invitations: [],
+    });
   });
 
   it('answers one 404 for an Invitation that does not work, whatever the reason', async () => {

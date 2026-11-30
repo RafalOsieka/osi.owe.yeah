@@ -12,7 +12,7 @@ Words follow `GLOSSARY.md`. Copy that names a domain concept uses its canonical 
 - **What each tab leads with.**
   - Expenses: the Expenses, newest day first, each day with what was spent.
   - Balances: your Balance and the Suggested Repayments that settle it, then everyone's Balance.
-  - Trip: the People card (the first faces, how many Participants there are and how many have an Account, and Invite for Admins), which opens the People page and each person's page; then the Trip itself, then what only this device holds (Notifications, forgetting the Trip).
+  - Trip: the People card (the first faces, how many Participants there are and how many have an Account, and Invite for Admins), which opens the People page and each person's page; then the Trip itself, then what only this device holds (Notifications, installing the app).
 - **Rare things go last.** A form leads with what is always filled in (the amount, then the title, who paid, for whom). Options such as Money received or Itemise as a Receipt come at the end.
 
 ## Colour

@@ -6,9 +6,10 @@ import {
   type InvitationResponse,
   type JoinResponse,
   type NewInvitation,
+  type PendingInvitation,
   type TripInvitation,
 } from '@osi/owe-yeah-domain';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, notExists, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
 import { accounts, invitations, participants, trips } from '../db/schema';
@@ -43,21 +44,26 @@ export type NotAdmin = Refused<'notAdmin'>;
 /**
  * Invitations (ADR 0007): the one server module that makes them, lists, replaces, changes and
  * revokes them for a Trip's Admins, shows them to whoever holds their link, and joins an Account
- * to a Trip through one. A Trip's Invitations, and their emails, never reach its pull.
+ * to a Trip through one; and that lists the Invitations to an Account's email on My Trips, where
+ * it joins or declines them. A Trip's Invitations, and their emails, never reach its pull.
  * Everything here that changes one raises the Trip version, as the Trip's people change with it.
  */
 export function createInvitations(db: Database) {
+  /** What `find` and `findPending` read of an Invitation and its Trip. */
+  const invitationColumns = {
+    id: invitations.id,
+    participantId: invitations.participantId,
+    email: invitations.email,
+    tripId: trips.id,
+    tripName: trips.name,
+    currency: trips.currency,
+  };
+
   /** The live Invitation `id` and `token` name, of a Trip the operator hasn't blocked. */
   async function find(tx: Database | Transaction, id: string, token: string) {
     if (!z.uuid().safeParse(id).success) return undefined;
-    const [found] = await tx
-      .select({
-        participantId: invitations.participantId,
-        email: invitations.email,
-        tripId: trips.id,
-        tripName: trips.name,
-        currency: trips.currency,
-      })
+    const [invitation] = await tx
+      .select(invitationColumns)
       .from(invitations)
       .innerJoin(trips, eq(trips.id, invitations.tripId))
       .where(
@@ -67,7 +73,91 @@ export function createInvitations(db: Database) {
           isNull(trips.blockedAt),
         ),
       );
-    return found;
+    return invitation;
+  }
+
+  /**
+   * The live Invitation `id`, if it names the email of the Account `accountId`, of a Trip the
+   * operator hasn't blocked: the Account's verified email stands in for the token.
+   */
+  async function findPending(tx: Database | Transaction, id: string, accountId: string) {
+    if (!z.uuid().safeParse(id).success) return undefined;
+    const [invitation] = await tx
+      .select({ ...invitationColumns, email: accounts.email })
+      .from(invitations)
+      .innerJoin(trips, eq(trips.id, invitations.tripId))
+      .innerJoin(accounts, eq(accounts.email, invitations.email))
+      .where(and(eq(invitations.id, id), eq(accounts.id, accountId), isNull(trips.blockedAt)));
+    return invitation;
+  }
+
+  /** A live Invitation and its Trip, as `find` reads it. */
+  type Found = NonNullable<Awaited<ReturnType<typeof find>>>;
+
+  /**
+   * The live Participants of the Trips `tripIds`, as the Trip store orders them, for showing an
+   * Invitation (`shown`).
+   */
+  async function peopleOf(tripIds: string[]) {
+    if (tripIds.length === 0) return [];
+    return db
+      .select({ id: participants.id, name: participants.name, tripId: participants.tripId })
+      .from(participants)
+      .where(and(inArray(participants.tripId, tripIds), eq(participants.removed, false)))
+      .orderBy(asc(participants.createdAt), asc(participants.id));
+  }
+
+  /**
+   * The Invitation as it shows to whoever may see it: its Trip, the Participant it is for and the
+   * Trip's Participants, from `people` (`peopleOf`). `null` once its Participant is gone.
+   */
+  function shown(invitation: Found, people: Awaited<ReturnType<typeof peopleOf>>) {
+    const { tripId, tripName, currency, participantId } = invitation;
+    const everyone = people
+      .filter((person) => person.tripId === tripId)
+      .map(({ id, name }) => ({ id, name }));
+    const you = everyone.find(({ id }) => id === participantId);
+    if (!you) return null;
+    const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
+    return { trip, you, participants: everyone };
+  }
+
+  /**
+   * Joins the Account `accountId` to the Trip of the live `invitation` as its Participant, in
+   * the transaction `tx`, as `join` does. `live` says the Invitation is still the one found,
+   * checked once the Trip is locked: it may have died meanwhile, e.g. replaced, or joined by a
+   * sign-in on another device.
+   */
+  async function joinThrough(
+    tx: Transaction,
+    invitation: Found,
+    accountId: string,
+    live: SQL,
+  ): Promise<JoinResponse | Refused<JoinRefusal> | null> {
+    const { tripId, participantId } = invitation;
+    await lockTrip(tx, tripId);
+    const [member] = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(and(eq(participants.tripId, tripId), eq(participants.accountId, accountId)));
+    if (member) return { tripId };
+    const [account] = await tx
+      .select({ email: accounts.email })
+      .from(accounts)
+      .where(eq(accounts.id, accountId));
+    if (!account || account.email !== invitation.email) return { refused: 'otherEmail' };
+
+    const [taken] = await tx
+      .delete(invitations)
+      .where(and(eq(invitations.id, invitation.id), live))
+      .returning({ id: invitations.id });
+    if (!taken) return null;
+    await tx
+      .update(participants)
+      .set({ accountId, joinedAt: new Date() })
+      .where(eq(participants.id, participantId));
+    await raiseVersion(tx, tripId);
+    return { tripId };
   }
 
   /**
@@ -239,19 +329,10 @@ export function createInvitations(db: Database) {
      * removed), never made, a wrong token or a blocked Trip.
      */
     async open(id: string, token: string): Promise<InvitationResponse | null> {
-      const found = await find(db, id, token);
-      if (!found) return null;
-      const people = await db
-        .select({ id: participants.id, name: participants.name })
-        .from(participants)
-        .where(and(eq(participants.tripId, found.tripId), eq(participants.removed, false)))
-        // As the Trip store orders them.
-        .orderBy(asc(participants.createdAt), asc(participants.id));
-      const you = people.find(({ id }) => id === found.participantId);
-      if (!you) return null;
-      const { tripId, tripName, currency, email } = found;
-      const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
-      return { trip, you, participants: people, email };
+      const invitation = await find(db, id, token);
+      if (!invitation) return null;
+      const seen = shown(invitation, await peopleOf([invitation.tripId]));
+      return seen && { ...seen, email: invitation.email };
     },
 
     /**
@@ -260,8 +341,8 @@ export function createInvitations(db: Database) {
      * Participant, who is "you" there. `null` for one that doesn't work, as `open` finds it.
      */
     async readOnly(id: string, token: string): Promise<SeenReadOnly | null> {
-      const found = await find(db, id, token);
-      return found ? { tripId: found.tripId, you: found.participantId } : null;
+      const invitation = await find(db, id, token);
+      return invitation ? { tripId: invitation.tripId, you: invitation.participantId } : null;
     },
 
     /**
@@ -276,34 +357,78 @@ export function createInvitations(db: Database) {
       token: string,
       accountId: string,
     ): Promise<JoinResponse | Refused<JoinRefusal> | null> {
-      return db.transaction(async (tx): Promise<JoinResponse | Refused<JoinRefusal> | null> => {
+      return db.transaction(async (tx) => {
         const invitation = await find(tx, id, token);
         if (!invitation) return null;
-        const { tripId, participantId } = invitation;
-        await lockTrip(tx, tripId);
-        const [member] = await tx
-          .select({ id: participants.id })
-          .from(participants)
-          .where(and(eq(participants.tripId, tripId), eq(participants.accountId, accountId)));
-        if (member) return { tripId };
-        const [account] = await tx
-          .select({ email: accounts.email })
-          .from(accounts)
-          .where(eq(accounts.id, accountId));
-        if (!account || account.email !== invitation.email) return { refused: 'otherEmail' };
+        return joinThrough(tx, invitation, accountId, eq(invitations.tokenHash, hashToken(token)));
+      });
+    },
 
-        // Gone meanwhile, e.g. replaced or joined by a sign-in on another device.
-        const [taken] = await tx
-          .delete(invitations)
-          .where(and(eq(invitations.id, id), eq(invitations.tokenHash, hashToken(token))))
+    /**
+     * The live Invitations to the email of the Account `accountId`, oldest first, as My Trips
+     * shows them: each with its Trip, the Participant it is for and the Trip's Participants.
+     * Not those of a Trip the Account is in already, nor of a blocked one.
+     */
+    async pending(accountId: string): Promise<PendingInvitation[]> {
+      const inTrip = db
+        .select({ id: participants.id })
+        .from(participants)
+        .where(
+          and(eq(participants.tripId, invitations.tripId), eq(participants.accountId, accountId)),
+        );
+      const pending = await db
+        .select(invitationColumns)
+        .from(invitations)
+        .innerJoin(trips, eq(trips.id, invitations.tripId))
+        .innerJoin(accounts, eq(accounts.email, invitations.email))
+        .where(and(eq(accounts.id, accountId), isNull(trips.blockedAt), notExists(inTrip)))
+        .orderBy(asc(invitations.createdAt), asc(invitations.id));
+      const people = await peopleOf(pending.map(({ tripId }) => tripId));
+      return pending.flatMap((invitation) => {
+        const seen = shown(invitation, people);
+        return seen ? [{ id: invitation.id, ...seen }] : [];
+      });
+    },
+
+    /**
+     * Joins the Account `accountId` to the Trip of its pending Invitation `id`, from My Trips,
+     * as `join` does through the link: the Account's email, which the Invitation names, stands
+     * in for the token. `null` for an Invitation that doesn't work, or no longer names the
+     * Account's email.
+     */
+    async joinPending(id: string, accountId: string): Promise<JoinResponse | null> {
+      return db.transaction(async (tx) => {
+        const invitation = await findPending(tx, id, accountId);
+        if (!invitation) return null;
+        const joined = await joinThrough(
+          tx,
+          invitation,
+          accountId,
+          eq(invitations.email, invitation.email),
+        );
+        return joined && 'refused' in joined ? null : joined;
+      });
+    },
+
+    /**
+     * Declines the pending Invitation `id` of the Account `accountId`, from My Trips: its email
+     * goes, so it leaves the Account's My Trips, and its link stays, showing the Trip read-only.
+     * The Trip version goes up, as for an Admin's change of the email. `null` for an Invitation
+     * that doesn't work, or no longer names the Account's email.
+     */
+    async decline(id: string, accountId: string): Promise<{ id: string } | null> {
+      return db.transaction(async (tx) => {
+        const invitation = await findPending(tx, id, accountId);
+        if (!invitation) return null;
+        await lockTrip(tx, invitation.tripId);
+        const [declined] = await tx
+          .update(invitations)
+          .set({ email: null })
+          .where(and(eq(invitations.id, id), eq(invitations.email, invitation.email)))
           .returning({ id: invitations.id });
-        if (!taken) return null;
-        await tx
-          .update(participants)
-          .set({ accountId, joinedAt: new Date() })
-          .where(eq(participants.id, participantId));
-        await raiseVersion(tx, tripId);
-        return { tripId };
+        if (!declined) return null;
+        await raiseVersion(tx, invitation.tripId);
+        return declined;
       });
     },
   };

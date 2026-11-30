@@ -112,7 +112,6 @@ provideOpenTrip({
     const headers = { [INVITATION_TOKEN_HEADER]: view.token };
     return revisionsResponseSchema.parse(await syncApi(path, { headers })).revisions;
   },
-  forget: refuse,
   turnOnNotifications: refuse,
   turnOffNotifications: refuse,
   addParticipant: refuse,

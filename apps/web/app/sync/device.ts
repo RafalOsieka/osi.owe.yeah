@@ -8,7 +8,10 @@ import {
   type Currency,
   type Expense,
   type ExpenseProblem,
+  type JoinResponse,
+  type MyTripsResponse,
   type Participant,
+  type PendingInvitation,
   type PullResponse,
   type PushRequest,
   type PushResponse,
@@ -24,7 +27,7 @@ import {
   type TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { v7 as uuidv7 } from 'uuid';
-import { computed, readonly, ref, shallowReactive } from 'vue';
+import { computed, readonly, ref, shallowReactive, shallowRef } from 'vue';
 import {
   NOTIFICATIONS_OFF,
   type AcceptedVersion,
@@ -78,6 +81,18 @@ export class SignedOutError extends Error {
 export type Transport = {
   push(tripId: string, request: PushRequest): Promise<PushResponse | 'notInTrip'>;
   pull(tripId: string, since?: number): Promise<PullResponse | 'notInTrip'>;
+  /**
+   * The Account's Trips with their Trip versions, and the Invitations to its email. Rejects
+   * like `pull`: with an `OfflineError` or a `SignedOutError`.
+   */
+  myTrips(): Promise<MyTripsResponse>;
+  /**
+   * Joins the Trip of an Invitation to the Account's email, never through the outbox. Rejects
+   * on any answer but joined, e.g. offline, or for an Invitation that no longer works.
+   */
+  joinInvitation(invitationId: string): Promise<JoinResponse>;
+  /** Declines an Invitation to the Account's email; rejects like `joinInvitation`. */
+  declineInvitation(invitationId: string): Promise<void>;
   /** The automatic rate of `from` in the Trip currency on a local `date`, ahead of the pull. */
   lookupRate(tripId: string, from: Currency, date: string): Promise<RateLookup>;
   /** An Expense's Revisions, newest first. */
@@ -173,9 +188,11 @@ type ExpenseEntry = OutboxEntry & { change: Extract<QueuedChange, { kind: 'expen
  * The device reaches the server through `transport`, as the signed-in Account, whose session
  * holds its push subscriptions. Once the server refuses the session (`signedOut`), the device
  * keeps its Trips and outbox and changes keep queueing, but sync waits for the next run of the
- * app, after signing in again. A Trip the server says the Account is no longer in leaves the
- * device with its queued changes, and a Notice on My Trips says so (`readNotices`); one the
- * Account leaves on this device (`TripHandle.leave`) leaves it with none.
+ * app, after signing in again. My Trips follows the Account (`refreshTrips`): the device asks
+ * the server for the Account's Trips, brings those new to it and pulls those that changed. A
+ * Trip the server says the Account is no longer in leaves the device with its queued changes,
+ * and a Notice on My Trips says so (`readNotices`); one the Account leaves on this device
+ * (`TripHandle.leave`) leaves it with none, as leaving is the only way to drop a Trip.
  */
 export function createDevice(db: DeviceDb, transport: Transport) {
   // The sync running for each Trip, and whether a change was made meanwhile.
@@ -188,6 +205,13 @@ export function createDevice(db: DeviceDb, transport: Transport) {
   // is no news to tell on My Trips.
   const leaving = new Set<string>();
   const notifications = createNotifications(db, transport);
+  // The Invitations to the Account's email, as the server last listed them in this run of the
+  // app: never kept on the device, as each one is joined or declined online only. Those
+  // answered in this run stay out, also of a list the server gave before the answer.
+  const invitations = shallowRef<readonly PendingInvitation[]>([]);
+  const answeredInvitations = new Set<string>();
+  // The refresh of My Trips running, which a second ask joins.
+  let refreshing: Promise<void> | null = null;
 
   async function entriesOf(tripId: string): Promise<OutboxEntry[]> {
     return db.outbox.where('tripId').equals(tripId).sortBy('seq');
@@ -201,7 +225,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     );
   }
 
-  /** One Trip opened on this device, as a screen shows it; `undefined` when it isn't here. */
+  /** One Trip on this device, as a screen shows it; `undefined` when it isn't here. */
   async function read(tripId: string): Promise<DeviceTripView | undefined> {
     return db.transaction('r', db.trips, db.outbox, async () => {
       const stored = await db.trips.get(tripId);
@@ -209,11 +233,15 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     });
   }
 
-  /** Every Trip opened on this device, as a screen shows it, most recently opened first. */
+  /**
+   * Every Trip on this device, as a screen shows it, most recently opened first; those never
+   * opened here, which came with My Trips, last, the newest first.
+   */
   async function readAll(): Promise<DeviceTripView[]> {
     return db.transaction('r', db.trips, db.outbox, async () => {
-      const trips = (await db.trips.toArray()).toSorted((a, b) =>
-        b.openedAt.localeCompare(a.openedAt),
+      // UUIDv7 ids sort by when the Trip was created.
+      const trips = (await db.trips.toArray()).toSorted(
+        (a, b) => b.openedAt.localeCompare(a.openedAt) || b.id.localeCompare(a.id),
       );
       return Promise.all(trips.map(async (stored) => viewOf(stored, await entriesOf(stored.id))));
     });
@@ -240,6 +268,83 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       });
     });
     failures.delete(tripId);
+  }
+
+  /**
+   * Brings My Trips in line with the server, or joins the refresh running already: asks for the
+   * Account's Trips and the Invitations to its email, brings each Trip new to this device and
+   * syncs each one whose Trip version moved, so a Trip joined on another device works offline
+   * here from then on. A Trip this device holds that the list leaves out syncs too: one the
+   * Account is no longer in leaves the device on the server's own answer, and one created here
+   * that hasn't reached the server yet is sent. Every other Trip only gives the server its push
+   * subscription, if this run of the app hasn't yet. Never rejects: offline, the device keeps
+   * what it has; a refused session makes it `signedOut`.
+   */
+  function refreshTrips(): Promise<void> {
+    refreshing ??= refreshOnce().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  async function refreshOnce(): Promise<void> {
+    if (signedOut.value) return;
+    const listed = await transport.myTrips().catch((error) => {
+      if (error instanceof SignedOutError) signedOut.value = true;
+      return null;
+    });
+    if (!listed) return;
+    invitations.value = listed.invitations.filter(({ id }) => !answeredInvitations.has(id));
+    const versions = new Map(listed.trips.map(({ id, version }) => [id, version]));
+    const held = await db.trips.toArray();
+    const onDevice = new Set(held.map(({ id }) => id));
+    const unchanged = ({ id, snapshot }: DeviceTrip) =>
+      versions.has(id) && versions.get(id) === snapshot?.version;
+    await Promise.all([
+      ...held.map((stored) =>
+        unchanged(stored) ? notifications.reconcile(stored.id).catch(() => {}) : sync(stored.id),
+      ),
+      ...listed.trips
+        .filter(({ id }) => !onDevice.has(id))
+        .map(({ id }) => fetchTrip(id, { opened: false })),
+    ]);
+  }
+
+  /**
+   * Joins the Trip of the Invitation to the Account's email `invitationId`, from My Trips,
+   * online only: resolves to the Trip's id, which then comes to the device as any Trip that
+   * isn't on it yet. Rejects when the server didn't join it, e.g. offline, or for an Invitation
+   * that no longer works; My Trips is refreshed then, so a dead one leaves it.
+   */
+  async function joinInvitation(invitationId: string): Promise<string> {
+    const { tripId } = await answered(invitationId, transport.joinInvitation(invitationId));
+    await fetchTrip(tripId);
+    return tripId;
+  }
+
+  /**
+   * Declines the Invitation to the Account's email `invitationId`, from My Trips, online only:
+   * it leaves My Trips, and its link stays, showing the Trip read-only. Rejects like
+   * `joinInvitation`.
+   */
+  async function declineInvitation(invitationId: string): Promise<void> {
+    await answered(invitationId, transport.declineInvitation(invitationId));
+  }
+
+  /**
+   * `answer`, once the server answered about the Invitation `invitationId`, which then leaves
+   * My Trips; on a failure, My Trips is refreshed instead, and it rejects.
+   */
+  async function answered<T>(invitationId: string, answer: Promise<T>): Promise<T> {
+    try {
+      const result = await answer;
+      answeredInvitations.add(invitationId);
+      invitations.value = invitations.value.filter(({ id }) => id !== invitationId);
+      return result;
+    } catch (error) {
+      void refreshTrips();
+      throw error;
+    }
   }
 
   /**
@@ -333,11 +438,15 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
   /**
    * Brings a Trip this device doesn't have yet from the server, e.g. one whose address was
-   * opened: pulls it and keeps it on the device. Answers `notInTrip` when the signed-in Account
-   * is in no such Trip, and `unreachable` when the server can't be asked (e.g. no signal) or
-   * refuses the session, which makes the device `signedOut`.
+   * opened: pulls it and keeps it on the device, as opened now, unless `opened` is `false`, for
+   * one that only came with My Trips. Answers `notInTrip` when the signed-in Account is in no
+   * such Trip, and `unreachable` when the server can't be asked (e.g. no signal) or refuses the
+   * session, which makes the device `signedOut`.
    */
-  async function fetchTrip(tripId: string): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
+  async function fetchTrip(
+    tripId: string,
+    { opened = true } = {},
+  ): Promise<'fetched' | 'notInTrip' | 'unreachable'> {
     const pulled = await transport.pull(tripId).catch((error) => {
       if (error instanceof SignedOutError) signedOut.value = true;
       return null;
@@ -350,7 +459,7 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       await db.trips.add({
         id: tripId,
         you,
-        openedAt: new Date().toISOString(),
+        openedAt: (opened ? new Date() : new Date(0)).toISOString(),
         snapshot: serverTrip,
         rates,
         lastCurrency: null,
@@ -473,21 +582,6 @@ export function createDevice(db: DeviceDb, transport: Transport) {
       async open(): Promise<void> {
         await db.trips.update(tripId, { openedAt: new Date().toISOString() });
         void sync(tripId);
-      },
-
-      /**
-       * Forgets the Trip on this device, with every change not synced yet: those are lost. The
-       * Trip and its Participants stay on the server; its address opens it again. A push
-       * subscription the server may have goes on a later `syncForgotten`.
-       */
-      async forget(): Promise<void> {
-        await db.transaction('rw', db.trips, db.outbox, db.forgotten, async () => {
-          const device = await db.trips.get(tripId);
-          if (device) await notifications.forget(device);
-          await db.outbox.where('tripId').equals(tripId).delete();
-          await db.trips.delete(tripId);
-        });
-        failures.delete(tripId);
       },
 
       /**
@@ -843,8 +937,14 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     renewSubscription,
     trip,
     sync,
-    /** Removes the server's push subscriptions of Trips forgotten here. Never rejects. */
-    syncForgotten: notifications.removeAllForgotten,
+    refreshTrips,
+    /**
+     * The Invitations to the Account's email, as My Trips shows them with Join and Decline: as
+     * the server last listed them in this run of the app (`refreshTrips`), none before.
+     */
+    invitations: computed(() => invitations.value),
+    joinInvitation,
+    declineInvitation,
   };
 }
 

@@ -457,10 +457,11 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   await page.getByRole('button', { name: 'Back to My Trips' }).click();
   await page.getByRole('link', { name: /Alps 2026/ }).click();
   await page.getByRole('button', { name: 'Back to My Trips' }).click();
-  const trips = page.getByRole('main').getByRole('listitem');
-  await expect(trips.nth(0)).toContainText('Lakes 2026');
-  await expect(trips.nth(1)).toContainText('Alps 2026');
-  await expect(page.getByRole('region', { name: 'Settled' })).toContainText('Alps 2026');
+  // The Account's other Trips come to My Trips too, never opened here, so below Lakes 2026.
+  await expect(page.getByRole('main').getByRole('link').first()).toContainText('Lakes 2026');
+  const settled = page.getByRole('region', { name: 'Settled' });
+  await expect(settled).toContainText('Alps 2026');
+  await expect(settled).not.toContainText('Lakes 2026');
 });
 
 test('saving a new Expense returns to the Expenses tab where it was scrolled', async ({ page }) => {

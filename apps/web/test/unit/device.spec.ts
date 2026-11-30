@@ -11,6 +11,9 @@ const noSignal = () => Promise.reject(new OfflineError());
 const unreachable: Transport = {
   push: noSignal,
   pull: noSignal,
+  myTrips: noSignal,
+  joinInvitation: noSignal,
+  declineInvitation: noSignal,
   lookupRate: noSignal,
   revisions: noSignal,
   subscribe: noSignal,

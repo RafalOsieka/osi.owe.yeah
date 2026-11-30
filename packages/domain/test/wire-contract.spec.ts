@@ -10,6 +10,7 @@ import {
   invitationResponseSchema,
   joinResponseSchema,
   meResponseSchema,
+  myTripsResponseSchema,
   newInvitationSchema,
   pullQuerySchema,
   pullResponseSchema,
@@ -71,6 +72,7 @@ describe('the wire contract', () => {
       responses: accepted({
         push: pushResponseSchema,
         pull: pullResponseSchema,
+        myTrips: myTripsResponseSchema,
         revisions: revisionsResponseSchema,
         rates: rateLookupSchema,
         reminderStatus: reminderStatusSchema,

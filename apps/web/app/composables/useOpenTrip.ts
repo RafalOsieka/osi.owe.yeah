@@ -28,7 +28,7 @@ export type ReadOnlyAccess = {
  * open instead, nothing is kept on the device, and every change is refused: its pages show no
  * control that makes one.
  */
-export interface OpenTrip extends Omit<TripHandle, 'forget'> {
+export interface OpenTrip extends TripHandle {
   /** The Trip as this device shows it, its changes not synced yet included. */
   trip: Readonly<Ref<LocalTrip>>;
   /**
@@ -49,8 +49,6 @@ export interface OpenTrip extends Omit<TripHandle, 'forget'> {
   notices: Readonly<Ref<Notice[]>>;
   /** Push notifications for the Trip on this device (#41). */
   notifications: Readonly<Ref<DeviceNotifications>>;
-  /** Opens My Trips, then forgets the Trip on this device, losing changes not synced yet. */
-  forget(): Promise<void>;
   /** How the Trip is seen read-only through an Invitation; `null` for an Account in the Trip. */
   readOnly: Readonly<Ref<ReadOnlyAccess | null>>;
 }

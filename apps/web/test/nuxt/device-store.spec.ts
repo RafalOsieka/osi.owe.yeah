@@ -34,12 +34,12 @@ describe('the device store', () => {
 
     const db = new DeviceDb(name);
 
-    // Each link ran on what the one before left, v8 emptying the store and v9 adding the
-    // Notices on My Trips.
-    expect(db.verno).toBe(9);
+    // Each link ran on what the one before left, v8 emptying the store, v9 adding the Notices
+    // on My Trips and v10 deleting the Trips forgotten, as Forget retired.
+    expect(db.verno).toBe(10);
     expect(await db.trips.toArray()).toEqual([]);
     expect(await db.outbox.toArray()).toEqual([]);
-    expect(await db.forgotten.toArray()).toEqual([]);
     expect(await db.notices.toArray()).toEqual([]);
+    expect(db.tables.map(({ name }) => name).toSorted()).toEqual(['notices', 'outbox', 'trips']);
   });
 });

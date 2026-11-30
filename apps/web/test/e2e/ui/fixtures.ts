@@ -6,12 +6,13 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { v7 as uuidv7 } from 'uuid';
 import { createDatabaseClient } from '../../../server/db/client';
 import { join, removeFromTrip, signedInAccount } from '../../db/database';
-import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
 import { DEFAULT_DATABASE_URL, allow } from '../harness/postgres';
 import { startPushService } from '../harness/push-service';
-import { SIGNED_OUT } from '../harness/signed-in';
+import { SIGNED_IN, SIGNED_OUT } from '../harness/signed-in';
 import { change, creation, newTrip, participant, plainExpense } from '../harness/trip-builders';
 
 /** Another person's Account, and what joins it to a Trip or takes it out (`test`'s `accounts`). */
@@ -54,6 +55,10 @@ declare global {
  * `accounts` reaches the servers' database for what a journey needs without its screens:
  * another person's Account, signed in on a device of its own without a browser, joining a Trip
  * as an Invitation does, and taking an Account out of one, as removal does.
+ *
+ * A journey that starts signed in (`SIGNED_IN`, the projects' default) starts as a person of its
+ * own, Alex, signed in through the stand-in provider, which signs this browser in as them again
+ * later: My Trips follows the Account, so journeys sharing one would see each other's Trips.
  */
 export const test = base.extend<
   { failOnCspViolation: undefined; shareSheet: undefined },
@@ -85,6 +90,21 @@ export const test = base.extend<
     },
     { auto: true },
   ],
+  storageState: async ({ storageState, browser, baseURL }, use) => {
+    if (storageState !== SIGNED_IN) return use(storageState);
+    const subject = `alex-${uuidv7()}`;
+    const person = { ...DEFAULT_PERSON, subject, email: `${subject}@example.com` };
+    allow(DEFAULT_DATABASE_URL, person.email);
+    const context = await browser.newContext({ storageState: SIGNED_OUT, baseURL });
+    await context.addCookies([{ ...personCookie(person), url: OIDC_URL }]);
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Continue with Google' }).click();
+    await expect(page.getByRole('link', { name: 'New Trip' })).toBeVisible();
+    const state = await context.storageState();
+    await context.close();
+    await use(state);
+  },
   pushService: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern.
     async ({}, use) => {

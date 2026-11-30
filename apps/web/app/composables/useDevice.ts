@@ -1,5 +1,7 @@
 import {
   NO_SUCH_TRIP,
+  joinResponseSchema,
+  myTripsResponseSchema,
   pullResponseSchema,
   pushResponseSchema,
   rateLookupSchema,
@@ -64,6 +66,24 @@ export function createHttpTransport(): Transport {
       if (notInTrip(response)) return 'notInTrip';
       if (!response.ok) throw new Error(`Pull failed with ${response.status}`);
       return pullResponseSchema.parse(response._data);
+    },
+    async myTrips() {
+      const response = await syncApi
+        // A connection that hangs counts as none, so the next refresh isn't stuck behind it.
+        .raw('/api/trips', { ignoreResponseError: true, timeout: 15_000 })
+        .catch(offline);
+      if (response.status === 401) throw new SignedOutError();
+      if (!response.ok) throw new Error(`My Trips failed with ${response.status}`);
+      return myTripsResponseSchema.parse(response._data);
+    },
+    async joinInvitation(invitationId) {
+      const response = await syncApi(`/api/me/invitations/${invitationId}/join`, {
+        method: 'POST',
+      });
+      return joinResponseSchema.parse(response);
+    },
+    async declineInvitation(invitationId) {
+      await syncApi(`/api/me/invitations/${invitationId}`, { method: 'DELETE' });
     },
     async lookupRate(tripId, from, date) {
       const response = await syncApi(`/api/trips/${tripId}/rates`, { query: { from, date } });

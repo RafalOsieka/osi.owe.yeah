@@ -54,7 +54,7 @@ test('the app sets no cookie but the session, so it needs no consent banner', as
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My Trips' })).toBeVisible();
-  expect((await context.cookies()).map(({ name }) => name)).toEqual(['owe-yeah-session']);
+  expect((await context.cookies(page.url())).map(({ name }) => name)).toEqual(['owe-yeah-session']);
 
   const signedOut = await browser.newContext({ storageState: SIGNED_OUT });
   const signedOutPage = await signedOut.newPage();
@@ -75,7 +75,7 @@ test('a Polish browser gets the app in Polish, each time it opens it', async ({ 
   await page.reload();
   await expect(myTrips).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
-  expect((await context.cookies()).map(({ name }) => name)).toEqual(['owe-yeah-session']);
+  expect((await context.cookies(page.url())).map(({ name }) => name)).toEqual(['owe-yeah-session']);
   await context.close();
 });
 

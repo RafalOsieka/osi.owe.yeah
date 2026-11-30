@@ -33,7 +33,15 @@
     "owes": "{name}: do oddania",
     "owed": "{name}: do odebrania",
     "even": "{name}: na zero",
-    "settledHeading": "Rozliczone"
+    "settledHeading": "Rozliczone",
+    "invitation": {
+      "label": "Zaproszenie",
+      "new": "Nowe",
+      "title": "Dołączyć do podróży {trip}?",
+      "help": "Masz zaproszenie jako {name}. Po dołączeniu zobaczysz każdy wydatek wpisany dla tej osoby i dodasz własne.",
+      "decline": "Odrzuć",
+      "failed": "Nie udało się. Sprawdź połączenie z internetem i spróbuj ponownie."
+    }
   },
   "signIn": {
     "help": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
@@ -104,15 +112,6 @@
       "lastChangedBy": "Ostatnio zmienione przez: {name} · {when}",
       "lastChangedByYou": "Ostatnio zmienione przez ciebie · {when}",
       "lastChanged": "Ostatnia zmiana: {when}"
-    },
-    "forget": {
-      "title": "Zapomnij tę podróż",
-      "help": "{name} zniknie tylko z tego urządzenia. Ty i pozostali uczestnicy zostajecie w podróży, a gdy otworzysz ją znowu, wróci.",
-      "row": "Tylko z tego urządzenia. Dla pozostałych podróż zostaje.",
-      "unsynced": "Wszystko zsynchronizowane. | Niezsynchronizowane zmiany na tym urządzeniu: 1. Zapomnienie podróży je utraci. | Niezsynchronizowane zmiany na tym urządzeniu: {count}. Zapomnienie podróży je utraci.",
-      "confirm": "Zapomnij",
-      "anyway": "Zapomnij | Zapomnij i utrać 1 zmianę | Zapomnij i utrać zmiany: {count}",
-      "keep": "Zachowaj podróż"
     }
   },
   "participants": {

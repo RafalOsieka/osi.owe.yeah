@@ -6,12 +6,15 @@ import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-do
 // while one is free), so Trips tell apart at a glance, the faces of its first Participants,
 // when its Expenses were (or "No Expenses yet"), your balance there under the name you are in
 // it, e.g. "Ania owes", and how many of your changes haven't synced yet. Above them, the Notices
-// on My Trips first, then the install nudge; below, the privacy notice and the terms. A first
-// visit, or a device whose last Trip left it, gets a welcome saying what the app does, with
-// "New Trip".
+// on My Trips first, then the Invitations to the Account's email, then the install nudge;
+// below, the privacy notice and the terms. A first visit, or a device whose last Trip left it,
+// gets a welcome saying what the app does, with "New Trip". Opening it asks the server for the
+// Account's Trips (`refreshTrips`), so a Trip joined on another device comes here too; offline,
+// it shows what this device has.
 const { t, locale } = useI18n();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
+onMounted(() => void device.refreshTrips());
 
 // Each Trip's tile tint, different for every Trip on this device while a free one is left.
 const tints = computed(() => distinctAvatarColors((trips.value ?? []).map(({ id }) => id)));
@@ -64,6 +67,8 @@ const groups = computed(() =>
     },
   ].filter((group) => group.rows.length > 0),
 );
+// Anything to list: a Trip, or an Invitation.
+const listing = computed(() => rows.value.length > 0 || device.invitations.value.length > 0);
 
 // When the Trip's Expenses were, e.g. "Jul 3 – 5", from their local days; `null` without any.
 // The days are calendar dates, so they are formatted in UTC to keep the device's zone out.
@@ -84,12 +89,13 @@ useHead({ title: () => t('myTrips.title') });
 </script>
 
 <template>
-  <NuxtLayout name="default" :title="rows.length > 0 ? $t('myTrips.title') : null">
-    <h1 v-if="rows.length === 0" class="sr-only">{{ $t('myTrips.title') }}</h1>
+  <NuxtLayout name="default" :title="listing ? $t('myTrips.title') : null">
+    <h1 v-if="!listing" class="sr-only">{{ $t('myTrips.title') }}</h1>
     <MyTripsNotices />
+    <PendingInvitations />
     <!-- Once there are Trips to keep safe: a first visit gets "New Trip" alone. -->
-    <template v-if="rows.length > 0">
-      <InstallNudge class="mb-3" />
+    <InstallNudge v-if="rows.length > 0" class="mb-3" />
+    <template v-if="listing">
       <section
         v-for="group in groups"
         :key="group.id"
@@ -184,7 +190,7 @@ useHead({ title: () => t('myTrips.title') });
     </div>
     <LegalLinks class="mt-auto pt-10" />
 
-    <template v-if="rows.length > 0" #action>
+    <template v-if="listing" #action>
       <UButton
         icon="i-lucide-plus"
         :label="$t('myTrips.create')"

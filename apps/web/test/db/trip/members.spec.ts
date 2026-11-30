@@ -64,6 +64,26 @@ describeDb('Trip members', () => {
     expect(await members.open('not-a-uuid', account)).toBeNull();
   });
 
+  it('lists the Trips an Account is in, with their versions, leaving out blocked ones', async () => {
+    const { trip, account, ania } = await createdTrip();
+    const { trip: tatry, account: tatrysOwner } = await createdTrip('Tatry');
+    const { trip: blocked, account: blockedOwner } = await createdTrip('Rügen');
+    await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, blocked.id));
+    // Ania is added by the push that follows the creation; joining raises the Trip version.
+    await db()
+      .insert(participants)
+      .values({ ...ania, tripId: trip.id });
+    const anias = await newAccount(db(), 'Ania');
+    await join(db(), anias, ania.id);
+    const members = createTripMembers(db());
+
+    expect(await members.tripsOf(account)).toEqual([{ id: trip.id, version: 2 }]);
+    expect(await members.tripsOf(anias)).toEqual([{ id: trip.id, version: 2 }]);
+    expect(await members.tripsOf(tatrysOwner)).toEqual([{ id: tatry.id, version: 1 }]);
+    expect(await members.tripsOf(blockedOwner)).toEqual([]);
+    expect(await members.tripsOf(await newAccount(db()))).toEqual([]);
+  });
+
   it('opens a Trip for an Account that joined it as another Participant', async () => {
     const { trip, ania } = await createdTrip();
     // Added by the push that follows the creation, as Trip sync applies it.
