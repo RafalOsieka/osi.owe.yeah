@@ -12,6 +12,7 @@ coverage
 # Playwright outputs
 test-results
 playwright-report
+**/playwright/.auth
 
 # Node dependencies
 node_modules

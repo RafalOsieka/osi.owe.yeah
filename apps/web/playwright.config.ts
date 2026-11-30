@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 import { generateVAPIDKeys } from 'web-push';
 import { UI_FRANKFURTER_PORT } from './test/e2e/harness/frankfurter';
+import { STAND_IN_CLIENT, UI_OIDC_PORT } from './test/e2e/harness/oidc-provider';
 import { DEFAULT_DATABASE_URL } from './test/e2e/harness/postgres';
+import { SIGNED_IN } from './test/e2e/harness/signed-in';
 
 const PORT = 3100;
 const TEST_ENVIRONMENT_PORT = 3101;
@@ -19,6 +21,12 @@ const env = {
   NUXT_NOTIFICATIONS_ANY_ENDPOINT: 'true',
   // Every journey creates its Trips from one client address.
   NUXT_TRIPS_PER_HOUR: '1000',
+  // Signing in goes through the stand-in provider the global setup starts, over plain http.
+  NUXT_GOOGLE_CLIENT_ID: STAND_IN_CLIENT.id,
+  NUXT_GOOGLE_CLIENT_SECRET: STAND_IN_CLIENT.secret,
+  NUXT_GOOGLE_ISSUER: `http://127.0.0.1:${UI_OIDC_PORT}`,
+  NUXT_INSECURE_ISSUER: 'true',
+  NUXT_INSECURE_COOKIES: 'true',
 };
 
 // The ui e2e suite: user journeys in a real browser against the built app and a disposable
@@ -39,14 +47,22 @@ export default defineConfig({
   // also run in WebKit as an iPhone. Not on Windows, whose WebKit build closes the page once
   // it goes offline; CI runs them on Linux. WebKit is slower, and on CI the Conflict journey
   // can outlast the default 30 s.
+  // Every journey starts signed in, as `DEFAULT_PERSON`, from the state `signed-in.setup.ts`
+  // stores; a journey of signing in starts signed out instead.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'setup', testMatch: /\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: SIGNED_IN },
+      dependencies: ['setup'],
+    },
     ...(process.platform === 'win32'
       ? []
       : [
           {
             name: 'webkit',
-            use: { ...devices['iPhone 15'] },
+            use: { ...devices['iPhone 15'], storageState: SIGNED_IN },
+            dependencies: ['setup'],
             grep: /@webkit/,
             timeout: 60_000,
           },
@@ -59,14 +75,19 @@ export default defineConfig({
     {
       command: 'nuxt build && node .output/server/index.mjs',
       url: `http://localhost:${PORT}`,
-      env: { ...env, PORT: String(PORT) },
+      env: { ...env, PORT: String(PORT), NUXT_ORIGIN: `http://localhost:${PORT}` },
       timeout: 300_000,
       reuseExistingServer: false,
     },
     {
       command: 'node .output/server/index.mjs',
       url: `http://localhost:${TEST_ENVIRONMENT_PORT}`,
-      env: { ...env, PORT: String(TEST_ENVIRONMENT_PORT), NUXT_TEST_ENVIRONMENT: 'true' },
+      env: {
+        ...env,
+        PORT: String(TEST_ENVIRONMENT_PORT),
+        NUXT_ORIGIN: `http://localhost:${TEST_ENVIRONMENT_PORT}`,
+        NUXT_TEST_ENVIRONMENT: 'true',
+      },
       reuseExistingServer: false,
     },
   ],

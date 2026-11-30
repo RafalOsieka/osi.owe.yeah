@@ -4,20 +4,14 @@ import { createNotifications } from '../notifications/activity';
 import type { VapidDetails } from '../notifications/delivery';
 import { createReminders } from '../notifications/reminders';
 import { createSubscriptions } from '../notifications/subscriptions';
+import { lazy } from '../utils/lazy';
 import { createTripLinks } from './links';
 import { createRates } from './rates';
 import { createTripStore } from './store';
 import { createTripSync } from './sync';
 
-/**
- * The composition root of the server's Trip modules: the one place that reaches for the
- * shared database and the runtime config. Each module is built on first use and kept for the
- * process, so nothing touches the database or the runtime config before a request needs it.
- */
-function lazy<T>(make: () => T): () => T {
-  let made: { value: T } | undefined;
-  return () => (made ??= { value: make() }).value;
-}
+// The composition root of the server's Trip modules: the one place that reaches for the
+// shared database and the runtime config. Each module is built on first use (`lazy`).
 
 /**
  * What Notifications and Reminders are signed with; `null` when no VAPID keys are set, so

@@ -26,11 +26,11 @@ self.addEventListener('message', (event) => {
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-// Every page is the app's, but for the API and the licenses file (`modules/client-licenses.ts`),
-// which the server answers.
+// Every page is the app's, but for the API, signing in (`server/routes/auth`) and the licenses
+// file (`modules/client-licenses.ts`), which the server answers.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/'), {
-    denylist: [/^\/api\//, /^\/licenses\.txt$/],
+    denylist: [/^\/api\//, /^\/auth\//, /^\/licenses\.txt$/],
   }),
 );
 

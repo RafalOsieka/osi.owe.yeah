@@ -144,6 +144,12 @@ jobs:
 
   images:
     runs-on: ubuntu-latest
+    # The server refuses to start without a sign-in provider and its public origin. Nothing
+    # here signs in, so any will do.
+    env:
+      NUXT_ORIGIN: http://localhost:3000
+      NUXT_GOOGLE_CLIENT_ID: images-check
+      NUXT_GOOGLE_CLIENT_SECRET: images-check
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,7 +172,8 @@ jobs:
           check() {
             image=$1 expected=$2
             docker run -d --name app --network healthz -p 3000:3000 \
-              -e DATABASE_URL=postgres://postgres:postgres@db:5432/postgres "$image"
+              -e DATABASE_URL=postgres://postgres:postgres@db:5432/postgres \
+              -e NUXT_ORIGIN -e NUXT_GOOGLE_CLIENT_ID -e NUXT_GOOGLE_CLIENT_SECRET "$image"
             for _ in $(seq 60); do
               health=$(curl -fsS http://localhost:3000/healthz) && break
               sleep 1
@@ -187,7 +194,8 @@ jobs:
       - name: Check the runtime image serves the app's public files
         run: |
           docker run -d --name app --network healthz -p 3000:3000 \
-            -e DATABASE_URL=postgres://postgres:postgres@db:5432/postgres owe-yeah-runtime
+            -e DATABASE_URL=postgres://postgres:postgres@db:5432/postgres \
+            -e NUXT_ORIGIN -e NUXT_GOOGLE_CLIENT_ID -e NUXT_GOOGLE_CLIENT_SECRET owe-yeah-runtime
           for _ in $(seq 60); do
             curl -fsS http://localhost:3000/healthz > /dev/null && break
             sleep 1

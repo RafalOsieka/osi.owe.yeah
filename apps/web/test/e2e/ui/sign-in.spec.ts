@@ -1,0 +1,112 @@
+import type { BrowserContext } from '@playwright/test';
+import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { SIGNED_OUT } from '../harness/signed-in';
+import { expect, test, tripLinkFor } from './fixtures';
+
+// Journeys of signing in through the stand-in provider, on a device that never has.
+
+test.use({ storageState: SIGNED_OUT });
+
+/** Makes this browser sign in as `person` at the stand-in provider. */
+async function signInAs(context: BrowserContext, person: Person): Promise<void> {
+  await context.addCookies([{ ...personCookie(person), url: `http://127.0.0.1:${UI_OIDC_PORT}` }]);
+}
+
+test('a Trip link opened signed out shows the sign-in screen, and signing in lands on the Trip @webkit', async ({
+  page,
+  request,
+}) => {
+  const link = await tripLinkFor(request, 'Hel 2026', ['Ania', 'Kasia']);
+
+  await page.goto(link);
+
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: "Split a Trip's Expenses among its Participants" }),
+  ).toBeVisible();
+  await expect(main).toContainText(
+    'No password: sign in with an account you already have. Your Trips follow you to every device.',
+  );
+  await expect(page).toHaveURL(link);
+  await main.getByRole('link', { name: 'Continue with Google' }).click();
+
+  // Back on the Trip, joined by its link's token, which the address then loses.
+  await expect(page.getByRole('dialog', { name: 'Who are you?' })).toContainText('Kasia');
+  await expect(page).toHaveURL(link.split('#')[0]!);
+  const cookies = await page.context().cookies();
+  expect(cookies.map(({ name, httpOnly, sameSite }) => ({ name, httpOnly, sameSite }))).toEqual([
+    { name: 'owe-yeah-session', httpOnly: true, sameSite: 'Strict' },
+  ]);
+
+  // Signed in, the device stays so on its next open.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'New Trip' })).toBeVisible();
+});
+
+test('offline, signing in is disabled and says it needs a connection @webkit', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+
+  const button = page.getByRole('button', { name: 'Continue with Google' });
+  await expect(button).toBeDisabled();
+  await expect(page.getByRole('note')).toHaveText(
+    "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
+  );
+
+  await context.setOffline(false);
+  await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeEnabled();
+  await expect(page.getByRole('note')).toBeHidden();
+});
+
+test("an email not on the Allowlist can't create an Account, and another account can sign in", async ({
+  page,
+  context,
+}) => {
+  await signInAs(context, {
+    looksLike: 'google',
+    subject: 'kasia-nowak',
+    email: 'Kasia.Nowak@o2.pl',
+    emailVerified: true,
+    name: 'Kasia',
+  });
+  await page.goto('/trips/new');
+
+  await page.getByRole('link', { name: 'Continue with Google' }).click();
+
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: "This email can't create an Account yet" }),
+  ).toBeVisible();
+  await expect(main).toContainText(
+    "Owe Yeah is open to a few people while it's being tested. You signed in as kasia.nowak@o2.pl, and nothing was saved.",
+  );
+  await expect(main.getByRole('link', { name: 'owe-yeah@osieka.dev' })).toHaveAttribute(
+    'href',
+    'mailto:owe-yeah@osieka.dev',
+  );
+  await expect(main.getByRole('link', { name: 'How we use your email' })).toHaveAttribute(
+    'href',
+    '/privacy',
+  );
+  // The email went no further than the address's fragment, which the app has dropped.
+  await expect(page).toHaveURL('/trips/new');
+  expect(await context.cookies('http://localhost:3100')).toEqual([]);
+
+  // The default person is on the Allowlist.
+  await context.clearCookies({ domain: '127.0.0.1' });
+  await main.getByRole('link', { name: 'Sign in with another account' }).click();
+  await expect(page.getByLabel('Trip name')).toBeVisible();
+});
+
+test('the privacy notice and the terms open without signing in', async ({ page }) => {
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { name: 'Terms of service', level: 1 })).toBeVisible();
+});

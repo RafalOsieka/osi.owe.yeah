@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+const dev = process.env.NODE_ENV === 'development';
+
 export default defineNuxtConfig({
   // SPA served by Nitro: the app works from local data, so there is nothing to server-render.
   ssr: false,
@@ -123,11 +125,29 @@ export default defineNuxtConfig({
     // counts them), keyed on `CF-Connecting-IP` like the rate limiter. Raised in development, as
     // the rate limiter is off there, and in the ui suite (`NUXT_TRIPS_PER_HOUR`): both send every
     // request without that header, so all of it counts as one address.
-    tripsPerHour: process.env.NODE_ENV === 'development' ? 1000 : 10,
+    tripsPerHour: dev ? 1000 : 10,
     // The Git commit the server was built from, which `/healthz` reports. The runtime image
     // bakes it in as `NUXT_COMMIT_SHA` from its `COMMIT_SHA` build arg; the prerendered app
     // can't carry it.
     commitSha: 'dev',
+    // Signing in (ADR 0007, `server/accounts`). The app's public origin, which providers return
+    // to at `<origin>/auth/<provider>/callback` (`NUXT_ORIGIN`, e.g. `https://example.com`).
+    // Google's OAuth client (`NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`), and its
+    // issuer (`NUXT_GOOGLE_ISSUER`), overridden only to point at a stand-in. The server refuses
+    // to start without a provider. Development signs in through the stand-in provider of
+    // `vp run dev:oidc` (`test/e2e/harness/oidc-provider.ts`, whose `STAND_IN_CLIENT` this is),
+    // as the ui and api suites do through their own settings.
+    origin: dev ? 'http://localhost:3000' : '',
+    google: {
+      clientId: dev ? 'owe-yeah' : '',
+      clientSecret: dev ? 'stand-in-secret' : '',
+      issuer: dev ? 'http://127.0.0.1:5556' : 'https://accounts.google.com',
+    },
+    // Tests and development only: `NUXT_INSECURE_ISSUER` lets an issuer answer over plain http,
+    // as the stand-in does, and `NUXT_INSECURE_COOKIES` sets cookies without `Secure` (and its
+    // `__Host-` prefix), for an app served over plain http.
+    insecureIssuer: dev,
+    insecureCookies: dev,
     // Whether this server is a test environment, whose data may be wiped: `NUXT_TEST_ENVIRONMENT`
     // turns on the app's banner saying so (#105). The device asks `/api/environment`, as the
     // same image runs on test and production and the prerendered app can't carry it.
@@ -153,8 +173,9 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
   security: {
-    // The Trip link is the credential (ADR 0001) and there are no cookie sessions, so CSRF
-    // tokens protect nothing here.
+    // CSRF tokens aren't needed: state-changing requests must come from the app's own pages
+    // and carry its sync schema header (`server/middleware/csrf.ts`), and the session cookie is
+    // `SameSite=Strict`.
     csrf: false,
     // Keyed on `CF-Connecting-IP`, which Cloudflare sets to the client's address and a client
     // can't forge, unlike the `X-Forwarded-For` Cloudflare appends to. Without Cloudflare in
@@ -163,9 +184,7 @@ export default defineNuxtConfig({
     // for the e2e suites (`UI_E2E`, and the api suite built under Vitest), whose requests all
     // come from one address.
     rateLimiter:
-      process.env.NODE_ENV === 'development' || process.env.UI_E2E || process.env.VITEST
-        ? false
-        : { ipHeader: 'cf-connecting-ip' },
+      dev || process.env.UI_E2E || process.env.VITEST ? false : { ipHeader: 'cf-connecting-ip' },
     // The app loads and connects to its own origin only: rates come through its own server.
     // Scripts run only by the hash of the prerendered shell or the nonce of a rendered page,
     // and what those load; without `https:` and `'unsafe-inline'` a browser that can't do
