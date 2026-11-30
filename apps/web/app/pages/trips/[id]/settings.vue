@@ -5,12 +5,13 @@ import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
 // the first faces, how many Participants there are and how many have an Account, and for
 // Admins online how many are invited; it opens the People page. Admins also get Invite on it,
 // which opens the Invite page (online only: offline it is disabled, saying why; none once the
-// Trip has as many Participants as it can). Then the Trip's name and Trip currency, and
-// Recently deleted; then what is only this device's: its notifications, installing the app
-// while the browser can, and forgetting the Trip (last, quiet, and asked first); and the
-// privacy notice and the terms. On iOS outside the installed app, the notifications row says
-// to add the app to the Home Screen instead. Seen read-only (#317 A-07), the name and Trip
-// currency are a plain row, and nothing is on this device.
+// Trip has as many Participants as it can). Then the Trip's name and Trip currency, which only
+// Admins change: anyone else sees a plain row saying so (#315 B-02). Then Recently deleted;
+// then what is only this device's: its notifications, installing the app while the browser
+// can, and forgetting the Trip (last, quiet, and asked first); and the privacy notice and the
+// terms. On iOS outside the installed app, the notifications row says to add the app to the
+// Home Screen instead. Seen read-only (#317 A-07), the name and Trip currency are a plain row,
+// and nothing is on this device.
 definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
 
@@ -115,10 +116,14 @@ const action =
         {{ $t('trip.settings.thisTrip') }}
       </h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <div v-if="readOnly" class="flex min-h-14 w-full flex-col justify-center px-4 py-3">
+        <div v-if="!admin" class="flex min-h-14 w-full flex-col justify-center px-4 py-3">
           <span class="text-highlighted">{{ $t('trip.details.title') }}</span>
           <span class="text-sm text-muted wrap-anywhere">
-            {{ $t('trip.details.row', { name: trip.name, currency: trip.currency }) }}
+            {{
+              readOnly
+                ? $t('trip.details.row', { name: trip.name, currency: trip.currency })
+                : $t('trip.details.adminsOnly', { name: trip.name, currency: trip.currency })
+            }}
           </span>
         </div>
         <NuxtLink v-else :to="`/trips/${trip.id}/details`" :class="row">

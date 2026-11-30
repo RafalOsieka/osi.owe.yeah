@@ -86,9 +86,11 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
   }
 
   /**
-   * A Trip's details, last write wins; who made the change is who last changed them. A new
-   * Trip currency causes no Conflict, as no Expense changes with it, but is refused once the
-   * Trip has a Repayment (deleted ones aside), whichever of the two came first on the device.
+   * A Trip's details, last write wins; who made the change is who last changed them. Only an
+   * Admin changes them: anyone else's change, e.g. one queued before they lost Admin, is
+   * refused as `notAdmin`. A new Trip currency causes no Conflict, as no Expense changes with
+   * it, but is refused once the Trip has a Repayment (deleted ones aside), whichever of the two
+   * came first on the device.
    */
   async function applyTripChange(
     change: TripChange,
@@ -98,6 +100,7 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     const changeId = change.id;
     return db.transaction(async (tx): Promise<ChangeResult> => {
       const trip = await lockTrip(tx, tripId);
+      if (!isAdminIn(trip, acting)) return { changeId, status: 'rejected', problems: ['notAdmin'] };
       const { name, currency } = change.trip;
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       if (currency !== trip.currency && tripCurrencyLocked(live)) {
@@ -111,9 +114,10 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
 
   /**
    * Adds, renames, removes or brings back a Participant, last write wins. Removing one that has
-   * an Account, or that an Expense references (deleted ones aside), is refused, and so is an id
-   * another Trip uses, and adding or bringing back one past `PARTICIPANT_LIMIT`. A removed
-   * Participant's live Invitation dies with the removal.
+   * an Account, or that an Expense references (deleted ones aside), is refused, and so is
+   * removing by anyone but an Admin (`notAdmin`), an id another Trip uses, and adding or
+   * bringing back one past `PARTICIPANT_LIMIT`. A removed Participant's live Invitation dies
+   * with the removal.
    */
   async function applyParticipantChange(
     change: ParticipantChange,
@@ -128,6 +132,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       );
       if (removed && withAccount) {
         return { changeId, status: 'rejected', problems: ['participantHasAccount'] };
+      }
+      if (removed && !isAdminIn(trip, acting)) {
+        return { changeId, status: 'rejected', problems: ['notAdmin'] };
       }
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       const referenced = removed && expensesReferencing(live, participant.id) > 0;
@@ -268,7 +275,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
      * The sync push: applies a device's outbox changes to the Trip in order, each made by the
      * `acting` Participant, and answers with a result per change. Trip details and Participants
      * are last-write-wins, except that a Participant with an Account or one an Expense references
-     * is never removed. A new Trip currency rewrites no Expense (ADR 0003).
+     * is never removed, and only an Admin changes the Trip details or removes a Participant. A
+     * new Trip currency rewrites no Expense (ADR 0003).
      * An Expense change carries the Expense's full new state and the version it was based on;
      * it is accepted only if it follows the Trip's rules and that version is still current,
      * and then kept as a Revision. It brings back any removed Participant it references.
@@ -342,6 +350,11 @@ async function lockTrip(tx: Transaction, tripId: string): Promise<WholeTrip> {
   // deploy/osieka-dev), so a push that races that fails here.
   if (!trip) throw new Error(`Trip ${tripId} is gone`);
   return trip;
+}
+
+/** `isAdmin` of `people-changes.ts`, on the Trip `lockTrip` has read, with no query of its own. */
+function isAdminIn({ participants }: WholeTrip, acting: string): boolean {
+  return participants.some(({ id, role }) => id === acting && role !== null);
 }
 
 /** Whether `adding` more live Participants would make the Trip's more than `PARTICIPANT_LIMIT`. */

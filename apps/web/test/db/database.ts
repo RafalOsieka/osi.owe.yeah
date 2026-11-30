@@ -1,11 +1,11 @@
 import { runMigrations } from '@osi/owe-yeah-migrator';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll } from 'vitest';
 import { createAccounts } from '../../server/accounts/accounts';
 import type { VerifiedIdentity } from '../../server/accounts/identity';
 import { createDatabaseClient, type Database, type DatabaseClient } from '../../server/db/client';
-import { accounts, allowlist, participants } from '../../server/db/schema';
+import { accounts, allowlist, participants, trips } from '../../server/db/schema';
 import { provisionEmptyDatabase } from '../e2e/harness/postgres';
 
 /**
@@ -69,13 +69,20 @@ export async function newAccount(db: Database, name?: string): Promise<string> {
 
 /**
  * Makes the Account `accountId` the Participant `participantId`, joining that Participant's Trip
- * as them, as an Invitation does, for a test that isn't about Invitations.
+ * as them and raising its version, as an Invitation does, for a test that isn't about
+ * Invitations.
  */
 export async function join(db: Database, accountId: string, participantId: string): Promise<void> {
-  await db
+  const [joined] = await db
     .update(participants)
     .set({ accountId, joinedAt: new Date() })
-    .where(eq(participants.id, participantId));
+    .where(eq(participants.id, participantId))
+    .returning({ tripId: participants.tripId });
+  if (!joined) throw new Error(`No Participant ${participantId}`);
+  await db
+    .update(trips)
+    .set({ version: sql`${trips.version} + 1` })
+    .where(eq(trips.id, joined.tripId));
 }
 
 /**

@@ -96,6 +96,7 @@
     "details": {
       "title": "Name and Trip currency",
       "row": "{name} · {currency}",
+      "adminsOnly": "{name} · {currency} · Only Admins change them",
       "save": "Save",
       "currencyHelp": "Balances are shown and settled in this currency. Changing it keeps every Expense as entered; each is converted at its own day's rate.",
       "currencyChange": "Balances will be recalculated in {currency}. Every Expense keeps its amount and currency; each is converted at its own day's rate.",
@@ -644,6 +645,12 @@
     "removalRefused": "{name} wasn't removed: they're on an Expense now.",
     "removalRefusedBy": "{name} wasn't removed: {title} includes them now.",
     "participantHasAccount": "{name} wasn't removed: they have an Account now.",
+    "removalNotAdmin": "{name} wasn't removed: you're no longer an Admin.",
+    "notAdmin": {
+      "name": "Your change to the Trip name wasn't saved: you're no longer an Admin.",
+      "currency": "Your change to the Trip currency wasn't saved: you're no longer an Admin.",
+      "both": "Your change to the Trip name and Trip currency wasn't saved: you're no longer an Admin."
+    },
     "currencyChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved: someone recorded a Repayment meanwhile, and the Trip currency can't change to {currency} once the Trip has one.",
     "tripChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved: the server couldn't read it.",
     "participantChangeRefused": "Your change to {name} wasn't saved: the server couldn't read it.",
@@ -879,6 +886,38 @@
     "admin": "Admin",
     "nameInTrip": "Name in this Trip",
     "saveName": "Save",
+    "role": {
+      "title": "In the Trip",
+      "ownerYou": "You're the Owner: no one can remove you or take Admin away.",
+      "owner": "{name} is the Owner: no one can remove them or take Admin away.",
+      "adminYou": "You're an Admin: you invite people, remove them, make Admins, and change the Trip name and Trip currency.",
+      "admin": "{name} is an Admin: invites people, removes them, makes Admins, and changes the Trip name and Trip currency.",
+      "noneYou": "You're in the Trip with an Account, and edit every Expense.",
+      "none": "{name} is in the Trip with an Account, and edits every Expense.",
+      "offline": "Needs a connection",
+      "makeAdmin": {
+        "action": "Make Admin",
+        "title": "Make {name} an Admin?",
+        "help": "{name} can then invite people, remove them, make Admins, and change the Trip name and Trip currency.",
+        "confirm": "Make Admin",
+        "done": "{name} is an Admin now"
+      },
+      "removeAdmin": {
+        "action": "Remove Admin",
+        "title": "Remove {name} as Admin?",
+        "help": "{name} stays in the Trip and keeps editing every Expense.",
+        "confirm": "Remove Admin",
+        "done": "{name} is no longer an Admin"
+      },
+      "stepDown": {
+        "action": "Step down as Admin",
+        "title": "Step down as Admin?",
+        "help": "You stay in the Trip and keep editing every Expense. Another Admin can make you an Admin again.",
+        "confirm": "Step down",
+        "done": "You're no longer an Admin"
+      },
+      "failed": "That didn't work. Try again."
+    },
     "invitation": {
       "title": "Invitation",
       "offline": "Invitation details need a connection",

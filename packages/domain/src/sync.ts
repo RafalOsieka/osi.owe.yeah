@@ -27,7 +27,7 @@ import { tripSchema } from './trip.ts';
  * bump that changes what the outbox has to send also appends a link to the store's migration
  * chain (`migrations` in the web app), so queued changes go out in the new schema.
  */
-export const SYNC_SCHEMA_VERSION = 5;
+export const SYNC_SCHEMA_VERSION = 6;
 
 /** The request header that carries the sync schema version the app speaks. */
 export const SYNC_SCHEMA_HEADER = 'x-sync-schema';
@@ -49,12 +49,12 @@ const changeMeta = {
 };
 
 /**
- * A Trip's details, last-write-wins (ADR 0002). The change that creates a Trip, made on a
- * device, maybe offline, also names its `creator`: the Participant of the Account that sends
- * it, from "Your name". Pushed to a Trip the server doesn't have yet, the server creates the
- * Trip with that Participant and makes the Account its Owner; a `creator` for a Trip that
- * exists is ignored. A new Trip currency rewrites no Expense: each is converted at the rate for
- * the new pair (ADR 0003).
+ * A Trip's details, last-write-wins (ADR 0002), changed only by an Admin. The change that
+ * creates a Trip, made on a device, maybe offline, also names its `creator`: the Participant of
+ * the Account that sends it, from "Your name". Pushed to a Trip the server doesn't have yet,
+ * the server creates the Trip with that Participant and makes the Account its Owner; a
+ * `creator` for a Trip that exists is ignored. A new Trip currency rewrites no Expense: each is
+ * converted at the rate for the new pair (ADR 0003).
  */
 export const tripChangeSchema = z.object({
   ...changeMeta,
@@ -65,7 +65,8 @@ export const tripChangeSchema = z.object({
 
 /**
  * A Participant added, renamed, removed or brought back, last-write-wins (ADR 0002); never a
- * Conflict. Removing is soft, and refused while an Expense references the Participant.
+ * Conflict. Removing is soft, only an Admin's, and refused while an Expense references the
+ * Participant.
  */
 export const participantChangeSchema = z.object({
   ...changeMeta,
@@ -152,8 +153,10 @@ export type PushEnvelope = z.infer<typeof pushEnvelopeSchema>;
 /**
  * Why the server refused a change outright: a Trip rule (`expenseProblems`), an id another
  * Trip uses, an edit of an Expense the server does not have, removing a Participant an
- * Expense references or one that has an Account by now (`participantHasAccount`), a new Trip
- * currency once the Trip has a Repayment (`tripCurrencyLocked`), a change it can't read
+ * Expense references or one that has an Account by now (`participantHasAccount`), a change of
+ * the Trip details or a removal by an Account that isn't an Admin (`notAdmin`, e.g. no longer
+ * one when its queued change arrives), a new Trip currency once the Trip has a Repayment
+ * (`tripCurrencyLocked`), a change it can't read
  * (`malformed`, not `syncChangeSchema`), or a Participant change or Expense change that would
  * make the Trip's live Participants more than `PARTICIPANT_LIMIT`, by adding one or bringing
  * removed ones back, or a new Expense past `EXPENSE_LIMIT`.
@@ -165,6 +168,7 @@ export const pushProblemSchema = z.enum([
   'participantIdTaken',
   'participantReferenced',
   'participantHasAccount',
+  'notAdmin',
   'tripHasRepayments',
   'malformed',
   'tooManyParticipants',

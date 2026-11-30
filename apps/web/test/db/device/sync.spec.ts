@@ -19,6 +19,7 @@ import {
   createSubscriptions,
   type Subscriptions,
 } from '../../../server/notifications/subscriptions';
+import { createTripAdmins } from '../../../server/trip/admins';
 import { createInvitations } from '../../../server/trip/invitations';
 import { createTripMembers } from '../../../server/trip/members';
 import { createRates, type Rates } from '../../../server/trip/rates';
@@ -175,16 +176,27 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   /**
    * The device of `as`'s new Account, which has joined the Trip as `as`, with the Trip brought
-   * from the server and synced.
+   * from the server and synced. Kasia, the Trip's Owner, makes it an Admin `asAdmin`.
    */
-  async function joined(trip: TripWithParticipants, as: Participant) {
+  async function joined(trip: TripWithParticipants, as: Participant, { asAdmin = false } = {}) {
     const { accountId: account, session } = await signedInAccount(db(), as.name);
     await join(db(), account, as.id);
+    if (asAdmin) await adminOf(trip, as, 'admin');
     const other = newDevice(session);
     expect(await other.device.fetchTrip(trip.id)).toBe('fetched');
     const croatia = other.device.trip(trip.id);
     await croatia.sync();
     return { ...other, account, croatia };
+  }
+
+  /** Kasia, the Trip's Owner, makes `as` an Admin (`role`) or takes it away (`null`). */
+  async function adminOf(trip: TripWithParticipants, as: Participant, role: 'admin' | null) {
+    const [kasia] = trip.participants;
+    const admins = createTripAdmins(db());
+    const changed = role
+      ? await admins.makeAdmin(trip.id, kasia!.id, as.id)
+      : await admins.takeAdmin(trip.id, kasia!.id, as.id);
+    expect(changed).toEqual({ participantId: as.id, role });
   }
 
   /** The Trip as the server has it now, as the Account `account` in it pulls it. */
@@ -995,7 +1007,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
 
   it('notes the removed Participants the server brought back for its Expense, also from the answer to a retry', async () => {
     const { device, croatia, connection, trip, account, kasia, ania, ola } = await setUp();
-    const anias = await joined(trip, ania);
+    const anias = await joined(trip, ania, { asAdmin: true });
     // Made offline on Kasia's device, while Ania removed Ola.
     connection.offline = true;
     const lidl = plainExpense(kasia, [kasia, ola]);
@@ -1073,6 +1085,36 @@ describeDb('the device, syncing with the real Trip sync', () => {
     expect(view?.trip?.participants).toContainEqual(ola);
   });
 
+  it('drops changes of the Trip details and a removal queued by an Account no longer an Admin, noting each', async () => {
+    const { trip, kasia, ania, ola } = await setUp();
+    const anias = await joined(trip, ania, { asAdmin: true });
+    // Offline, Ania's device renames the Trip, changes its Trip currency and removes Ola, while
+    // Kasia takes Ania's Admin.
+    anias.connection.offline = true;
+    await anias.croatia.saveTripDetails({ name: 'Chorwacja', currency: 'EUR' });
+    await anias.croatia.saveTripDetails({ name: 'Chorwacja', currency: 'PLN' });
+    expect(await anias.croatia.removeParticipant(ola)).toBe(0);
+    await anias.croatia.addParticipant(participant('Basia'));
+    await adminOf(trip, ania, null);
+
+    anias.connection.offline = false;
+    await anias.croatia.sync();
+
+    const view = await anias.device.read(trip.id);
+    expect(view?.unsynced).toBe(0);
+    expect(view?.notices).toMatchObject([
+      { kind: 'tripChangeNotAdmin', changed: 'name' },
+      { kind: 'tripChangeNotAdmin', changed: 'currency' },
+      { kind: 'removalNotAdmin', participant: ola },
+    ]);
+    expect(view?.trip).toMatchObject({
+      name: 'Croatia 2026',
+      currency: 'EUR',
+      participants: [kasia, ania, ola, { name: 'Basia' }],
+      accounts: expect.arrayContaining([{ participantId: ania.id, role: null }]),
+    });
+  });
+
   it('notes a Participant and holds an Expense the server refused past the 100th, and syncs the rest', async () => {
     const made = croatia2026();
     const { kasia, ania, ola } = made;
@@ -1085,7 +1127,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await device.createTrip(detailsOf(trip), kasia, [ania, ola, ...others]);
     const croatia = device.trip(trip.id);
     await croatia.sync();
-    const anias = await joined(trip, ania);
+    const anias = await joined(trip, ania, { asAdmin: true });
 
     // Offline, Kasia's device ticks Ola on Pizza and adds Marta, while Ania's device removes Ola
     // and adds Basia: the Trip has 100 Participants again.

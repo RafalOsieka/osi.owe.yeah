@@ -18,6 +18,7 @@ import {
   type ReminderRequest,
   type ReminderStatus,
   type Revision,
+  type ServerTrip,
   type SyncChange,
   type Trip,
   type TripWithParticipants,
@@ -610,6 +611,16 @@ export function createDevice(db: DeviceDb, transport: Transport) {
 
       /** Syncs the Trip now, e.g. on pull-to-refresh, as `sync` does. */
       sync: (): Promise<void> => sync(tripId),
+
+      /**
+       * Syncs the Trip after the server changed it online, e.g. made someone an Admin: unlike
+       * `sync`, a sync running already goes once more after it, so the pull is from after the
+       * change.
+       */
+      resync(): Promise<void> {
+        changed(tripId);
+        return sync(tripId);
+      },
     };
   }
 
@@ -697,13 +708,15 @@ export function createDevice(db: DeviceDb, transport: Transport) {
     });
     if (pushed === 'notInTrip') return pushed;
 
-    const known = [...(serverTrip?.participants ?? []), ...(serverTrip?.removedParticipants ?? [])];
     let accepted = false;
+    // The Trip details each Trip change changed: the pulled ones, then each change's in turn.
+    let details = serverTrip && { name: serverTrip.name, currency: serverTrip.currency };
     await db.transaction('rw', db.trips, db.outbox, async () => {
       for (const result of pushed.results) {
         const entry = ready.find(({ change }) => change.id === result.changeId);
         if (!entry) continue;
-        await notify(tripId, ...noticesFor(entry.change, result, known));
+        await notify(tripId, ...noticesFor(entry.change, result, serverTrip ?? null, details));
+        if (entry.change.kind === 'trip') details = entry.change.trip;
         if (result.status === 'accepted') {
           accepted = true;
           await accept(entry, result.version);
@@ -800,9 +813,11 @@ function toSyncChange(change: QueuedChange): SyncChange {
 }
 
 /**
- * What the user should hear about a change's result: removed Participants an accepted
- * Expense brought back (named as `known` has them), a removal the server refused (they're on
- * an Expense now, or have an Account), a new Trip currency it refused for a Repayment recorded
+ * What the user should hear about a change's result, given the Trip as the device last pulled
+ * it (`pulled`): removed Participants an accepted Expense brought back (named as the Trip has
+ * them), a removal the server refused (they're on an Expense now, or have an Account, or you're
+ * no longer an Admin), a change of the Trip details it refused as you're no longer an Admin,
+ * saying which of the details before it (`details`) it changed, a new Trip currency it refused for a Repayment recorded
  * meanwhile, a change of the Trip details or of a Participant it couldn't read, or a
  * Participant it refused because the Trip is full. A refused Expense change is held and shown
  * on the Expense instead.
@@ -810,11 +825,13 @@ function toSyncChange(change: QueuedChange): SyncChange {
 function noticesFor(
   change: QueuedChange,
   result: ChangeResult,
-  known: readonly Participant[],
+  pulled: ServerTrip | null,
+  details: Pick<Trip, 'name' | 'currency'> | null | undefined,
 ): NewNotice[] {
   if (result.status === 'accepted') {
     if (change.kind !== 'expense') return [];
     const expenseTitle = change.expense.title;
+    const known = [...(pulled?.participants ?? []), ...(pulled?.removedParticipants ?? [])];
     return known
       .filter(({ id }) => result.restored?.includes(id))
       .map((participant) => ({ kind: 'participantRestored', participant, expenseTitle }));
@@ -828,6 +845,15 @@ function noticesFor(
   }
   if (change.kind === 'participant' && result.problems.includes('participantHasAccount')) {
     return [{ kind: 'participantHasAccount', participant: change.participant }];
+  }
+  if (change.kind === 'participant' && result.problems.includes('notAdmin')) {
+    return [{ kind: 'removalNotAdmin', participant: change.participant }];
+  }
+  if (change.kind === 'trip' && result.problems.includes('notAdmin')) {
+    const name = change.trip.name !== details?.name;
+    const currency = change.trip.currency !== details?.currency;
+    const changed = name === currency ? 'both' : name ? 'name' : 'currency';
+    return [{ kind: 'tripChangeNotAdmin', changed }];
   }
   if (change.kind === 'participant' && result.problems.includes('participantReferenced')) {
     return [{ kind: 'removalRefused', participant: change.participant }];

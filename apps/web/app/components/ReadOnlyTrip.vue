@@ -105,6 +105,7 @@ provideOpenTrip({
   })),
   lastFailure: computed(() => null),
   sync: load,
+  resync: load,
   async open() {},
   async revisions(expenseId) {
     const path = `${invitationPath}/expenses/${expenseId}/revisions`;

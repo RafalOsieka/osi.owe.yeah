@@ -12,10 +12,13 @@ import type { FormError } from '@nuxt/ui';
 // without an Account, the Invitation section says what their link does, with Replace link
 // (a plain confirmation, then the new link shows once), Add or Change email (the link stays)
 // and Revoke Invitation (the red confirm), or Invite when they have none. It is online only:
-// offline it says the details need a connection instead. Last, on its own, Remove from Trip for
-// someone without an Account, which queues offline too and is refused while an Expense
-// references them. A Participant the Trip no longer has leaves for the People page. Seen
-// read-only, the page only says who they are.
+// offline it says the details need a connection instead. For someone with an Account, In the
+// Trip (#315 B-06) says what their role means, with Make Admin or Remove Admin for Admins, and
+// on your own page Step down as Admin (B-07), unless you're the Owner; each asks first with a
+// plain confirmation, and offline is disabled, saying it needs a connection. Last, on its own,
+// Remove from Trip for Admins, for someone without an Account, which queues offline too and
+// is refused while an Expense references them. A Participant the Trip no longer has leaves for
+// the People page. Seen read-only, the page only says who they are and their role.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, addParticipant, removeParticipant, readOnly } = useOpenTrip();
@@ -35,6 +38,60 @@ const account = computed(() =>
 );
 const hasAccount = computed(() => account.value !== undefined);
 const invitation = computed(() => invitations.invitationOf(participantId));
+const yours = computed(() => participantId === you.value?.id);
+
+// What their role means, said to you or about them.
+const roleText = computed(() => {
+  const role = account.value?.role ?? 'none';
+  const name = person.value?.name ?? '';
+  return t(`people.role.${role}${yours.value ? 'You' : ''}`, { name });
+});
+
+// What can be done with someone's Admin, each with its icon and whether it leaves them one; its
+// copy is under `people.role.<change>`.
+const ROLE_CHANGES = {
+  makeAdmin: { icon: 'i-lucide-shield-check', admin: true },
+  removeAdmin: { icon: 'i-lucide-shield-off', admin: false },
+  stepDown: { icon: 'i-lucide-shield-off', admin: false },
+} as const;
+type RoleChange = keyof typeof ROLE_CHANGES;
+
+// What you can do with their Admin: an Admin makes someone else an Admin or takes it away,
+// and steps down on their own page; no one changes the Owner's.
+const offeredRoleChange = computed((): RoleChange | null => {
+  const role = account.value?.role;
+  if (!admin.value || !account.value || role === 'owner') return null;
+  if (yours.value) return 'stepDown';
+  return role === 'admin' ? 'removeAdmin' : 'makeAdmin';
+});
+
+const { setAdmin } = useTripAdmins();
+const changingRole = ref(false);
+useCloseOnBack(changingRole);
+const roleChange = ref<RoleChange>('makeAdmin');
+const roleBusy = ref(false);
+
+function askRoleChange(change: RoleChange): void {
+  roleChange.value = change;
+  changingRole.value = true;
+}
+
+// Online only: the server changes the role, and the Trip's next pull shows it.
+async function changeRole(): Promise<void> {
+  changingRole.value = false;
+  if (roleBusy.value) return;
+  const change = roleChange.value;
+  const name = person.value?.name ?? '';
+  roleBusy.value = true;
+  try {
+    await setAdmin(participantId, ROLE_CHANGES[change].admin);
+    toast.add({ title: t(`people.role.${change}.done`, { name }), icon: 'i-lucide-check' });
+  } catch {
+    toast.add({ title: t('people.role.failed'), color: 'error' });
+  } finally {
+    roleBusy.value = false;
+  }
+}
 
 // The same change as adding them, under their id: the last name saved wins (ADR 0002).
 async function rename(name: string): Promise<void> {
@@ -130,6 +187,7 @@ watch(
   (now) => {
     if (now) return;
     replacing.value = revoking.value = editingEmail.value = removing.value = false;
+    changingRole.value = false;
     void back(parent.value);
   },
   { immediate: true },
@@ -243,8 +301,31 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </div>
       </section>
 
+      <section v-if="hasAccount" aria-labelledby="role-heading" class="mt-7">
+        <h2 id="role-heading" class="section-heading">{{ $t('people.role.title') }}</h2>
+        <div class="card overflow-hidden">
+          <p class="px-4 py-3.5 text-sm text-pretty">{{ roleText }}</p>
+          <button
+            v-if="offeredRoleChange"
+            type="button"
+            :class="[row, 'border-t border-default']"
+            :disabled="!online || roleBusy"
+            @click="askRoleChange(offeredRoleChange)"
+          >
+            <UIcon
+              :name="ROLE_CHANGES[offeredRoleChange].icon"
+              class="size-5 shrink-0 text-primary"
+            />
+            <span class="flex-1 text-highlighted">
+              {{ $t(`people.role.${offeredRoleChange}.action`) }}
+            </span>
+            <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
+          </button>
+        </div>
+      </section>
+
       <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
-      <div v-if="!hasAccount && !readOnly" class="card mt-7 overflow-hidden">
+      <div v-if="admin && !hasAccount && !readOnly" class="card mt-7 overflow-hidden">
         <button type="button" :class="row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
@@ -347,6 +428,31 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             block
             :label="$t('form.cancel')"
             @click="editingEmail = false"
+          />
+        </template>
+      </UDrawer>
+
+      <!-- Plain: a role is as easily given back. -->
+      <UDrawer
+        v-model:open="changingRole"
+        :title="$t(`people.role.${roleChange}.title`, { name: person.name })"
+        :description="$t(`people.role.${roleChange}.help`, { name: person.name })"
+        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
+      >
+        <template #footer>
+          <UButton
+            block
+            size="xl"
+            :icon="ROLE_CHANGES[roleChange].icon"
+            :label="$t(`people.role.${roleChange}.confirm`)"
+            @click="changeRole"
+          />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            block
+            :label="$t('form.cancel')"
+            @click="changingRole = false"
           />
         </template>
       </UDrawer>
