@@ -25,9 +25,12 @@ export default defineNuxtConfig({
     // modules; the ui e2e suite builds outside Vitest and gets the real thing, and the api
     // suite turns it back on.
     disable: !!process.env.VITEST,
-    strategies: 'injectManifest',
-    srcDir: 'service-worker',
-    filename: 'sw.ts',
+    // Built from TypeScript and bundled, then given the precache manifest; served as `/sw.js`.
+    strategies: 'buildSW',
+    buildSW: {
+      swSrc: '~/service-worker/sw.ts',
+      globPatterns: ['**/*.{js,css,html,json,svg,png,ico,woff,woff2}'],
+    },
     client: {
       registerPlugin: !process.env.VITEST,
       // Looks for a new version hourly, as the app may stay open for days.
@@ -58,9 +61,6 @@ export default defineNuxtConfig({
           purpose: 'maskable',
         },
       ],
-    },
-    injectManifest: {
-      globPatterns: ['**/*.{js,css,html,json,svg,png,ico,woff,woff2}'],
     },
   },
   i18n: {

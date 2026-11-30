@@ -1,11 +1,11 @@
 /// <reference lib="webworker" />
-import { clientsClaim } from 'workbox-core';
+import { clientsClaim } from '@vite-pwa/workbox-swkit/core';
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
-} from 'workbox-precaching';
-import { NavigationRoute, registerRoute } from 'workbox-routing';
+} from '@vite-pwa/workbox-swkit/precaching';
+import { NavigationRoute, registerRoute } from '@vite-pwa/workbox-swkit/routing';
 import {
   activityTag,
   notificationFor,
