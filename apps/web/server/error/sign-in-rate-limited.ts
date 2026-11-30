@@ -8,7 +8,7 @@ import { returnPath } from '../accounts/sign-in';
 const SIGN_IN_PATH = /^\/auth\/[^/]+(\/callback)?$/;
 
 /**
- * The first of the server's error handlers (`nuxt.config.ts`): a sign-in the request rate
+ * One of the server's error handlers (`nuxt.config.ts`), before Nuxt's: a sign-in the request rate
  * limiter stopped goes back to the sign-in screen, which says so (`rateLimited`), rather than
  * to an error page, as signing in is a full-page navigation. Its start returns to the page it
  * started from, its callback to My Trips. Every other error is left to the next handler.
