@@ -53,7 +53,7 @@ services:
 
   # Runs to completion before `app` starts; a failed dump or migration keeps the app down.
   migrate:
-    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:ed49e4404ded00e26cccadd9468974d3751ad3063e51c8060aece1cf54d2e1c1
+    image: ghcr.io/rafalosieka/owe-yeah-migrator@sha256:16e60d10eb6298201a71fd6189d2c0a81adae673e90651c4aaf1d38ee768d48c
     restart: 'no'
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
@@ -64,7 +64,7 @@ services:
         condition: service_completed_successfully
 
   app:
-    image: ghcr.io/rafalosieka/owe-yeah@sha256:a41772a7625e6518906ae7ebc973af49f49bf8a071773e2de221c6526c6e6f37
+    image: ghcr.io/rafalosieka/owe-yeah@sha256:0ea207640c58fddad174798b44500b009e78d1c7eb09686477a00955abb05b3e
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/owe_yeah
@@ -103,7 +103,7 @@ services:
   # Connects out to Cloudflare and forwards the tunnel's public hostname to `http://app:3000`
   # over the compose network. The tunnel is remotely managed: its routes live in Cloudflare.
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.1
+    image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
