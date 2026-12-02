@@ -11,7 +11,7 @@
   "install": {
     "title": "Install Owe Yeah",
     "why": "It opens like an app, straight from your home screen.",
-    "ios": "Tap {share}, then {addToHomeScreen} for quicker access.",
+    "ios": "Tap {share}, then {addToHomeScreen}.",
     "share": "Share",
     "addToHomeScreen": "Add to Home Screen",
     "action": "Install"
@@ -20,14 +20,14 @@
     "banner": "Test environment: data may be wiped, don't enter anything sensitive"
   },
   "notFound": {
-    "title": "This page doesn't exist.",
+    "title": "Page not found",
     "help": "Check the address."
   },
   "myTrips": {
     "title": "My Trips",
     "empty": "No Trips yet",
     "welcome": "Split a Trip's Expenses among its Participants",
-    "emptyHelp": "Add what everyone paid and see who owes whom. It works offline too.",
+    "emptyHelp": "Make a Trip, add who's coming, then add what everyone paid.",
     "create": "New Trip",
     "noExpenses": "No Expenses yet",
     "settledHeading": "Settled",
@@ -46,13 +46,12 @@
     "noPassword": "No password needed. Your Trips follow you to every device.",
     "offline": "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
     "rateLimited": "Too many sign-ins from this network. Try again in a few minutes.",
-    "anotherAccount": "Sign in with another account",
+    "anotherAccount": "Sign in with another email",
     "notAllowed": {
       "title": "This email can't create an Account yet",
       "body": "Owe Yeah is open to a few people while it's being tested. Nothing was saved.",
       "contact": "To be added, write to {email}.",
-      "privacy": "How we use your email",
-      "signedInAs": "You signed in as {email}"
+      "privacy": "How we use your email"
     },
     "emailTaken": {
       "title": "This email already has an Account",
@@ -75,21 +74,21 @@
       "namePlaceholder": "Croatia {year}",
       "nameInvalid": "Give the Trip a name of up to 100 characters.",
       "currency": "Trip currency",
-      "currencyHelp": "All balances are kept and settled in it.",
+      "currencyHelp": "All Balances are kept and settled in it.",
       "participant": "Participant {number}",
-      "addParticipant": "Add another",
+      "addParticipant": "Add another Participant",
       "removeParticipant": "Remove Participant",
       "submit": "Create Trip",
       "me": "Your name",
-      "meHelp": "This device will show your share and balance.",
+      "meHelp": "Shown as \"you\" on Expenses and Balances.",
       "mePlaceholder": "e.g. Ania",
       "othersPlaceholder": "e.g. Kasia",
       "others": "Who else is coming?",
       "othersHelp": "You can add more people later."
     },
-    "notInTrip": "You're not in this Trip.",
+    "notInTrip": "You're not in this Trip",
     "notInTripHelp": "Ask an Admin of the Trip for an Invitation.",
-    "loadFailed": "The Trip could not be loaded. Check your connection and try again.",
+    "loadFailed": "This Trip couldn't be loaded",
     "backToMyTrips": "Back to My Trips",
     "youAre": "You are {name}",
     "subtitle": "{who} · {currency}",
@@ -106,17 +105,18 @@
       "save": "Save",
       "currencyHelp": "Balances are shown and settled in this currency. Changing it keeps every Expense as entered; each is converted at its own day's rate.",
       "currencyChange": "Balances will be recalculated in {currency}. Every Expense keeps its amount and currency; each is converted at its own day's rate.",
-      "currencyLocked": "Locked because this Trip has Repayments. Delete them to change the Trip currency.",
+      "currencyLocked": "You can change the Trip currency only while the Trip has no Repayments.",
       "lastChangedBy": "Last changed by {name} · {when}",
       "lastChangedByYou": "Last changed by you · {when}",
       "lastChanged": "Last changed {when}"
-    }
+    },
+    "loadFailedHelp": "Check your connection and try again."
   },
   "participants": {
     "title": "Participants",
     "namePlaceholder": "Name",
     "nameInvalid": "Give the Participant a name of up to 50 characters.",
-    "add": "Add",
+    "add": "Add Participant",
     "rename": "Save name",
     "name": "Name",
     "addParticipant": "Add Participant",
@@ -126,7 +126,8 @@
     "remove": "Remove from Trip",
     "removeHelp": "Their name stays on older Revisions and deleted Expenses. An Expense that includes them again brings them back.",
     "onExpenses": "On no Expenses | On 1 Expense | On {count} Expenses",
-    "onExpensesHelp": "While they're on an Expense, they can't be removed. Take them off those Expenses first."
+    "blockedTitle": "{name} can't be removed yet",
+    "blockedHelp": "{name} is on no Expenses. | {name} is on 1 Expense. Take them off it first. | {name} is on {count} Expenses. Take them off those Expenses first."
   },
   "invite": {
     "action": "Invite",
@@ -141,7 +142,8 @@
     "create": "Create Invitation",
     "offline": "Needs a connection",
     "failed": "The Invitation couldn't be created. Try again.",
-    "titleFor": "Invite {name}"
+    "titleFor": "Invite {name}",
+    "toTrip": "Invite to Trip"
   },
   "invitationLink": {
     "title": "Invitation for {name}",
@@ -173,7 +175,7 @@
     "loadFailed": "The Invitation couldn't load",
     "loading": "Loading the Invitation",
     "or": "or",
-    "continueWithout": "Continue without an account",
+    "continueWithout": "Continue without an Account",
     "continueReadOnly": "Continue read-only",
     "readOnlyHelp": "See the Trip read-only, as {name}. Nothing is kept on this phone."
   },
@@ -235,14 +237,14 @@
       "manualRateToOwnCurrency": "The Manual rate must convert into a currency other than the Expense's own.",
       "timeOutOfRange": "The date must be between 4 January 1999 and a year from now."
     },
-    "emptyHelp": "Add what anyone paid on the Trip. Everyone's share is worked out for you.",
+    "emptyHelp": "Add what anyone paid on the Trip. Everyone's Share is worked out for you.",
     "addShort": "Expense",
     "paidFor": "{name} paid · {forWhom}",
     "receivedFor": "{name} received · {forWhom}",
     "forAll": "for all {count}",
     "forSome": "for {count}",
     "youLent": "you lent {amount}",
-    "yourShare": "your share {amount}",
+    "yourShare": "your Share {amount}",
     "youReceived": "you received {amount}",
     "youGetBack": "you get back {amount}",
     "youRepaid": "you paid {amount}",
@@ -386,11 +388,9 @@
     "owe": "You owe",
     "even": "You're even",
     "youPaid": "You paid {amount}",
-    "youRepaid": "you repaid {amount}",
-    "yourShare": "your share {amount}",
-    "repaidToYou": "repaid to you {amount}",
-    "tripTotal": "Trip total",
-    "tripTotalIs": "Trip total {amount}",
+    "yourShare": "your Share {amount}",
+    "tripTotal": "Trip spending",
+    "tripTotalIs": "Trip spending {amount}",
     "everyone": "Everyone",
     "owes": "owes",
     "isOwed": "is owed",
@@ -400,44 +400,46 @@
     "pays": "{payer} → {recipient}",
     "otherSuggestions": "Other Suggested Repayments",
     "suggestions": "Suggested Repayments",
-    "record": "Record",
+    "record": "Record Repayment",
     "recordLabel": "Record Repayment: {what} {amount}",
     "allSettled": "All settled",
-    "allSettledHelp": "Everyone's balance is zero.",
+    "allSettledHelp": "Everyone's Balance is zero.",
     "recordOne": "Record a Repayment",
-    "recordWhenPaid": "After you've paid, record it here."
+    "recordWhenPaid": "After you've paid, record it here.",
+    "repaymentsMade": "Repayments made {amount}",
+    "repaymentsReceived": "Repayments received {amount}"
   },
   "reminder": {
     "remind": "Remind",
     "remindedToday": "Reminded today",
-    "pushLabel": "Remind {name} with a notification",
+    "pushLabel": "Remind {name} with a Notification",
     "shareLabel": "Remind {name} with a message you share",
     "copyLabel": "Remind {name} with a message you copy",
     "sent": "Reminder sent to {name}",
     "notSuggested": "This isn't a Suggested Repayment anymore. Pull to refresh and try again.",
     "message": "Hi {name}, a quick reminder: you owe me {amount} for {trip}.",
     "copied": "Reminder copied. Paste it into a message.",
-    "copyFailed": "The reminder couldn't be copied. Try again.",
+    "copyFailed": "The Reminder couldn't be copied. Try again.",
     "unreachable": {
-      "share": "{names} can't get notifications, so Remind shares a message instead.",
-      "copy": "{names} can't get notifications, so Remind copies a message instead."
+      "share": "{names} can't get Notifications, so Remind shares a message for you to send.",
+      "copy": "{names} can't get Notifications, so Remind copies a message for you to send."
     },
     "offline": {
-      "share": "You're offline, so Remind shares a message instead.",
-      "copy": "You're offline, so Remind copies a message instead."
+      "share": "You're offline, so Remind shares a message for you to send.",
+      "copy": "You're offline, so Remind copies a message for you to send."
     }
   },
   "breakdown": {
-    "title": "{name}'s share",
+    "title": "{name}'s Share",
     "paid": "Paid",
     "repaymentsMade": "Repayments made",
     "repaymentsReceived": "Repayments received",
     "share": "Share",
-    "rounded": "≈ rounded to the cent. The exact shares add up to the total.",
+    "rounded": "≈ rounded to the cent. The exact Shares add up to the total.",
     "part": {
       "expenses": "Plain Expenses",
       "goods": "Goods at full price",
-      "lineDiscounts": "Line discounts",
+      "lineDiscounts": "Line item discounts",
       "deposits": "Deposits",
       "depositRefunds": "Deposit refunds",
       "receiptDiscounts": "Receipt discount",
@@ -447,11 +449,11 @@
     "owes": "{name} owes",
     "isOwed": "{name} is owed",
     "isEven": "{name} is even",
-    "roundedParts": "Parts are rounded to the cent, so they may not add up to the share exactly.",
+    "roundedParts": "Parts are rounded to the cent, so they may not add up to the Share exactly.",
     "provisional": "≈ Provisional rate: some of these amounts are converted at a rate that isn't final yet. They update by themselves once it is.",
-    "unassignedRule": "Unassigned value counts towards the Main payer's share until it's assigned.",
-    "unassignedRuleYours": "Unassigned value counts towards your share, as the Main payer, until it's assigned.",
-    "balanceTitle": "{name}'s balance"
+    "unassignedRule": "Unassigned value counts towards the Main payer's Share until it's assigned.",
+    "unassignedRuleYours": "Unassigned value counts towards your Share, as the Main payer, until it's assigned.",
+    "balanceTitle": "{name}'s Balance"
   },
   "rate": {
     "currency": "Currency",
@@ -459,7 +461,7 @@
     "onSync": "The exchange rate arrives once synced",
     "converted": "{amount} · 1 {from} = {rate} {to}",
     "provisionalHelp": "Provisional rate: the final rate for this day isn't known yet. Amounts in {currency} update by themselves once it is.",
-    "missingHelp": "No exchange rate for {from} yet, so this Expense is left out of balances until one arrives.",
+    "missingHelp": "No exchange rate for {from} yet, so this Expense is left out of Balances until one arrives.",
     "provisionalBadge": "Provisional rate",
     "missingBadge": "no rate yet",
     "provisionalCount": "No Provisional rates | 1 Provisional rate | {count} Provisional rates",
@@ -472,7 +474,7 @@
     "rateLabel": "Exchange rate",
     "typeManual": "Type a Manual rate",
     "noAutomatic": "There's no automatic rate for {from} yet.",
-    "askManual": "There's no automatic rate for {from} yet. Type one, or this stays out of balances until it arrives.",
+    "askManual": "There's no automatic rate for {from} yet. Type one, or this stays out of Balances until it arrives.",
     "chargedHelp": "What your card or bank actually took. The {to} amount stays fixed if you change the {from} amount.",
     "rateHelp": "How much 1 {from} was in {to}, e.g. at an exchange office.",
     "derivedRate": "Rate: {rate}",
@@ -543,7 +545,7 @@
       "action": "Sign out",
       "help": "Signing out sends what's left to sync. Your Trips stay in your Account.",
       "title": "Sign out?",
-      "body": "This phone forgets your Trips and stops getting their Notifications. They stay in your Account: sign in again to get them back.",
+      "body": "This phone forgets your Trips and stops getting their Notifications. Your Trips stay in your Account: sign in again to get them back.",
       "sendsFirst": "{count} change on this phone is sent first. | {count} changes on this phone are sent first.",
       "sending": "Signing out… | Sending {count} change… | Sending {count} changes…",
       "offline": "Signing out needs a connection. | Signing out needs a connection: {count} change on this phone hasn't been sent yet. | Signing out needs a connection: {count} changes on this phone haven't been sent yet.",
@@ -660,7 +662,7 @@
     "currentRevision": "Current Revision",
     "sameAsNow": "Same as the Expense now.",
     "nowAmount": "now {amount}",
-    "amountAndShares": "amount (and so the Main payer's part and the shares)"
+    "amountAndShares": "amount (and so the Main payer's part and the Shares)"
   },
   "deleted": {
     "title": "Recently deleted",
@@ -675,21 +677,21 @@
   },
   "notices": {
     "participantRestored": "{name} was removed while you were offline. Your Expense {title} brought them back.",
-    "removalRefused": "{name} wasn't removed: they're on an Expense now.",
-    "removalRefusedBy": "{name} wasn't removed: {title} includes them now.",
-    "participantHasAccount": "{name} wasn't removed: they have an Account now.",
-    "removalNotAdmin": "{name} wasn't removed: you're no longer an Admin.",
-    "removedMeanwhile": "Your change to {name} wasn't saved: an Admin removed them from the Trip meanwhile.",
+    "removalRefused": "{name} wasn't removed. They're on an Expense now.",
+    "removalRefusedBy": "{name} wasn't removed. {title} includes them now.",
+    "participantHasAccount": "{name} wasn't removed. They have an Account now.",
+    "removalNotAdmin": "{name} wasn't removed. You're no longer an Admin.",
+    "removedMeanwhile": "Your change to {name} wasn't saved. An Admin removed them from the Trip meanwhile.",
     "notAdmin": {
-      "name": "Your change to the Trip name wasn't saved: you're no longer an Admin.",
-      "currency": "Your change to the Trip currency wasn't saved: you're no longer an Admin.",
-      "both": "Your change to the Trip name and Trip currency wasn't saved: you're no longer an Admin."
+      "name": "Your change to the Trip name wasn't saved. You're no longer an Admin.",
+      "currency": "Your change to the Trip currency wasn't saved. You're no longer an Admin.",
+      "both": "Your change to the Trip name and Trip currency wasn't saved. You're no longer an Admin."
     },
-    "currencyChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved: someone recorded a Repayment meanwhile, and the Trip currency can't change to {currency} once the Trip has one.",
-    "tripChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved: the server couldn't read it.",
-    "participantChangeRefused": "Your change to {name} wasn't saved: the server couldn't read it.",
-    "unnamedParticipantChangeRefused": "Your change to a Participant wasn't saved: the server couldn't read it.",
-    "tooManyParticipants": "{name} wasn't added: the Trip already has 100 Participants, the most it can have.",
+    "currencyChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved. Someone recorded a Repayment meanwhile, and the Trip currency can't change to {currency} once the Trip has one.",
+    "tripChangeRefused": "Your change to the Trip's name and Trip currency wasn't saved. The server couldn't read it.",
+    "participantChangeRefused": "Your change to {name} wasn't saved. The server couldn't read it.",
+    "unnamedParticipantChangeRefused": "Your change to a Participant wasn't saved. The server couldn't read it.",
+    "tooManyParticipants": "{name} wasn't added. The Trip already has 100 Participants, the most it can have.",
     "quoted": "“{title}”",
     "showExpense": "Show Expense",
     "noLongerInTrip": "You're no longer in {name}. | You're no longer in {name}. 1 change made on this phone wasn't saved. | You're no longer in {name}. {count} changes made on this phone weren't saved."
@@ -700,33 +702,33 @@
     "on": "On",
     "off": "Off",
     "blocked": "Blocked · allow them in your browser's site settings",
-    "homeScreen": "Add Owe Yeah to your Home Screen to get notifications",
-    "homeScreenHelp": "On iPhone and iPad, only the installed app gets notifications: tap Share, then Add to Home Screen, and open Owe Yeah from there.",
-    "unsupported": "This browser can't show notifications.",
-    "what": "Get notified when someone else adds, changes or deletes an Expense that involves you. Nothing else.",
+    "homeScreen": "Add Owe Yeah to your Home Screen to get Notifications",
+    "homeScreenHelp": "On iPhone and iPad, only the installed app gets Notifications: tap Share, then Add to Home Screen, and open Owe Yeah from there.",
+    "unsupported": "This browser can't show Notifications.",
+    "what": "Get notified when someone else adds, changes or deletes an Expense that involves you, or sends you a Reminder.",
     "isOn": "You're notified about changes in {name} that involve you, on this device.",
-    "turnOn": "Turn on",
-    "turnOff": "Turn off",
+    "turnOn": "Turn on Notifications",
+    "turnOff": "Turn off Notifications",
     "failed": "Notifications couldn't be turned on. Check your connection and try again.",
-    "blockedStep1": "Find the notification settings:",
+    "blockedStep1": "Find the Notification settings:",
     "unblock": "To unblock them:",
     "inBrowser": {
-      "label": "In the browser:",
-      "how": "tap {icon} next to the address, then open the site's settings."
+      "label": "In the browser",
+      "how": "Tap {icon} next to the address, then open the site's settings."
     },
     "inAndroidApp": {
-      "label": "Installed app on Android:",
-      "how": "long-press its icon, then tap App info."
+      "label": "Installed app on Android",
+      "how": "Long-press its icon, then tap App info."
     },
     "inAppleApp": {
-      "label": "Installed app on iPhone or iPad:",
-      "how": "open Settings, then Notifications, then Owe Yeah."
+      "label": "Installed app on iPhone or iPad",
+      "how": "Open Settings, then Notifications, then Owe Yeah."
     },
-    "blockedStep2": "Allow notifications.",
+    "blockedStep2": "Allow Notifications.",
     "blockedStep3": "Come back here and tap Check again.",
     "siteIcon": "the site settings icon",
     "checkAgain": "Check again",
-    "stillBlocked": "Still blocked. Allow notifications in the settings, then check again.",
+    "stillBlocked": "Still blocked. Allow Notifications in the settings, then check again.",
     "onThisDevice": "On this device"
   },
   "push": {
@@ -735,7 +737,7 @@
     "deleted": "{author} deleted “{title}”",
     "restored": "{author} restored “{title}”",
     "someone": "Someone",
-    "share": "Your share {amount}",
+    "share": "Your Share {amount}",
     "paid": "You paid {amount}",
     "collapsed": "{count} changes in {trip}",
     "reminder": "{name} reminds you to pay them back {amount}",
@@ -846,7 +848,7 @@
       "intro": "Owe Yeah keeps track of what a group of people spends together and works out who owes whom. It lets you:",
       "trips": "create Trips, add their Participants, and record Expenses and Repayments, in the Trip currency or any other;",
       "share": "bring people into a Trip with an Invitation, and sync it between the devices of everyone in it;",
-      "balances": "see everyone's balance, and the Suggested Repayments that even them out;",
+      "balances": "see everyone's Balance, and the Suggested Repayments that even them out;",
       "notifications": "get Notifications about other Participants' changes, and send Reminders;",
       "offline": "use it offline, and install it as an app.",
       "free": "The service is free. You use it with an Account, signed in through Google or a personal Microsoft account: only the Accounts in a Trip see and change it, and its Owner and Admins look after its people."
@@ -1005,7 +1007,7 @@
       "loading": "Loading the Invitation…",
       "loadFailed": "The Invitation couldn't load.",
       "retry": "Try again",
-      "none": "No Invitation yet. One lets {name} join with the Expenses entered for them.",
+      "none": "No Invitation yet. Invite {name} to join as this Participant and keep the Expenses already entered for them.",
       "withEmail": "Signing in as {email} joins as {name}. Anyone else with the link sees the Trip read-only.",
       "withoutEmail": "No email: the link only shows the Trip read-only, as {name}. Add an email to let them join.",
       "replace": "Replace link",

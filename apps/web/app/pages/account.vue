@@ -41,15 +41,13 @@ useCloseOnBack(signingOut);
 
     <section aria-labelledby="appearance-heading">
       <h2 id="appearance-heading" class="section-heading">{{ $t('account.appearance') }}</h2>
-      <!-- On a card, as everywhere: the control's track is the canvas's own shade. -->
-      <div class="card p-2">
-        <SegmentedControl
-          v-model="preference"
-          :options="modes"
-          :label="$t('account.appearance')"
-          class="w-full"
-        />
-      </div>
+      <SegmentedControl
+        v-model="preference"
+        :options="modes"
+        :label="$t('account.appearance')"
+        on-canvas
+        class="w-full"
+      />
     </section>
 
     <template v-if="status === 'signedIn'">

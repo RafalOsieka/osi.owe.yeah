@@ -208,13 +208,13 @@ test('a sign-in through an Invitation the Allowlist refuses keeps the way back t
   ).toBeVisible();
   // The address holds the Invitation's token again, not the refusal.
   await expect(phone).toHaveURL(link);
-  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await main.getByRole('button', { name: 'Sign in with another email' }).click();
   await expect(main.getByRole('heading', { name: 'Join as Ola' })).toBeVisible();
 
   // Refused again, the Trip can still be seen read-only, first.
   await main.getByRole('link', { name: 'Continue with Google' }).click();
   await expect(main).toContainText('You can still see Rügen 2026 as Ola, read-only.');
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
   await expect(phone).toHaveURL(address);
   await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
 
@@ -222,7 +222,7 @@ test('a sign-in through an Invitation the Allowlist refuses keeps the way back t
   await main.getByRole('button', { name: 'Join' }).click();
   await phone.getByRole('dialog').getByRole('link', { name: 'Continue with Google' }).click();
   await expect(main).toContainText('You can still see Rügen 2026 as Ola, read-only.');
-  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await main.getByRole('button', { name: 'Sign in with another email' }).click();
   await expect(phone.getByRole('dialog', { name: 'Join Rügen 2026 as Ola' })).toBeVisible();
   await phone.context().close();
 });
@@ -368,12 +368,12 @@ test('offline, Invitation details need a connection, while Participants are stil
   await context.setOffline(true);
   await expect(without.getByRole('link', { name: 'Invite Kasia' })).toHaveCount(0);
   await expect(without).toContainText('Invitation details need a connection');
-  await expect(page.getByRole('button', { name: 'Invite' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Invite to Trip' })).toBeDisabled();
   await expect(page.getByText('Needs a connection')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add Participant' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Ola');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Participant' }).click();
   await expect(without.getByRole('link', { name: 'Ola' })).toBeVisible();
 
   await without.getByRole('link', { name: 'Kasia' }).click();
@@ -471,7 +471,7 @@ test("someone without an Account sees the Trip read-only as the Invitation's Par
   await expect(main).toContainText(
     'See the Trip read-only, as Kasia. Nothing is kept on this phone.',
   );
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
 
   // The Trip's own tabs, as Kasia, with nothing that changes it.
   await expect(phone).toHaveURL(address);
@@ -513,7 +513,7 @@ test("someone without an Account sees the Trip read-only as the Invitation's Par
   // Back returns to the Invitation's page.
   await header.getByRole('button', { name: 'Back to the Invitation' }).click();
   await expect(main.getByRole('heading', { name: 'Join as Kasia' })).toBeVisible();
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
 
   // Joining from the card: signing in with the Invitation's email joins as Kasia.
   allow(DEFAULT_DATABASE_URL, email);
@@ -540,7 +540,7 @@ test('signed in with another email, the read-only view stays and says so; a link
   const phone = await phoneOf(browser, tomek);
   await phone.goto(link);
   const main = phone.getByRole('main');
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
 
   const card = main.getByRole('region', { name: 'Read-only, as Ola' });
   await card.getByRole('button', { name: 'Join' }).click();
@@ -572,7 +572,7 @@ test('the read-only view needs a connection: nothing of it is kept on the phone 
   const phone = await phoneOf(browser, invited('Ola', 'ola.vis@example.com'));
   await phone.goto(link);
   const main = phone.getByRole('main');
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
   await expect(phone.getByRole('banner')).toContainText('You are Ola · EUR');
   await phone.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
@@ -596,7 +596,7 @@ test('a read-only view the rate limiter stopped can be tried again, never saying
   );
   await phone.goto(link);
   const main = phone.getByRole('main');
-  await main.getByRole('button', { name: 'Continue without an account' }).click();
+  await main.getByRole('button', { name: 'Continue without an Account' }).click();
 
   await expect(main.getByText("The Trip couldn't load")).toBeVisible();
   await expect(main).not.toContainText('This Invitation no longer works');

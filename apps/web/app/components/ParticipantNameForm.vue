@@ -13,6 +13,7 @@ const {
   icon = 'i-lucide-user-plus',
   submitLabel = '',
   id = undefined,
+  labelHidden = false,
 } = defineProps<{
   label: string;
   submitLabel?: string;
@@ -20,6 +21,8 @@ const {
   name?: string;
   /** The form's id, for a submit button outside it; there is then none beside the field. */
   id?: string;
+  /** Keeps the label for screen readers only, where a section heading above already says it. */
+  labelHidden?: boolean;
 }>();
 const emit = defineEmits<{ submit: [name: string] }>();
 
@@ -46,7 +49,12 @@ function submit(): void {
 
 <template>
   <UForm :id :state="state" :validate="validate" class="flex items-start gap-2" @submit="submit">
-    <UFormField name="name" :label="label" class="grow">
+    <UFormField
+      name="name"
+      :label="label"
+      :ui="labelHidden ? { label: 'sr-only' } : undefined"
+      class="grow"
+    >
       <UInput
         v-model="state.name"
         :placeholder="$t('participants.namePlaceholder')"
@@ -62,7 +70,8 @@ function submit(): void {
       :disabled="!typed"
       :icon="icon"
       :label="submitLabel"
-      class="mt-6 shrink-0 disabled:text-dimmed"
+      class="shrink-0 disabled:text-dimmed"
+      :class="{ 'mt-6': !labelHidden }"
     />
   </UForm>
 </template>

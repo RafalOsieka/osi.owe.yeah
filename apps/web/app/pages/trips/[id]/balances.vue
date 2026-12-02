@@ -141,9 +141,11 @@ const settleNote = computed(() => {
           {{ $t('balances.allSettled') }}
         </h2>
         <p class="text-sm text-muted">{{ $t('balances.allSettledHelp') }}</p>
-        <p v-if="settledSummary" class="mt-2 text-sm text-muted tabular-nums">
-          {{ settledSummary }}
-        </p>
+        <FactLines
+          v-if="settledSummary"
+          :lines="settledSummary"
+          class="mt-2 text-sm text-muted tabular-nums"
+        />
       </div>
     </section>
     <template v-else>
@@ -174,7 +176,7 @@ const settleNote = computed(() => {
             </SuggestedRepaymentList>
             <p
               v-if="remindable.size > 0 && reminderNote"
-              class="-mt-1 px-4 pb-3 text-sm text-muted"
+              class="-mt-1 px-4 pb-3 text-sm text-balance text-muted"
             >
               {{ reminderNote }}
             </p>
@@ -220,7 +222,8 @@ const settleNote = computed(() => {
       />
     </section>
 
-    <!-- Soft on the canvas takes the card surface, as the canvas is the soft fill's own shade. -->
+    <!-- Soft on the canvas takes the card surface and hairline, as the canvas is the soft fill's
+         own shade. -->
     <div v-if="!readOnly" class="mt-5 flex justify-center">
       <UButton
         :to="`/trips/${trip.id}/repayments/new`"
@@ -228,7 +231,7 @@ const settleNote = computed(() => {
         :label="$t('balances.recordOne')"
         color="neutral"
         variant="soft"
-        class="bg-default"
+        class="bg-default ring-1 ring-default ring-inset"
       />
     </div>
 

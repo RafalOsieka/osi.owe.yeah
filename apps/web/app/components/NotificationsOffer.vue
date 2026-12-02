@@ -32,25 +32,31 @@ async function turnOn(): Promise<void> {
 
 <template>
   <div class="space-y-4">
-    <p class="text-highlighted">{{ $t('notifications.what') }}</p>
+    <p class="text-sm text-toned">{{ $t('notifications.what') }}</p>
 
-    <div v-if="support === 'denied'" class="rounded-xl bg-elevated/60 p-3.5 text-sm">
-      <!-- The page's header already says they're blocked. -->
-      <p class="font-medium text-highlighted">{{ $t('notifications.unblock') }}</p>
-      <ol class="mt-2 list-decimal space-y-1.5 ps-6 text-default marker:text-muted">
+    <!-- The card's second section, under a divider as wide as the card. The page's header
+         already says they're blocked. -->
+    <section
+      v-if="support === 'denied'"
+      aria-labelledby="unblock-heading"
+      class="-mx-4 border-t border-default px-4 pt-4 text-sm"
+    >
+      <h2 id="unblock-heading" class="font-semibold text-highlighted">
+        {{ $t('notifications.unblock') }}
+      </h2>
+      <ol class="mt-2 list-decimal space-y-2 ps-5 text-toned marker:text-muted">
         <li>
           {{ $t('notifications.blockedStep1') }}
-          <ul class="mt-1.5 space-y-1.5">
+          <ul class="mt-2 space-y-3">
             <li v-for="where in places" :key="where">
-              <span class="font-medium text-highlighted">
+              <span class="block font-semibold text-highlighted">
                 {{ $t(`notifications.${where}.label`) }}
               </span>
-              {{ ' ' }}
               <i18n-t :keypath="`notifications.${where}.how`" tag="span" scope="global">
                 <template #icon>
                   <UIcon
                     name="i-lucide-sliders-horizontal"
-                    class="-mt-0.5 inline-block size-4 align-middle"
+                    class="inline-block size-4 align-[-0.1875em]"
                     role="img"
                     :aria-label="$t('notifications.siteIcon')"
                   />
@@ -62,7 +68,7 @@ async function turnOn(): Promise<void> {
         <li>{{ $t('notifications.blockedStep2') }}</li>
         <li>{{ $t('notifications.blockedStep3') }}</li>
       </ol>
-    </div>
+    </section>
     <UAlert
       v-else-if="support === 'homeScreen'"
       color="neutral"

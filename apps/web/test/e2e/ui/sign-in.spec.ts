@@ -108,7 +108,7 @@ test("an email not on the Allowlist can't create an Account, and another account
 
   // The default person is on the Allowlist.
   await context.clearCookies({ domain: '127.0.0.1' });
-  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await main.getByRole('button', { name: 'Sign in with another email' }).click();
   await main.getByRole('link', { name: 'Continue with Google' }).click();
   await expect(page.getByLabel('Trip name')).toBeVisible();
 });

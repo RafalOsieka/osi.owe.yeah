@@ -90,7 +90,7 @@ useHead({ title: () => t('myTrips.title') });
     <MyTripsNotices />
     <PendingInvitations />
     <!-- Once there are Trips to keep safe: a first visit gets "New Trip" alone. -->
-    <InstallNudge v-if="rows.length > 0" class="mb-3" />
+    <InstallNudge v-if="rows.length > 0" class="mb-4" />
     <template v-if="listing">
       <section
         v-for="group in groups"
@@ -140,7 +140,7 @@ useHead({ title: () => t('myTrips.title') });
         </ul>
       </section>
     </template>
-    <WelcomeState
+    <PageState
       v-else-if="trips"
       icon="i-lucide-luggage"
       :title="$t('myTrips.empty')"
@@ -153,7 +153,7 @@ useHead({ title: () => t('myTrips.title') });
         size="xl"
         class="px-6"
       />
-    </WelcomeState>
+    </PageState>
 
     <template v-if="listing" #action>
       <UButton

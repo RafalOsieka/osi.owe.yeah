@@ -2,13 +2,13 @@
 import { roundMoney, type Participant, type SuggestedRepayment } from '@osi/owe-yeah-domain';
 import type { VNode } from 'vue';
 
-// Suggested Repayments, one compact row each wherever they show: the avatars (a second one
+// Suggested Repayments, one settlement row each wherever they show: the avatars (a second one
 // overlapping the first, cut out by a ring in the card colour), who pays whom with an arrow
 // ("Kasia → Marta"; "You → Kasia" and "Marek → you" from your side, with the other's avatar)
-// over the amount, then the `action` slot (a labelled button, e.g. Remind) and Record, which
-// opens the Repayment form filled with it; the buttons move under the names when they don't
-// fit beside them. Record is solid only on what you pay, your own to-do, and tinted otherwise.
-// Without `recordable` (a Trip seen read-only), there is no Record. The suggestion `highlight`
+// and the amount trailing right; under them, in line with the names, Record Repayment, which
+// opens the Repayment form filled with it, then the `action` slot (a labelled button, e.g.
+// Remind). Record Repayment is solid only on what you pay, your own to-do, and tinted
+// otherwise. Without `recordable` (a Trip seen read-only), there is no Record Repayment. The suggestion `highlight`
 // names (`payerId→recipientId`, as `suggestionKey` writes it), e.g. the one a tapped Reminder
 // is about, is marked and scrolled to. Bare rows: the caller puts them on a card.
 const {
@@ -81,11 +81,11 @@ watch(
       v-for="row in rows"
       :id="rowId(row.key)"
       :key="row.key"
-      class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-default px-4 py-3 last:border-b-0"
+      class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-default px-4 py-3 last:border-b-0"
       :class="{ 'bg-primary/8': row.key === highlight }"
       :aria-current="row.key === highlight ? 'true' : undefined"
     >
-      <span class="flex shrink-0 items-center">
+      <span class="flex items-center">
         <template v-for="(avatar, index) in row.avatars" :key="index">
           <ParticipantAvatar
             v-if="avatar"
@@ -95,21 +95,20 @@ watch(
           />
         </template>
       </span>
-      <!-- As wide as the names need, so the buttons wrap under them rather than squeeze them. -->
-      <span class="min-w-0 flex-auto leading-snug">
-        <span class="block text-highlighted wrap-anywhere">{{ row.text }}</span>
-        <span class="block font-semibold text-highlighted tabular-nums">{{ row.money }}</span>
-      </span>
-      <span class="ms-auto flex shrink-0 items-center gap-2">
-        <slot name="action" :suggestion="row.suggestion" />
+      <span class="text-highlighted wrap-anywhere">{{ row.text }}</span>
+      <span class="font-semibold text-highlighted tabular-nums">{{ row.money }}</span>
+      <span
+        v-if="recordable || $slots.action"
+        class="col-span-2 col-start-2 mt-2.5 flex flex-wrap items-center gap-2"
+      >
         <UButton
           v-if="recordable"
           :to="row.record"
           :variant="row.yours ? 'solid' : 'soft'"
           :label="$t('balances.record')"
           :aria-label="$t('balances.recordLabel', { what: row.text, amount: row.money })"
-          class="px-5"
         />
+        <slot name="action" :suggestion="row.suggestion" />
       </span>
     </li>
   </ul>

@@ -248,14 +248,19 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </p>
       </div>
 
-      <div v-if="!readOnly" class="card p-4">
-        <ParticipantNameForm
-          :name="person.name"
-          :label="$t('people.nameInTrip')"
-          :submit-label="$t('people.saveName')"
-          icon="i-lucide-check"
-          @submit="rename"
-        />
+      <!-- Not a labelled region, so the heading's words name only the field (its hidden label). -->
+      <div v-if="!readOnly">
+        <h2 class="section-heading">{{ $t('people.nameInTrip') }}</h2>
+        <div class="card p-4">
+          <ParticipantNameForm
+            :name="person.name"
+            :label="$t('people.nameInTrip')"
+            label-hidden
+            :submit-label="$t('people.saveName')"
+            icon="i-lucide-check"
+            @submit="rename"
+          />
+        </div>
       </div>
 
       <section v-if="admin && !hasAccount" aria-labelledby="invitation-heading" class="mt-7">
@@ -484,6 +489,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       <LeaveTripSheet v-model:open="leaving" :name="person.name" :blocked="leaveBlocked" />
       <RemoveParticipantSheet
         v-model:open="removing"
+        :name="person.name"
         :referencing="referencing"
         @remove="remove(person)"
       />

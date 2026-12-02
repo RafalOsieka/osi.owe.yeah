@@ -206,7 +206,7 @@ export async function createTrip(
   await page.getByLabel('Trip name').fill(name);
   await page.getByLabel('Your name').fill(me);
   for (const [index, other] of others.entries()) {
-    if (index > 0) await page.getByRole('button', { name: 'Add another' }).click();
+    if (index > 0) await page.getByRole('button', { name: 'Add another Participant' }).click();
     await page.getByLabel(`Participant ${index + 2}`).fill(other);
   }
   await page.getByRole('button', { name: 'Create Trip' }).click();

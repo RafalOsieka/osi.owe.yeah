@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // A legal page's text, set for reading: its title large (the layout keeps its own for screen
-// readers), `<doc>.updated` and `<doc>.intro`, an "On this page" card linking every section,
-// then each section in its own card, titled by `<doc>.<section>.title`, with its blocks in
-// order: paragraphs, and lists of items, each by its key under `<doc>.<section>`; a list with
-// `lead` sets each item's lead-in apart (`LegalText`). A link back
-// to the contents closes the page. The links scroll in place rather than navigate, so back still
-// leaves the page. Used by `/privacy` and `/terms`, app routes like any other,
-// so the service worker's precache opens them offline.
+// readers), `<doc>.updated` and `<doc>.intro`, an "On this page" card linking every section (in
+// the link colour, with an arrow down), then each section in its own card, titled by
+// `<doc>.<section>.title`, with its blocks in order: paragraphs, and lists of items, each by its
+// key under `<doc>.<section>`; a list with `lead` sets each item's lead-in apart (`LegalText`).
+// A link back to the contents closes the page. The links scroll in place rather than navigate,
+// so back still leaves the page. Used by `/privacy` and `/terms`, app routes like any other, so
+// the service worker's precache opens them offline.
 type Block = { p: string } | { ul: readonly string[]; lead?: boolean };
 
 const { doc } = defineProps<{
@@ -47,11 +47,12 @@ function jump(id: string): void {
       </h2>
       <ol class="card divide-y divide-default overflow-hidden">
         <li v-for="({ id }, index) in sections" :key="id">
-          <a :href="`#${anchor(id)}`" class="card-row text-default" @click.prevent="jump(id)">
+          <a :href="`#${anchor(id)}`" class="card-row text-primary" @click.prevent="jump(id)">
             <span class="w-5 shrink-0 text-sm text-muted tabular-nums" aria-hidden="true">
               {{ index + 1 }}
             </span>
             <span class="min-w-0 flex-1">{{ $t(`${doc}.${id}.title`) }}</span>
+            <UIcon name="i-lucide-arrow-down" class="size-4 shrink-0 text-dimmed" />
           </a>
         </li>
       </ol>

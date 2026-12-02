@@ -43,7 +43,7 @@ describe('New Trip', () => {
   it('offers no more fields once "Your name" and the others make 100 Participants', async () => {
     const page = await mountSuspended(NewTrip);
     const addAnother = () =>
-      page.findAll('button').find((button) => button.text() === 'Add another')!;
+      page.findAll('button').find((button) => button.text() === 'Add another Participant')!;
 
     // "Your name" and one other field to start with; rendered once, after the last click.
     const button = addAnother();

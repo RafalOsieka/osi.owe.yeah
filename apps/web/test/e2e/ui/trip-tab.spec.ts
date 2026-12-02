@@ -115,16 +115,15 @@ test('a Participant on an Expense is not removed, one on none is; and the Trip i
 
   await without.getByRole('link', { name: /^Ania/ }).click();
   await page.getByRole('button', { name: 'Remove from Trip' }).click();
-  const ania = page.getByRole('dialog', { name: 'Remove from Trip' });
-  await expect(ania).toContainText('On 1 Expense');
-  await expect(ania).toContainText("they can't be removed");
+  const ania = page.getByRole('dialog', { name: "Ania can't be removed yet" });
+  await expect(ania).toContainText('Ania is on 1 Expense. Take them off it first.');
   await expect(ania.getByRole('button', { name: 'Remove from Trip' })).toHaveCount(0);
   await ania.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
 
   await page.getByRole('button', { name: 'Add Participant' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Ola');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add Participant' }).click();
   await without.getByRole('link', { name: /^Ola/ }).click();
   await page.getByRole('button', { name: 'Remove from Trip' }).click();
   await page

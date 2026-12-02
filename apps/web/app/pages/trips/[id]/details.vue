@@ -117,7 +117,7 @@ useHead({ title: () => t('trip.details.title') });
         />
       </UFormField>
     </UForm>
-    <p v-if="lastChanged" class="mt-3 px-4 text-sm text-muted">{{ lastChanged }}</p>
+    <FactLines v-if="lastChanged" :text="lastChanged" class="mt-3 px-4 text-sm text-muted" />
 
     <template #action>
       <UButton

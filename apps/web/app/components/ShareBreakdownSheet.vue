@@ -27,7 +27,8 @@ import {
 // are only rounded to show them: the parts are shown rounded, a note says so when rounding
 // changed any, and "≈" marks the share alone, when it is not exact itself. "≈" also marks every
 // amount that includes one converted at a Provisional rate (a part, the share, what they paid,
-// a Repayment total, the balance), and a note says the rate is provisional. Done closes it.
+// a Repayment total, the balance), and a note says the rate is provisional; the notes share
+// one paragraph. Done closes it.
 const {
   participant,
   breakdown,
@@ -132,6 +133,22 @@ const sheet = computed(() => {
   };
 });
 
+// The notes under the sums, as one paragraph: why unassigned value is theirs, that the parts
+// are rounded, that a rate is provisional.
+const notes = computed(() =>
+  [
+    ...(sheet.value.unassigned
+      ? [
+          participant.id === you
+            ? t('breakdown.unassignedRuleYours')
+            : t('breakdown.unassignedRule'),
+        ]
+      : []),
+    ...(sheet.value.partsRounded ? [t('breakdown.roundedParts')] : []),
+    ...(sheet.value.provisional ? [t('breakdown.provisional')] : []),
+  ].join(' '),
+);
+
 // Their balance as a sentence's start and an unsigned amount, toned as on the Balances tab,
 // with "≈" when it is `provisional`.
 function outcomeOf(rounded: Rational, provisional: boolean) {
@@ -205,19 +222,7 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
           </div>
         </template>
       </dl>
-      <p v-if="sheet.unassigned" class="mt-3 text-sm text-muted">
-        {{
-          participant.id === you
-            ? $t('breakdown.unassignedRuleYours')
-            : $t('breakdown.unassignedRule')
-        }}
-      </p>
-      <p v-if="sheet.partsRounded" class="mt-2 text-sm text-muted">
-        {{ $t('breakdown.roundedParts') }}
-      </p>
-      <p v-if="sheet.provisional" class="mt-2 text-sm text-muted">
-        {{ $t('breakdown.provisional') }}
-      </p>
+      <p v-if="notes" class="mt-3 text-sm text-muted">{{ notes }}</p>
     </template>
     <template #footer>
       <UButton

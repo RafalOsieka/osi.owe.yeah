@@ -45,7 +45,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
       :highlight-id="highlight"
     />
     <!-- Centred in the space between the header and the tabs, as My Trips' welcome is. -->
-    <WelcomeState
+    <PageState
       v-else
       icon="i-lucide-receipt-text"
       :title="$t('expense.empty')"
@@ -77,7 +77,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
           </p>
         </template>
       </template>
-    </WelcomeState>
+    </PageState>
 
     <!-- While the list is empty, the empty state offers the button instead. -->
     <template v-if="trip.expenses.length > 0 && !readOnly" #action>

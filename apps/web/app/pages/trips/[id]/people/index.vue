@@ -8,8 +8,8 @@ import { v7 as uuidv7 } from 'uuid';
 // read-only link"), or a compact Invite before its chevron for someone who has none. Each row
 // opens the person's page.
 // Fixed at the bottom: Add Participant, which queues offline too (none once the Trip has as
-// many as it can, saying why), and for Admins Invite someone new (online only: offline it is
-// disabled, saying why). Seen read-only, nothing is at the bottom.
+// many as it can, saying why), and for Admins Invite to Trip, for someone new (online only:
+// offline it is disabled, saying why). Seen read-only, nothing is at the bottom.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, addParticipant, readOnly } = useOpenTrip();
@@ -96,8 +96,7 @@ useHead({ title: () => t('people.title') });
             :to="`/trips/${trip.id}/invite?for=${participant.id}`"
             color="neutral"
             variant="soft"
-            size="md"
-            icon="i-lucide-send"
+            size="sm"
             :label="$t('invite.action')"
             :aria-label="$t('invite.titleFor', { name: participant.name })"
             class="-ms-1 me-2 shrink-0"
@@ -132,7 +131,7 @@ useHead({ title: () => t('people.title') });
           v-if="admin"
           size="xl"
           icon="i-lucide-send"
-          :label="$t('invite.action')"
+          :label="$t('invite.toTrip')"
           :to="online && !full ? `/trips/${trip.id}/invite` : undefined"
           :disabled="!online || full"
           :aria-describedby="!online ? 'people-offline' : undefined"

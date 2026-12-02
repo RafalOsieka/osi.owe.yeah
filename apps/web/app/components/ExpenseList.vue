@@ -15,16 +15,16 @@ import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 // The Trip's Expenses, newest first, under a heading for each Expense's own local day with
 // what was spent that day in the Trip currency ("spent €54.00": net of Income, without
 // Repayments; "≈" when an Expense of the day uses a Provisional rate). Each row shows the
-// Expense in its own currency (Income as the money received, without a minus), with its
-// payer's avatar (a Repayment, which is not spending, a quiet arrow instead), opens its detail
-// page and, when it knows who you are (`you`), says what the Expense means for you. The title
-// is cut short if need be, with a small receipt glyph after it on a Receipt; the second line
-// says who paid ("you" when it was you) and for how many, after a short amber flag (a
-// Conflict, a Provisional rate or none yet); Line items not fully assigned yet get a third,
-// amber line of their own ("1 item unassigned"), so the payer stays in sight, and the avatar
-// stays by the first two. A cloud with an amber dot by the amount, as in
-// the header, marks a row not synced yet. The Expense `highlightId` names, e.g. the one a
-// tapped notification was about, is scrolled to and marked.
+// Expense in its own currency (Income as the money received, without a minus), every amount in
+// one column, with its payer's avatar (a Repayment, which is not spending, a quiet arrow
+// instead), opens its detail page and, when it knows who you are (`you`), says what the Expense
+// means for you. The title is cut short if need be, followed by its marks: a small receipt
+// glyph on a Receipt, and a cloud with an amber dot, as in the header, on a row not synced yet.
+// The second line says who paid ("you" when it was you) and for how many, after a short amber
+// flag (a Conflict, a Provisional rate or none yet); Line items not fully assigned yet get a
+// third, amber line of their own ("1 item unassigned"), so the payer stays in sight, and the
+// avatar stays by the first two. The Expense `highlightId` names, e.g. the one a tapped
+// notification was about, is scrolled to and marked.
 const {
   trip,
   you = null,
@@ -194,25 +194,23 @@ function dayHeading(day: string): string {
                  for you, so neither line squeezes the other. -->
             <span class="min-w-0 flex-1">
               <span class="flex items-baseline gap-3">
+                <!-- After the title, its marks: a Receipt's glyph, and the header's not-synced
+                     cloud in small, so the amounts keep one column. -->
                 <span class="flex min-w-0 flex-1 items-center gap-1.5">
                   <span class="truncate font-medium text-highlighted">{{ row.expense.title }}</span>
                   <UIcon
                     v-if="row.receipt"
                     name="i-lucide-receipt-text"
-                    class="size-4 shrink-0 text-muted"
+                    class="size-3.5 shrink-0 text-muted"
                     role="img"
                     :aria-label="$t('receipt.kind')"
                   />
-                </span>
-                <span
-                  class="flex shrink-0 items-center gap-1.5 self-center font-semibold tabular-nums"
-                  :class="row.repayment ? 'text-muted' : 'text-highlighted'"
-                >
-                  <!-- The header's not-synced cloud, in small. -->
                   <template v-if="row.notSynced">
-                    <SyncMark small class="text-muted" />
+                    <SyncMark small class="shrink-0 text-muted" />
                     <span class="sr-only">{{ $t('sync.notSynced') }}</span>
                   </template>
+                </span>
+                <span class="shrink-0 font-semibold text-highlighted tabular-nums">
                   {{ money(row.total, row.expense.currency) }}
                 </span>
               </span>

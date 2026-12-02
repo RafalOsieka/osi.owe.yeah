@@ -55,7 +55,7 @@ useHead({ title: () => t('notifications.title') });
 <template>
   <NuxtLayout name="form" :title="$t('notifications.title')" :parent="parent">
     <div class="card p-4">
-      <div class="mb-4 flex items-center gap-3 border-b border-default pb-4">
+      <div class="-mx-4 mb-4 flex items-center gap-3 border-b border-default px-4 pb-4">
         <span
           class="grid size-11 shrink-0 place-items-center rounded-xl"
           :class="state.tile"
@@ -76,7 +76,7 @@ useHead({ title: () => t('notifications.title') });
         />
       </div>
       <div v-if="on" class="space-y-4">
-        <p>{{ $t('notifications.isOn', { name: trip.name }) }}</p>
+        <p class="text-sm text-toned">{{ $t('notifications.isOn', { name: trip.name }) }}</p>
         <UButton
           block
           size="xl"

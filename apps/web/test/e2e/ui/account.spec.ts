@@ -64,7 +64,7 @@ test('signing out sends the changes left, then the phone forgets the Trips until
   await main.getByRole('button', { name: 'Sign out' }).click();
   const sheet = page.getByRole('dialog', { name: 'Sign out?' });
   await expect(sheet).toContainText(
-    'This phone forgets your Trips and stops getting their Notifications. They stay in your Account: sign in again to get them back.',
+    'This phone forgets your Trips and stops getting their Notifications. Your Trips stay in your Account: sign in again to get them back.',
   );
   await expect(sheet.getByRole('note')).toHaveText(
     "Signing out needs a connection: 1 change on this phone hasn't been sent yet.",

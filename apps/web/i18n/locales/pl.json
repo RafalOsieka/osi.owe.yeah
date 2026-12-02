@@ -11,7 +11,7 @@
   "install": {
     "title": "Zainstaluj Owe Yeah",
     "why": "Otwiera się jak aplikacja, prosto z ekranu początkowego.",
-    "ios": "Stuknij {share}, a potem {addToHomeScreen}, aby mieć szybszy dostęp.",
+    "ios": "Stuknij {share}, a potem {addToHomeScreen}.",
     "share": "Udostępnij",
     "addToHomeScreen": "Do ekranu początkowego",
     "action": "Zainstaluj"
@@ -20,14 +20,14 @@
     "banner": "Środowisko testowe: dane mogą zostać usunięte, nie wpisuj niczego wrażliwego"
   },
   "notFound": {
-    "title": "Ta strona nie istnieje.",
+    "title": "Nie ma takiej strony",
     "help": "Sprawdź adres."
   },
   "myTrips": {
     "title": "Moje podróże",
     "empty": "Nie masz jeszcze podróży",
     "welcome": "Podziel wydatki podróży między uczestników",
-    "emptyHelp": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
+    "emptyHelp": "Załóż podróż, dodaj uczestników, potem wpisz, kto ile zapłacił.",
     "create": "Nowa podróż",
     "noExpenses": "Nie ma jeszcze wydatków",
     "settledHeading": "Rozliczone",
@@ -46,17 +46,16 @@
     "noPassword": "Bez hasła. Twoje podróże są z tobą na każdym urządzeniu.",
     "offline": "Do wejścia potrzebne jest połączenie. Potem Owe Yeah działa też offline.",
     "rateLimited": "Zbyt wiele prób z tej sieci. Spróbuj ponownie za kilka minut.",
-    "anotherAccount": "Użyj innego konta",
+    "anotherAccount": "Wejdź z innym adresem e-mail",
     "notAllowed": {
       "title": "Z tym adresem nie można jeszcze założyć konta",
       "body": "Owe Yeah jest otwarte dla kilku osób, dopóki trwają testy. Nic nie zostało zapisane.",
       "contact": "Aby dołączyć, napisz na {email}.",
-      "privacy": "Jak używamy twojego adresu",
-      "signedInAs": "Użyto adresu {email}"
+      "privacy": "Jak używamy twojego adresu"
     },
     "emailTaken": {
       "title": "Ten adres ma już konto",
-      "body": "Adres {email} służy już do wejścia przez {provider}."
+      "body": "{email} służy już do wejścia przez {provider}."
     },
     "noVerifiedEmail": {
       "title": "To konto nie ma potwierdzonego adresu e-mail",
@@ -77,19 +76,19 @@
       "currency": "Waluta podróży",
       "currencyHelp": "W tej walucie prowadzone i rozliczane są wszystkie salda.",
       "participant": "Uczestnik {number}",
-      "addParticipant": "Dodaj kolejnego",
+      "addParticipant": "Dodaj kolejnego uczestnika",
       "removeParticipant": "Usuń uczestnika",
       "submit": "Utwórz podróż",
       "me": "Twoje imię",
-      "meHelp": "To urządzenie pokaże twój udział i saldo.",
+      "meHelp": "Widoczne jako „ty” w wydatkach i saldach.",
       "mePlaceholder": "np. Ania",
       "othersPlaceholder": "np. Kasia",
       "others": "Kto jeszcze jedzie?",
       "othersHelp": "Kolejne osoby dodasz później."
     },
-    "notInTrip": "Nie jesteś w tej podróży.",
+    "notInTrip": "Nie jesteś w tej podróży",
     "notInTripHelp": "Poproś administratora podróży o zaproszenie.",
-    "loadFailed": "Nie udało się wczytać podróży. Sprawdź połączenie i spróbuj ponownie.",
+    "loadFailed": "Nie udało się wczytać podróży",
     "backToMyTrips": "Wróć do moich podróży",
     "youAre": "Jesteś: {name}",
     "subtitle": "{who} · {currency}",
@@ -106,17 +105,18 @@
       "save": "Zapisz",
       "currencyHelp": "W tej walucie salda są pokazywane i rozliczane. Jej zmiana zostawia każdy wydatek tak, jak go wpisano; każdy jest przeliczany po kursie ze swojego dnia.",
       "currencyChange": "Salda zostaną przeliczone na {currency}. Każdy wydatek zachowa swoją kwotę i walutę; każdy jest przeliczany po kursie ze swojego dnia.",
-      "currencyLocked": "Zablokowana, bo podróż ma spłaty. Usuń je, aby zmienić walutę podróży.",
+      "currencyLocked": "Walutę podróży można zmienić tylko wtedy, gdy podróż nie ma spłat.",
       "lastChangedBy": "Ostatnio zmienione przez: {name} · {when}",
       "lastChangedByYou": "Ostatnio zmienione przez ciebie · {when}",
       "lastChanged": "Ostatnia zmiana: {when}"
-    }
+    },
+    "loadFailedHelp": "Sprawdź połączenie i spróbuj ponownie."
   },
   "participants": {
     "title": "Uczestnicy",
     "namePlaceholder": "Imię",
     "nameInvalid": "Nadaj uczestnikowi imię o długości do 50 znaków.",
-    "add": "Dodaj",
+    "add": "Dodaj uczestnika",
     "rename": "Zapisz imię",
     "name": "Imię",
     "addParticipant": "Dodaj uczestnika",
@@ -126,7 +126,8 @@
     "remove": "Usuń z podróży",
     "removeHelp": "Imię zostaje w starszych wersjach i usuniętych wydatkach. Wydatek, który znowu go obejmie, przywróci uczestnika.",
     "onExpenses": "Nie ma go w żadnym wydatku | Wydatki z tym uczestnikiem: 1 | Wydatki z tym uczestnikiem: {count}",
-    "onExpensesHelp": "Dopóki jest w wydatku, nie można go usunąć. Najpierw usuń go z tych wydatków."
+    "blockedTitle": "Jeszcze nie można usunąć uczestnika {name}",
+    "blockedHelp": "Uczestnik {name} nie jest w żadnym wydatku. | Uczestnik {name} jest w 1 wydatku. Najpierw usuń go z niego. | Uczestnik {name} jest w {count} wydatkach. Najpierw usuń go z tych wydatków. | Uczestnik {name} jest w {count} wydatkach. Najpierw usuń go z tych wydatków."
   },
   "invite": {
     "action": "Zaproś",
@@ -141,7 +142,8 @@
     "create": "Utwórz zaproszenie",
     "offline": "Wymaga połączenia z internetem",
     "failed": "Nie udało się utworzyć zaproszenia. Spróbuj ponownie.",
-    "titleFor": "Zaproś: {name}"
+    "titleFor": "Zaproś: {name}",
+    "toTrip": "Zaproś do podróży"
   },
   "invitationLink": {
     "title": "Zaproszenie dla: {name}",
@@ -386,9 +388,7 @@
     "owe": "Masz do oddania",
     "even": "Wychodzisz na zero",
     "youPaid": "Zapłacone {amount}",
-    "youRepaid": "przekazane spłaty {amount}",
     "yourShare": "twój udział {amount}",
-    "repaidToYou": "otrzymane spłaty {amount}",
     "tripTotal": "Suma wydatków",
     "tripTotalIs": "Suma wydatków {amount}",
     "everyone": "Wszyscy",
@@ -400,12 +400,14 @@
     "pays": "{payer} → {recipient}",
     "otherSuggestions": "Pozostałe sugerowane spłaty",
     "suggestions": "Sugerowane spłaty",
-    "record": "Zapisz",
+    "record": "Zapisz spłatę",
     "recordLabel": "Zapisz spłatę: {what} {amount}",
     "allSettled": "Podróż rozliczona",
     "allSettledHelp": "Każdy wychodzi na zero.",
     "recordOne": "Zapisz spłatę",
-    "recordWhenPaid": "Gdy już zapłacisz, zapisz to tutaj."
+    "recordWhenPaid": "Gdy już zapłacisz, zapisz to tutaj.",
+    "repaymentsMade": "Przekazane spłaty {amount}",
+    "repaymentsReceived": "Otrzymane spłaty {amount}"
   },
   "reminder": {
     "remind": "Przypomnij",
@@ -419,12 +421,12 @@
     "copied": "Skopiowano przypomnienie. Wklej je do wiadomości.",
     "copyFailed": "Nie udało się skopiować przypomnienia. Spróbuj ponownie.",
     "unreachable": {
-      "share": "Bez powiadomień: {names}. Przypomnij udostępni wiadomość.",
-      "copy": "Bez powiadomień: {names}. Przypomnij skopiuje wiadomość."
+      "share": "Bez powiadomień: {names}. Przypomnij udostępni wiadomość, którą wyślesz.",
+      "copy": "Bez powiadomień: {names}. Przypomnij skopiuje wiadomość, którą wyślesz."
     },
     "offline": {
-      "share": "Jesteś offline, więc Przypomnij udostępni wiadomość.",
-      "copy": "Jesteś offline, więc Przypomnij skopiuje wiadomość."
+      "share": "Jesteś offline, więc Przypomnij udostępni wiadomość, którą wyślesz.",
+      "copy": "Jesteś offline, więc Przypomnij skopiuje wiadomość, którą wyślesz."
     }
   },
   "breakdown": {
@@ -543,7 +545,7 @@
       "action": "Wyjdź z konta",
       "help": "Wyjście z konta wysyła to, co czeka na synchronizację. Twoje podróże zostają na twoim koncie.",
       "title": "Wyjść z konta?",
-      "body": "Ten telefon zapomni twoje podróże i przestanie dostawać ich powiadomienia. Zostają na twoim koncie: wejdź ponownie, aby je odzyskać.",
+      "body": "Ten telefon zapomni twoje podróże i przestanie dostawać ich powiadomienia. Twoje podróże zostają na twoim koncie: wejdź ponownie, aby je odzyskać.",
       "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
       "sending": "Wychodzenie z konta… | Wysyłanie zmiany… | Wysyłanie zmian ({count})…",
       "offline": "Do wyjścia z konta potrzebne jest połączenie. | Do wyjścia z konta potrzebne jest połączenie: zmiana z tego telefonu nie została jeszcze wysłana. | Do wyjścia z konta potrzebne jest połączenie: zmiany z tego telefonu nie zostały jeszcze wysłane ({count}).",
@@ -675,21 +677,21 @@
   },
   "notices": {
     "participantRestored": "Uczestnika {name} usunięto, zanim zsynchronizował się twój wydatek {title}. Wydatek go przywrócił.",
-    "removalRefused": "Uczestnik {name} nie został usunięty: jest teraz w wydatku.",
-    "removalRefusedBy": "Uczestnik {name} nie został usunięty: obejmuje go teraz wydatek {title}.",
-    "participantHasAccount": "Uczestnik {name} nie został usunięty: ma teraz konto.",
-    "removalNotAdmin": "Uczestnik {name} nie został usunięty: nie masz już roli administratora.",
-    "removedMeanwhile": "Twoja zmiana uczestnika {name} nie została zapisana: w międzyczasie administrator usunął tego uczestnika z podróży.",
+    "removalRefused": "Uczestnik {name} nie został usunięty. Jest teraz w wydatku.",
+    "removalRefusedBy": "Uczestnik {name} nie został usunięty. Obejmuje go teraz wydatek {title}.",
+    "participantHasAccount": "Uczestnik {name} nie został usunięty. Ma teraz konto.",
+    "removalNotAdmin": "Uczestnik {name} nie został usunięty. Nie masz już roli administratora.",
+    "removedMeanwhile": "Twoja zmiana uczestnika {name} nie została zapisana. W międzyczasie administrator usunął tego uczestnika z podróży.",
     "notAdmin": {
-      "name": "Twoja zmiana nazwy podróży nie została zapisana: nie masz już roli administratora.",
-      "currency": "Twoja zmiana waluty podróży nie została zapisana: nie masz już roli administratora.",
-      "both": "Twoja zmiana nazwy i waluty podróży nie została zapisana: nie masz już roli administratora."
+      "name": "Twoja zmiana nazwy podróży nie została zapisana. Nie masz już roli administratora.",
+      "currency": "Twoja zmiana waluty podróży nie została zapisana. Nie masz już roli administratora.",
+      "both": "Twoja zmiana nazwy i waluty podróży nie została zapisana. Nie masz już roli administratora."
     },
-    "currencyChangeRefused": "Twoja zmiana nazwy i waluty podróży nie została zapisana: w międzyczasie ktoś zapisał spłatę, a gdy podróż ma spłatę, jej waluty nie można zmienić na {currency}.",
-    "tripChangeRefused": "Twoja zmiana nazwy i waluty podróży nie została zapisana: serwer nie mógł jej odczytać.",
-    "participantChangeRefused": "Twoja zmiana uczestnika {name} nie została zapisana: serwer nie mógł jej odczytać.",
-    "unnamedParticipantChangeRefused": "Twoja zmiana uczestnika nie została zapisana: serwer nie mógł jej odczytać.",
-    "tooManyParticipants": "Uczestnik {name} nie został dodany: podróż ma już 100 uczestników, najwięcej, ile może mieć.",
+    "currencyChangeRefused": "Twoja zmiana nazwy i waluty podróży nie została zapisana. W międzyczasie ktoś zapisał spłatę, a gdy podróż ma spłatę, jej waluty nie można zmienić na {currency}.",
+    "tripChangeRefused": "Twoja zmiana nazwy i waluty podróży nie została zapisana. Serwer nie mógł jej odczytać.",
+    "participantChangeRefused": "Twoja zmiana uczestnika {name} nie została zapisana. Serwer nie mógł jej odczytać.",
+    "unnamedParticipantChangeRefused": "Twoja zmiana uczestnika nie została zapisana. Serwer nie mógł jej odczytać.",
+    "tooManyParticipants": "Uczestnik {name} nie został dodany. Podróż ma już 100 uczestników, najwięcej, ile może mieć.",
     "quoted": "„{title}”",
     "showExpense": "Pokaż wydatek",
     "noLongerInTrip": "Nie należysz już do podróży {name}. | Nie należysz już do podróży {name}. Nie zapisano 1 zmiany zrobionej na tym telefonie. | Nie należysz już do podróży {name}. Niezapisane zmiany zrobione na tym telefonie: {count}."
@@ -703,24 +705,24 @@
     "homeScreen": "Dodaj Owe Yeah do ekranu początkowego, aby dostawać powiadomienia",
     "homeScreenHelp": "Na iPhonie i iPadzie powiadomienia dostaje tylko zainstalowana aplikacja: stuknij Udostępnij, potem Do ekranu początkowego, i otwórz Owe Yeah stamtąd.",
     "unsupported": "Ta przeglądarka nie pokazuje powiadomień.",
-    "what": "Dostaniesz powiadomienie, gdy ktoś inny doda, zmieni lub usunie wydatek, który cię dotyczy. Nic więcej.",
+    "what": "Dostaniesz powiadomienie, gdy ktoś inny doda, zmieni lub usunie wydatek, który cię dotyczy, albo wyśle ci przypomnienie.",
     "isOn": "Dostajesz na tym urządzeniu powiadomienia o zmianach w podróży {name}, które cię dotyczą.",
-    "turnOn": "Włącz",
-    "turnOff": "Wyłącz",
+    "turnOn": "Włącz powiadomienia",
+    "turnOff": "Wyłącz powiadomienia",
     "failed": "Nie udało się włączyć powiadomień. Sprawdź połączenie i spróbuj ponownie.",
     "blockedStep1": "Znajdź ustawienia powiadomień:",
     "unblock": "Aby je odblokować:",
     "inBrowser": {
-      "label": "W przeglądarce:",
-      "how": "stuknij {icon} obok adresu i otwórz ustawienia strony."
+      "label": "W przeglądarce",
+      "how": "Stuknij {icon} obok adresu i otwórz ustawienia strony."
     },
     "inAndroidApp": {
-      "label": "Zainstalowana aplikacja na Androidzie:",
-      "how": "przytrzymaj jej ikonę i stuknij Informacje o aplikacji."
+      "label": "Zainstalowana aplikacja na Androidzie",
+      "how": "Przytrzymaj jej ikonę i stuknij Informacje o aplikacji."
     },
     "inAppleApp": {
-      "label": "Zainstalowana aplikacja na iPhonie lub iPadzie:",
-      "how": "otwórz Ustawienia, potem Powiadomienia i Owe Yeah."
+      "label": "Zainstalowana aplikacja na iPhonie lub iPadzie",
+      "how": "Otwórz Ustawienia, potem Powiadomienia i Owe Yeah."
     },
     "blockedStep2": "Zezwól na powiadomienia.",
     "blockedStep3": "Wróć tutaj i stuknij Sprawdź ponownie.",
@@ -1005,7 +1007,7 @@
       "loading": "Wczytywanie zaproszenia…",
       "loadFailed": "Nie udało się wczytać zaproszenia.",
       "retry": "Spróbuj ponownie",
-      "none": "Nie ma jeszcze zaproszenia. Zaproszenie pozwala osobie {name} dołączyć z wydatkami wpisanymi za nią.",
+      "none": "Nie ma jeszcze zaproszenia. Zaproś osobę {name}, by dołączyła jako ten uczestnik i zachowała wydatki już wpisane za nią.",
       "withEmail": "Wejście jako {email} dołącza jako {name}. Każdy inny z tym linkiem widzi podróż tylko do odczytu.",
       "withoutEmail": "Bez adresu e-mail: link pokazuje podróż tylko do odczytu, jako {name}. Dodaj adres e-mail, aby ta osoba mogła dołączyć.",
       "replace": "Wymień link",

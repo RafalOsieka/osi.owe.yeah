@@ -198,12 +198,12 @@ const SCREENS = {
   ],
   'a34-notifications-off': [
     'Notifications, off',
-    'The Notifications page while off: what they tell, and Turn on.',
+    'The Notifications page while off: what they tell, and Turn on Notifications.',
     'light',
   ],
   'a35-notifications-failed': [
     'Notifications, turning on failed',
-    "Turn on tapped where the server can't subscribe the device: the error under the explanation.",
+    "Turn on Notifications tapped where the server can't subscribe the device: the error under the explanation.",
     'none',
   ],
   'a36-notifications-blocked': [
@@ -892,7 +892,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await page.getByLabel('Trip name').fill('Lake Bled 2026');
   await page.getByLabel('Your name').fill('Ania');
   for (const [index, other] of ['Kasia', 'Tomek', 'Marta'].entries()) {
-    if (index > 0) await button('Add another').click();
+    if (index > 0) await button('Add another Participant').click();
     await page.getByLabel(`Participant ${index + 2}`).fill(other);
   }
   await snap('a03-new-trip-filled', true);
@@ -944,7 +944,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     window.scrollTo(0, region.getBoundingClientRect().top + window.scrollY - 72),
   );
   await shares.getByRole('button', { name: /Ania/ }).click();
-  await page.getByRole('dialog', { name: "Ania's share" }).waitFor();
+  await page.getByRole('dialog', { name: "Ania's Share" }).waitFor();
   await snap('b03-share-breakdown');
   await close();
   await detail('Kayak deposit back', 'b04-income-detail');
@@ -1062,7 +1062,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     .getByRole('region', { name: 'Everyone' })
     .getByRole('button', { name: /Kasia/ })
     .click();
-  await page.getByRole('dialog', { name: "Kasia's balance" }).waitFor();
+  await page.getByRole('dialog', { name: "Kasia's Balance" }).waitFor();
   await snap('a20-balances-breakdown');
   await close();
   await link(/^Record Repayment/)
@@ -1119,9 +1119,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await text('Deleted by you · ').waitFor();
   await snap('a32-recently-deleted', true);
   await go(`${croatia.page}/notifications`);
-  await button('Turn on').waitFor();
+  await button('Turn on Notifications').waitFor();
   await snap('a34-notifications-off', true);
-  await button('Turn on').click();
+  await button('Turn on Notifications').click();
   await text("Notifications couldn't be turned on").waitFor();
   await snap('a35-notifications-failed', true);
   await go(`${base}/privacy`);
@@ -1131,10 +1131,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await main.locator('h2').first().waitFor();
   await snap('a39-terms', true);
   await go(`${base}/nonexistent-page`);
-  await text("This page doesn't exist.").waitFor();
+  await text('Page not found').waitFor();
   await snap('a40-not-found');
   await go(`${base}/trips/${uuidv7()}`);
-  await text("You're not in this Trip.").waitFor();
+  await text("You're not in this Trip").waitFor();
   await snap('a41-not-in-trip');
 
   // Delete asks nothing: Undo is the way back.

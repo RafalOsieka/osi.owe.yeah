@@ -39,7 +39,7 @@ async function everyScreen(page: Page, check: () => Promise<void>): Promise<void
   await open(page, '/privacy');
   await check();
   await open(page, '/nonexistent-page');
-  await expect(page.getByRole('heading', { name: "This page doesn't exist." })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await check();
 }
 

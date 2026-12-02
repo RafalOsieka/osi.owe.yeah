@@ -139,12 +139,12 @@ async function create(): Promise<void> {
             </UInput>
           </UFormField>
           <!-- Right under the fields it adds to, green like every other add, its "+" in line with
-               the names typed in them. -->
+               their left edge. -->
           <UButton
-            variant="ghost"
+            variant="link"
             icon="i-lucide-plus"
             :label="$t('trip.create.addParticipant')"
-            class="-ms-1"
+            class="px-0"
             :disabled="full"
             :aria-describedby="full ? 'others-help' : undefined"
             @click="state.others.push('')"
