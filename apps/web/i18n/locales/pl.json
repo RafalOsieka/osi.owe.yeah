@@ -173,7 +173,6 @@
     "deadHelp": "Poproś kogoś z podróży o nowe.",
     "signIn": "Wejdź",
     "loadFailed": "Nie udało się wczytać zaproszenia",
-    "tryAgain": "Spróbuj ponownie",
     "loading": "Wczytywanie zaproszenia",
     "or": "lub",
     "continueWithout": "Kontynuuj bez konta",
@@ -602,7 +601,8 @@
     "cancel": "Anuluj",
     "done": "Gotowe",
     "optional": "Opcjonalnie",
-    "moreInfo": "Informacje: {label}"
+    "moreInfo": "Informacje: {label}",
+    "tryAgain": "Spróbuj ponownie"
   },
   "discard": {
     "newExpense": "Odrzucić ten wydatek?",
@@ -619,6 +619,7 @@
     "lastEdited": "Ostatnia zmiana: {when}",
     "notSyncedYet": "jeszcze niezsynchronizowana",
     "offline": "Historia wymaga połączenia z internetem. Spróbuj ponownie, gdy będziesz online.",
+    "loading": "Wczytywanie historii",
     "empty": "Nie ma jeszcze historii. Pojawi się, gdy wydatek się zsynchronizuje.",
     "notFound": "Ta wersja nie istnieje.",
     "rowBy": "Przez: {name} · {when}",

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-  expensesReferencing,
-  invitationEmailSchema,
-  type Participant,
-  type TripInvitation,
-} from '@osi/owe-yeah-domain';
-import type { FormError } from '@nuxt/ui';
+import { expensesReferencing, type Participant, type TripInvitation } from '@osi/owe-yeah-domain';
 
 // A person's page (#315 B-05), from a row of the People page: their avatar, name and badges;
 // Name in this Trip, which anyone corrects (it queues offline too). For Admins and someone
@@ -27,7 +21,7 @@ import type { FormError } from '@nuxt/ui';
 // are and their role.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
-const { trip, you, unsynced, addParticipant, removeParticipant, leave, readOnly } = useOpenTrip();
+const { trip, you, addParticipant, removeParticipant, readOnly } = useOpenTrip();
 const invitations = useTripInvitations();
 const { admin, online, failed } = invitations;
 const route = useRoute();
@@ -140,30 +134,13 @@ async function confirmRemoveAccount(): Promise<void> {
   await changeAccount(() => removeAccount(participantId), t('people.removeAccount.done', { name }));
 }
 
-// Leaving: asked first, then the Trip's changes are sent, then any held ones are listed.
+// Leaving (`LeaveTripSheet`). The Owner can't leave: they hand the Trip over first, unless no
+// one else has an Account.
 const leaving = ref(false);
 useCloseOnBack(leaving);
-// The Owner can't leave: they hand the Trip over first, unless no one else has an Account.
 const leaveBlocked = computed(() => {
   if (!owner.value) return null;
   return otherAccounts.value.length > 0 ? t('people.leave.owner') : t('people.leave.onlyAccount');
-});
-const {
-  phase: leavePhase,
-  held,
-  confirm: confirmLeave,
-  resolve: resolveHeld,
-} = useHeldChanges({
-  open: leaving,
-  trips: () => [trip.value],
-  failed: 'people.role.failed',
-  async letGo(discardHeld) {
-    const name = trip.value.name;
-    if ((await leave({ discardHeld })) === 'held') return 'held';
-    // The Trip leaves the phone, and the open Trip returns to My Trips.
-    toast.add({ title: t('people.leave.done', { trip: name }), icon: 'i-lucide-check' });
-    return 'done';
-  },
 });
 
 // The same change as adding them, under their id: the last name saved wins (ADR 0002).
@@ -216,21 +193,8 @@ async function revoke(): Promise<void> {
 
 const editingEmail = ref(false);
 useCloseOnBack(editingEmail);
-const emailState = reactive({ email: '' });
 
-function editEmail(): void {
-  emailState.email = invitation.value?.email ?? '';
-  editingEmail.value = true;
-}
-
-function validateEmail(form: Partial<typeof emailState>): FormError[] {
-  return form.email?.trim() && !invitationEmailSchema.safeParse(form.email).success
-    ? [{ name: 'email', message: t('invite.emailInvalid') }]
-    : [];
-}
-
-async function saveEmail(): Promise<void> {
-  const email = emailState.email.trim() ? invitationEmailSchema.parse(emailState.email) : null;
+async function saveEmail(email: string | null): Promise<void> {
   editingEmail.value = false;
   await changeInvitation(async (current) => {
     await invitations.changeEmail(current, { email });
@@ -265,9 +229,6 @@ watch(
   },
   { immediate: true },
 );
-
-const row =
-  'flex w-full min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated disabled:cursor-not-allowed disabled:opacity-60';
 
 useHead({ title: () => person.value?.name ?? t('people.title') });
 </script>
@@ -334,13 +295,18 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </p>
             <ul class="divide-y divide-default border-t border-default">
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="replacing = true">
+                <button type="button" class="card-row" :disabled="busy" @click="replacing = true">
                   <UIcon name="i-lucide-refresh-cw" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">{{ $t('people.invitation.replace') }}</span>
                 </button>
               </li>
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="editEmail">
+                <button
+                  type="button"
+                  class="card-row"
+                  :disabled="busy"
+                  @click="editingEmail = true"
+                >
                   <UIcon name="i-lucide-mail" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">
                     {{
@@ -352,7 +318,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
                 </button>
               </li>
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="revoking = true">
+                <button type="button" class="card-row" :disabled="busy" @click="revoking = true">
                   <UIcon name="i-lucide-link-2-off" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">{{ $t('people.invitation.revoke') }}</span>
                 </button>
@@ -365,7 +331,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </p>
             <NuxtLink
               :to="`/trips/${trip.id}/invite?for=${person.id}`"
-              :class="[row, 'border-t border-default']"
+              class="card-row border-t border-default"
             >
               <UIcon name="i-lucide-send" class="size-5 shrink-0 text-primary" />
               <span class="flex-1 text-highlighted">{{ $t('invite.action') }}</span>
@@ -381,7 +347,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
           <button
             v-if="offeredRoleChange"
             type="button"
-            :class="[row, 'border-t border-default']"
+            class="card-row border-t border-default"
             :disabled="!online || accountBusy"
             @click="askRoleChange(offeredRoleChange)"
           >
@@ -397,7 +363,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
           <button
             v-if="owner && !yours"
             type="button"
-            :class="[row, 'border-t border-default']"
+            class="card-row border-t border-default"
             :disabled="!online || accountBusy"
             @click="askHandOver(person)"
           >
@@ -421,7 +387,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             <li v-for="other in otherAccounts" :key="other.participant.id">
               <button
                 type="button"
-                :class="row"
+                class="card-row"
                 :disabled="!online || accountBusy"
                 @click="askHandOver(other.participant)"
               >
@@ -444,7 +410,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
 
       <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
       <div v-if="admin && !hasAccount && !readOnly" class="card mt-7 overflow-hidden">
-        <button type="button" :class="row" @click="askRemove">
+        <button type="button" class="card-row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
@@ -455,7 +421,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       >
         <button
           type="button"
-          :class="row"
+          class="card-row"
           :disabled="!online || accountBusy"
           @click="yours ? (leaving = true) : (removingAccount = true)"
         >
@@ -467,300 +433,61 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </button>
       </div>
 
-      <UDrawer
+      <ConfirmSheet
         v-model:open="replacing"
         :title="$t('people.invitation.replaceTitle')"
         :description="$t('people.invitation.replaceHelp', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #footer>
-          <UButton
-            block
-            size="xl"
-            icon="i-lucide-refresh-cw"
-            :label="$t('people.invitation.replace')"
-            @click="replace"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="replacing = false"
-          />
-        </template>
-      </UDrawer>
-
-      <UDrawer
+        :label="$t('people.invitation.replace')"
+        icon="i-lucide-refresh-cw"
+        @confirm="replace"
+      />
+      <ConfirmSheet
         v-model:open="revoking"
         :title="$t('people.invitation.revokeTitle', { name: person.name })"
         :description="$t('people.invitation.revokeHelp', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #footer>
-          <UButton
-            color="error"
-            block
-            size="xl"
-            icon="i-lucide-link-2-off"
-            :label="$t('people.invitation.revoke')"
-            @click="revoke"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="revoking = false"
-          />
-        </template>
-      </UDrawer>
-
-      <UDrawer
+        :label="$t('people.invitation.revoke')"
+        icon="i-lucide-link-2-off"
+        destructive
+        @confirm="revoke"
+      />
+      <InvitationEmailSheet
         v-model:open="editingEmail"
-        :title="
-          invitation?.email ? $t('people.invitation.changeEmail') : $t('people.invitation.addEmail')
-        "
-        :description="$t('people.invitation.emailKeepsLink')"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #body>
-          <UForm
-            id="invitation-email"
-            :state="emailState"
-            :validate="validateEmail"
-            @submit="saveEmail"
-          >
-            <UFormField
-              name="email"
-              :label="$t('invite.email')"
-              :help="emailState.email.trim() ? $t('invite.emailHelp') : $t('invite.noEmailHelp')"
-            >
-              <UInput
-                v-model="emailState.email"
-                type="email"
-                inputmode="email"
-                autocomplete="off"
-                :placeholder="$t('invite.emailPlaceholder')"
-                enterkeyhint="done"
-                class="w-full"
-              />
-            </UFormField>
-          </UForm>
-        </template>
-        <template #footer>
-          <UButton
-            type="submit"
-            form="invitation-email"
-            block
-            size="xl"
-            icon="i-lucide-check"
-            :label="$t('people.invitation.saveEmail')"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="editingEmail = false"
-          />
-        </template>
-      </UDrawer>
-
+        :email="invitation?.email ?? null"
+        @save="saveEmail"
+      />
       <!-- Plain: a role is as easily given back. -->
-      <UDrawer
+      <ConfirmSheet
         v-model:open="changingRole"
         :title="$t(`people.role.${roleChange}.title`, { name: person.name })"
         :description="$t(`people.role.${roleChange}.help`, { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #footer>
-          <UButton
-            block
-            size="xl"
-            :icon="ROLE_CHANGES[roleChange].icon"
-            :label="$t(`people.role.${roleChange}.confirm`)"
-            @click="changeRole"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="changingRole = false"
-          />
-        </template>
-      </UDrawer>
-
+        :label="$t(`people.role.${roleChange}.confirm`)"
+        :icon="ROLE_CHANGES[roleChange].icon"
+        @confirm="changeRole"
+      />
       <!-- Plain: the new Owner takes over at once, and the old one stays an Admin. -->
-      <UDrawer
+      <ConfirmSheet
         v-model:open="handingOver"
         :title="$t('people.handOver.confirmTitle', { name: newOwner?.name ?? '' })"
         :description="$t('people.handOver.confirmHelp', { name: newOwner?.name ?? '' })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #footer>
-          <UButton
-            block
-            size="xl"
-            icon="i-lucide-crown"
-            :label="$t('people.handOver.confirm')"
-            @click="confirmHandOver"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="handingOver = false"
-          />
-        </template>
-      </UDrawer>
-
-      <UDrawer
+        :label="$t('people.handOver.confirm')"
+        icon="i-lucide-crown"
+        @confirm="confirmHandOver"
+      />
+      <ConfirmSheet
         v-model:open="removingAccount"
         :title="$t('people.removeAccount.title', { name: person.name })"
         :description="$t('people.removeAccount.help', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template #footer>
-          <UButton
-            color="error"
-            block
-            size="xl"
-            icon="i-lucide-user-minus"
-            :label="$t('people.removeAccount.confirm')"
-            @click="confirmRemoveAccount"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            block
-            :label="$t('form.cancel')"
-            @click="removingAccount = false"
-          />
-        </template>
-      </UDrawer>
-
-      <!-- Asked first; then sending the Trip's changes; then the held ones, if any are left. -->
-      <UDrawer
-        v-model:open="leaving"
-        :dismissible="leavePhase !== 'sending'"
-        :title="
-          leavePhase === 'held'
-            ? $t('heldChanges.title', held.length)
-            : $t('people.leave.title', { trip: trip.name })
-        "
-        :description="
-          leavePhase === 'held'
-            ? $t('people.leave.heldHelp')
-            : (leaveBlocked ?? $t('people.leave.help', { name: person.name }))
-        "
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-      >
-        <template v-if="!leaveBlocked" #body>
-          <div
-            v-if="leavePhase === 'sending'"
-            class="flex items-center gap-3 rounded-lg bg-elevated px-4 py-3.5"
-          >
-            <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-primary" />
-            <span class="text-highlighted">{{ $t('people.leave.sending') }}</span>
-          </div>
-          <HeldChangesList v-else-if="leavePhase === 'held'" :held="held" />
-          <p v-else-if="unsynced > 0" class="text-sm text-muted">
-            {{ $t('people.leave.sendsFirst', unsynced) }}
-          </p>
-        </template>
-        <template #footer>
-          <UButton
-            v-if="leaveBlocked"
-            variant="soft"
-            color="neutral"
-            block
-            size="xl"
-            :label="$t('form.done')"
-            @click="leaving = false"
-          />
-          <template v-else-if="leavePhase === 'held'">
-            <UButton block size="xl" :label="$t('heldChanges.resolve')" @click="resolveHeld" />
-            <UButton
-              color="error"
-              variant="soft"
-              block
-              size="xl"
-              :label="$t('people.leave.discardAndLeave')"
-              :disabled="!online"
-              @click="confirmLeave(true)"
-            />
-          </template>
-          <template v-else>
-            <UButton
-              color="error"
-              block
-              size="xl"
-              icon="i-lucide-log-out"
-              :label="$t('people.leave.action')"
-              :loading="leavePhase === 'sending'"
-              :disabled="!online"
-              @click="confirmLeave()"
-            />
-            <UButton
-              variant="ghost"
-              color="neutral"
-              block
-              :label="$t('form.cancel')"
-              :disabled="leavePhase === 'sending'"
-              @click="leaving = false"
-            />
-          </template>
-        </template>
-      </UDrawer>
-
-      <!-- How many Expenses they are on, then what that means for removing them. -->
-      <UDrawer
+        :label="$t('people.removeAccount.confirm')"
+        icon="i-lucide-user-minus"
+        destructive
+        @confirm="confirmRemoveAccount"
+      />
+      <LeaveTripSheet v-model:open="leaving" :name="person.name" :blocked="leaveBlocked" />
+      <RemoveParticipantSheet
         v-model:open="removing"
-        :title="$t('participants.remove')"
-        :ui="{ description: 'mt-3', footer: 'pt-2' }"
-      >
-        <template #description>
-          <span class="block text-base text-highlighted">
-            {{ $t('participants.onExpenses', referencing) }}
-          </span>
-          <span class="mt-1 block text-pretty">
-            {{
-              referencing > 0 ? $t('participants.onExpensesHelp') : $t('participants.removeHelp')
-            }}
-          </span>
-        </template>
-        <template #footer>
-          <template v-if="referencing === 0">
-            <UButton
-              color="error"
-              block
-              size="xl"
-              icon="i-lucide-user-minus"
-              :label="$t('participants.remove')"
-              @click="remove(person)"
-            />
-            <UButton
-              variant="ghost"
-              color="neutral"
-              block
-              :label="$t('form.cancel')"
-              @click="removing = false"
-            />
-          </template>
-          <UButton
-            v-else
-            variant="soft"
-            color="neutral"
-            block
-            size="xl"
-            :label="$t('form.done')"
-            @click="removing = false"
-          />
-        </template>
-      </UDrawer>
+        :referencing="referencing"
+        @remove="remove(person)"
+      />
 
       <InvitationLinkSheet
         v-if="replaced"

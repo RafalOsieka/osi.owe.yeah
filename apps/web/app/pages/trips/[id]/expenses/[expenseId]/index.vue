@@ -149,10 +149,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
       <ExpenseDetails :expense="expense" converted />
 
       <footer class="card mt-7 divide-y divide-default overflow-hidden">
-        <NuxtLink
-          :to="`${page}/history`"
-          class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-elevated/60"
-        >
+        <NuxtLink :to="`${page}/history`" class="card-row">
           <UIcon name="i-lucide-history" class="size-5 shrink-0 text-muted" />
           <span class="min-w-0 flex-1 leading-snug">
             <span class="block text-highlighted">{{ $t('history.title') }}</span>
@@ -160,12 +157,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
           </span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </NuxtLink>
-        <button
-          v-if="!readOnly"
-          type="button"
-          class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-3 text-start text-error transition-colors hover:bg-error/5"
-          @click="remove"
-        >
+        <button v-if="!readOnly" type="button" class="card-row text-error" @click="remove">
           <UIcon name="i-lucide-trash-2" class="size-5 shrink-0" />
           {{ labels.delete }}
         </button>

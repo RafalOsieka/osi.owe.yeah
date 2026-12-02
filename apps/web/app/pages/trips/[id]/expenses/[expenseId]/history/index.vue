@@ -6,7 +6,8 @@ import { findExpense } from '~/sync/local-trip';
 // what it did, for an edit what it changed, and the total after it, with what it was
 // before when the change moved it; the version the
 // Expense is at is marked Current. Read-only; each Revision opens (chevron) as the whole old
-// Expense, where it can be restored (except in a Trip seen read-only). Needs a connection.
+// Expense, where it can be restored (except in a Trip seen read-only). Needs a connection: a
+// spinner shows while it loads, and a failed load offers Try again.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, everyone } = useOpenTrip();
@@ -17,7 +18,7 @@ const expenseId = String(route.params.expenseId);
 const detail = computed(() => `/trips/${trip.value.id}/expenses/${expenseId}`);
 const expense = computed(() => findExpense(trip.value, expenseId));
 
-const { data, status } = useRevisions(expenseId);
+const { data, status, refresh } = useRevisions(expenseId);
 
 // The Revision the Expense is at, unless this device has changed it since.
 const currentVersion = computed(() => {
@@ -69,10 +70,7 @@ useHead({ title: () => t('history.title') });
     <p v-if="expense" class="mb-3 px-1 text-toned wrap-anywhere">{{ expense.title }}</p>
     <ul v-if="rows.length > 0" class="card divide-y divide-default overflow-hidden">
       <li v-for="row in rows" :key="row.version">
-        <NuxtLink
-          :to="`${detail}/history/${row.version}`"
-          class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-elevated/60"
-        >
+        <NuxtLink :to="`${detail}/history/${row.version}`" class="card-row">
           <ParticipantAvatar v-if="row.author" :participant="row.author" size="md" />
           <UIcon v-else name="i-lucide-user-round" class="size-8 shrink-0 text-dimmed" />
           <span class="min-w-0 flex-1 leading-snug">
@@ -84,7 +82,7 @@ useHead({ title: () => t('history.title') });
                 color="neutral"
                 variant="subtle"
                 size="md"
-                class="shrink-0 text-[0.8125rem]"
+                class="shrink-0 text-caption"
               />
             </span>
             <span class="block truncate text-sm text-muted">{{ row.byline }}</span>
@@ -96,7 +94,7 @@ useHead({ title: () => t('history.title') });
           </span>
           <UIcon
             name="i-lucide-chevron-right"
-            class="-me-1 size-4 shrink-0 text-dimmed"
+            class="size-5 shrink-0 text-dimmed"
             aria-hidden="true"
           />
         </NuxtLink>
@@ -107,6 +105,14 @@ useHead({ title: () => t('history.title') });
       icon="i-lucide-cloud-off"
       variant="naked"
       :title="$t('history.offline')"
+      :actions="[
+        {
+          label: $t('form.tryAgain'),
+          color: 'neutral',
+          variant: 'outline',
+          onClick: () => refresh(),
+        },
+      ]"
     />
     <UEmpty
       v-else-if="status === 'success'"
@@ -114,5 +120,12 @@ useHead({ title: () => t('history.title') });
       variant="naked"
       :title="$t('history.empty')"
     />
+    <div v-else class="flex justify-center py-16">
+      <UIcon
+        name="i-lucide-loader-circle"
+        class="size-6 animate-spin text-muted"
+        :aria-label="$t('history.loading')"
+      />
+    </div>
   </NuxtLayout>
 </template>

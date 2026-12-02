@@ -42,14 +42,11 @@ const rows = computed(() =>
       {
         id,
         name: local.name,
-        initial: initialOf(local.name),
-        tint: tints.value.get(id) ?? avatarColor(id),
+        tint: settled ? null : (tints.value.get(id) ?? avatarColor(id)),
         unsynced,
         settled,
-        // The first few faces of who is in it.
-        people: local.participants.slice(0, 4),
+        participants: local.participants,
         colors: participantAvatarColors(local),
-        more: Math.max(0, local.participants.length - 4),
         when: dates ?? t('myTrips.noExpenses'),
         balance: balance(),
       },
@@ -111,35 +108,17 @@ useHead({ title: () => t('myTrips.title') });
               :to="`/trips/${trip.id}`"
               class="card flex items-center gap-3.5 p-4 transition-colors hover:bg-elevated/40 active:bg-elevated/70"
             >
-              <span
-                class="grid size-12 shrink-0 place-items-center rounded-[0.875rem] text-xl font-semibold"
-                :class="trip.settled ? 'bg-elevated text-muted' : trip.tint"
-                aria-hidden="true"
-              >
-                {{ trip.initial }}
-              </span>
+              <TripTile :name="trip.name" :tint="trip.tint" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-lg font-semibold tracking-tight text-highlighted">
                   {{ trip.name }}
                 </span>
                 <span class="mt-1 flex min-w-0 items-center gap-2 text-sm text-muted">
-                  <span class="flex shrink-0" aria-hidden="true">
-                    <ParticipantAvatar
-                      v-for="(person, index) in trip.people"
-                      :key="person.id"
-                      :participant="person"
-                      :color="trip.colors.get(person.id)"
-                      size="xs"
-                      class="ring-2 ring-(--ui-bg)"
-                      :class="{ '-ms-1': index > 0 }"
-                    />
-                    <span
-                      v-if="trip.more > 0"
-                      class="-ms-1 grid h-6 min-w-6 place-items-center rounded-full bg-elevated px-1 text-[0.6875rem] font-semibold ring-2 ring-(--ui-bg)"
-                    >
-                      +{{ trip.more }}
-                    </span>
-                  </span>
+                  <ParticipantFaces
+                    :participants="trip.participants"
+                    :max="4"
+                    :colors="trip.colors"
+                  />
                   <span class="truncate">
                     {{ trip.when }}
                     <span v-if="trip.unsynced > 0" class="text-warning">
@@ -165,29 +144,21 @@ useHead({ title: () => t('myTrips.title') });
         </ul>
       </section>
     </template>
-    <div
+    <WelcomeState
       v-else-if="trips"
-      class="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center"
+      icon="i-lucide-luggage"
+      :lead="$t('myTrips.empty')"
+      :title="$t('myTrips.welcome')"
+      :help="$t('myTrips.emptyHelp')"
     >
-      <span
-        class="grid size-20 place-items-center rounded-3xl bg-primary/10 text-primary"
-        aria-hidden="true"
-      >
-        <UIcon name="i-lucide-luggage" class="size-9" />
-      </span>
-      <p class="mt-6 text-sm font-medium text-muted">{{ $t('myTrips.empty') }}</p>
-      <p class="mt-1 text-2xl font-semibold tracking-tight text-balance text-highlighted">
-        {{ $t('myTrips.welcome') }}
-      </p>
-      <p class="mt-2 max-w-80 text-balance text-muted">{{ $t('myTrips.emptyHelp') }}</p>
       <UButton
         icon="i-lucide-plus"
         :label="$t('myTrips.create')"
         to="/trips/new"
         size="xl"
-        class="mt-8 px-6"
+        class="px-6"
       />
-    </div>
+    </WelcomeState>
     <LegalLinks class="mt-auto pt-10" />
 
     <template v-if="listing" #action>
@@ -196,7 +167,7 @@ useHead({ title: () => t('myTrips.title') });
         :label="$t('myTrips.create')"
         to="/trips/new"
         size="xl"
-        class="px-5 shadow-lg shadow-black/15 dark:shadow-black/40"
+        class="px-5 shadow-float"
       />
     </template>
   </NuxtLayout>

@@ -1,8 +1,8 @@
-// The app's screenshot set for design reviews (the council skill's design branch): seeds three
+// The app's screenshot set for design reviews (`AGENTS.md`, Design reviews): seeds four
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 68
-// screens walked, 47 captured (12 of them in dark too), in three review groups: a (signing in,
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 69
+// screens walked, 48 captured (13 of them in dark too), in three review groups: a (signing in,
 // the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //
@@ -18,7 +18,8 @@
 // modals are captured open, at phone height.
 //
 // Each colour scheme seeds its own Trips, so both walk the same data: the walk edits and deletes
-// Expenses, and makes a Conflict. "Offline" is the server being unreachable (`/api` aborted):
+// Expenses, and makes a Conflict. My Trips lists only the pass's own Trips, so the Trips an
+// earlier pass or run left on the Account never show, and the dev database needs no reset. "Offline" is the server being unreachable (`/api` aborted):
 // the dev server has no service worker to load pages offline. Every phone signs in as the same
 // person, whose Account creates the seeded Trips: until Invitations, a Trip has no other
 // Account. Another device's changes are pushed through the sync API, as that device would.
@@ -26,6 +27,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
+  myTripsResponseSchema,
   pushResponseSchema,
   type Expense,
   type ExpenseTime,
@@ -278,7 +280,7 @@ const SCREENS = {
   ],
   'b11-expense-conflict': [
     'Expense in Conflict',
-    'The detail of the Expense in Conflict: the notice naming who changed it too, and Choose version.',
+    'The detail of the Expense in Conflict: the notice naming who changed it too, and Choose a change.',
     'light',
   ],
   'b12-conflict': [
@@ -313,7 +315,7 @@ const SCREENS = {
   ],
   'c06-new-expense-foreign-currency': [
     'New Expense in another currency',
-    'The Expense in HUF with no automatic rate yet: the Manual rate field, filled as the amount charged in EUR, and the total in EUR.',
+    'The Expense in HUF with a Manual rate: the field filled as the amount charged in EUR, and the total in EUR.',
     'light',
   ],
   'c07-new-expense-when': [
@@ -422,6 +424,7 @@ type Seed<Name extends string> = {
 
 /** A Trip on the server, and another device's hand on it: changes pushed as that device. */
 type Remote<Name extends string> = {
+  id: string;
   /** The Trip's page. */
   page: string;
   people: Record<Name, Participant>;
@@ -528,6 +531,7 @@ async function seed<const Name extends string>(
 
   const page = `${base}/trips/${id}`;
   return {
+    id,
     page,
     people,
     expensePage: (title) => `${page}/expenses/${found(title).expense.id}`,
@@ -711,11 +715,14 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   /**
    * A fresh phone (the default), or a browser that blocks notifications (headless Chromium's
    * own answer), or iPhone Safari, each signed in through the stand-in provider of
-   * `vp run dev:oidc`; or a phone that never signed in. A fresh phone's My Trips answers as an
-   * Account with no Trips yet, so it shows the first visit, until `myTrips` lets the Account's
-   * Trips through.
+   * `vp run dev:oidc`; or a phone that never signed in. My Trips lists only the Trips `trips`
+   * names, never those an earlier pass or run left on the same Account: a fresh phone starts
+   * with none, so it shows the first visit, until `myTrips` names the seeded ones.
    */
-  async function phone(kind: 'fresh' | 'blocked' | 'iphone' | 'signedOut' = 'fresh') {
+  async function phone(
+    kind: 'fresh' | 'blocked' | 'iphone' | 'signedOut' = 'fresh',
+    trips: readonly string[] = [],
+  ) {
     const context = await browser.newContext({
       viewport: PHONE,
       deviceScaleFactor: 2,
@@ -738,13 +745,23 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     await context.addInitScript(() => {
       navigator.share = async () => {};
     });
-    const myTripsApi = `${base}/api/trips`;
-    if (kind === 'fresh') {
-      await context.route(myTripsApi, (route) =>
-        route.fulfill({ json: { trips: [], invitations: [] } }),
-      );
+    let listed = new Set(trips);
+    if (kind !== 'signedOut') {
+      await context.route(`${base}/api/trips`, async (route) => {
+        const response = await route.fetch();
+        const mine = myTripsResponseSchema.parse(await response.json());
+        await route.fulfill({
+          response,
+          json: {
+            trips: mine.trips.filter(({ id }) => listed.has(id)),
+            invitations: listed.size > 0 ? mine.invitations : [],
+          },
+        });
+      });
     }
-    const myTrips = () => context.unroute(myTripsApi);
+    const myTrips = (ids: readonly string[]) => {
+      listed = new Set(ids);
+    };
     const page = await context.newPage();
     if (kind !== 'signedOut') {
       await page.goto(base);
@@ -756,10 +773,15 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 
   /** How a phone is driven: to a page, captured, and offline. */
   function walk(context: BrowserContext, page: Page) {
-    // The Nuxt devtools overlay isn't part of the app, and it takes clicks.
+    // The Nuxt devtools overlay and the Vite DevTools dock (with its "Unauthorized" toast) aren't
+    // part of the app, and they take clicks.
     const hideDevtools = () =>
       page.evaluate(() =>
-        document.querySelectorAll('[id^="nuxt-devtools"]').forEach((element) => element.remove()),
+        document
+          .querySelectorAll(
+            '[id^="nuxt-devtools"], devframes-dock-embedded, devframes-dock-standalone',
+          )
+          .forEach((element) => element.remove()),
       );
     const go = async (url: string) => {
       await page.goto(url);
@@ -818,11 +840,12 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   // The phone that walks the app, whose Account the Trips are seeded with.
   const { context, page, myTrips, go, capture: snap, offline, online } = await phone();
   const { croatia, tatry, hel, mazury } = await seedTrips(context.request);
+  const seeded = [croatia, tatry, hel, mazury].map(({ id }) => id);
 
   // First the phones that only look, before the walk below changes the Trip.
   // A browser that blocks notifications.
   {
-    const { context, page, go, capture: snap } = await phone('blocked');
+    const { context, page, go, capture: snap } = await phone('blocked', seeded);
     await go(`${croatia.page}/notifications`);
     await page.getByText('To unblock them').waitFor();
     await snap('a36-notifications-blocked', true);
@@ -831,7 +854,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 
   // iPhone Safari, outside the installed app.
   {
-    const { context, page, go, capture: snap } = await phone('iphone');
+    const { context, page, go, capture: snap } = await phone('iphone', seeded);
     await go(croatia.page);
     await page.getByRole('link', { name: /Konzum groceries/ }).waitFor();
     await go(base);
@@ -878,7 +901,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await snap('a04-new-trip-currency');
 
   // Opening the Trips; Croatia last, so it tops My Trips.
-  await myTrips();
+  myTrips(seeded);
   await open(tatry);
   await open(hel);
   await open(mazury);
@@ -965,7 +988,13 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('option', { name: /HUF/ }).click();
   await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('32000');
   await page.getByRole('textbox', { name: 'Contribution from Tomek' }).fill('8000');
-  await page.getByRole('textbox', { name: 'Amount charged in EUR' }).fill('80.50');
+  // The Manual rate field is open when there is no automatic rate, and waits behind "Type a
+  // Manual rate" when the rate provider has one, so the screen doesn't depend on which.
+  const charged = page.getByRole('textbox', { name: 'Amount charged in EUR' });
+  const typeManual = button('Type a Manual rate');
+  await charged.or(typeManual).first().waitFor();
+  if (await typeManual.isVisible()) await typeManual.click();
+  await charged.fill('80.50');
   await text('Rate: 1 EUR ≈').waitFor();
   await snap('c06-new-expense-foreign-currency', true);
   await newExpense();
@@ -1144,9 +1173,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await gelato.filter({ hasText: 'Conflict' }).waitFor();
   await snap('b10-expenses-conflict', true);
   await gelato.click();
-  await link('Choose version').waitFor();
+  await link('Choose a change').waitFor();
   await snap('b11-expense-conflict', true);
-  await link('Choose version').click();
+  await link('Choose a change').click();
   await page.getByRole('region', { name: "Ania's change" }).waitFor();
   await snap('b12-conflict', true);
 
@@ -1172,7 +1201,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     }),
   });
   await online();
-  await link('Expenses').click();
+  await go(mazury.page);
   await text("Bartek wasn't removed").waitFor();
   await link(/Sailboat rental/).waitFor();
   await snap('a17-trip-notice', true);

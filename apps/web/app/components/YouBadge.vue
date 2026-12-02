@@ -8,6 +8,6 @@
     :label="$t('participants.you')"
     variant="subtle"
     size="md"
-    class="ms-1.5 shrink-0 align-middle text-[0.8125rem]"
+    class="ms-1.5 shrink-0 align-middle text-caption"
   />
 </template>

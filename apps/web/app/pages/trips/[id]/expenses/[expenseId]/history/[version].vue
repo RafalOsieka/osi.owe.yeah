@@ -9,7 +9,8 @@ import { findExpense } from '~/sync/local-trip';
 // or says nothing does. Restore saves it again as a normal change on top of the current
 // version (so it can cause a Conflict), deleted or not, keeping the current version in
 // History, as the line beside it says, and opens the Expense. Not offered for a Revision that deleted the Expense, nor for
-// the version the Expense is at, nor in a Trip seen read-only.
+// the version the Expense is at, nor in a Trip seen read-only. Loads as History does, with a
+// spinner, or Try again should it fail.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, everyone, saveExpense, readOnly } = useOpenTrip();
@@ -21,7 +22,7 @@ const expenseId = String(route.params.expenseId);
 const version = Number(route.params.version);
 const detail = computed(() => `/trips/${trip.value.id}/expenses/${expenseId}`);
 
-const { data, status } = useRevisions(expenseId);
+const { data, status, refresh } = useRevisions(expenseId);
 const entry = computed(() =>
   revisionEntries(data.value ?? []).find((other) => other.revision.version === version),
 );
@@ -119,6 +120,14 @@ useHead({ title });
       icon="i-lucide-cloud-off"
       variant="naked"
       :title="$t('history.offline')"
+      :actions="[
+        {
+          label: $t('form.tryAgain'),
+          color: 'neutral',
+          variant: 'outline',
+          onClick: () => refresh(),
+        },
+      ]"
     />
     <UEmpty
       v-else-if="status === 'success'"
@@ -126,6 +135,13 @@ useHead({ title });
       variant="naked"
       :title="$t('history.notFound')"
     />
+    <div v-else class="flex justify-center py-16">
+      <UIcon
+        name="i-lucide-loader-circle"
+        class="size-6 animate-spin text-muted"
+        :aria-label="$t('history.loading')"
+      />
+    </div>
 
     <template v-if="canRestore" #action>
       <UAlert

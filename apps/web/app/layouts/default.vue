@@ -40,9 +40,7 @@ const menu = computed<DropdownMenuItem[]>(() => [
 </script>
 
 <template>
-  <header
-    class="sticky top-0 z-10 bg-canvas pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150"
-  >
+  <header class="sticky top-0 z-10 bg-canvas pt-[env(safe-area-inset-top)]">
     <div class="flex h-16 items-center gap-2.5 ps-4 pe-2">
       <template v-if="title">
         <AppBrandMark class="size-7 text-primary" />

@@ -47,7 +47,7 @@ const width = computed(() => `${Math.max((amount.value || placeholder.value).len
         :style="{ width }"
         class="max-w-full min-w-0"
         :ui="{
-          base: 'h-16 px-0 text-[2.75rem] font-semibold tracking-tight text-highlighted tabular-nums ring-0! outline-none! placeholder:text-muted',
+          base: 'h-16 px-0 text-amount font-semibold tracking-tight text-highlighted tabular-nums ring-0! outline-none! placeholder:text-muted',
         }"
         @update:model-value="amount = String($event)"
       />

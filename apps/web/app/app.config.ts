@@ -7,6 +7,16 @@ export default defineAppConfig({
       warning: 'amber',
       neutral: 'stone',
     },
+    // The theme's own sizes (`main.css` `@theme`), so the class merging of Nuxt UI's components
+    // keeps them: unknown, `text-caption` would pass for a colour and lose to `text-highlighted`.
+    // A new `--text-*`, `--radius-*` or `--shadow-*` token is added here too.
+    tv: {
+      twMergeConfig: {
+        extend: {
+          theme: { text: ['caption', 'micro', 'amount'], radius: ['tile'], shadow: ['float'] },
+        },
+      },
+    },
     // One corner scale: pill buttons, 12px fields, 18px cards (`card` in `main.css`), and
     // touch-sized fields everywhere; a page can still ask for a smaller one. Buttons from md up
     // are touch-sized too: 40, 44 and 48 px, and the default is 44.
@@ -84,7 +94,7 @@ export default defineAppConfig({
       defaultVariants: { size: 'xl' },
     },
     // Sheets open from the bottom of the app's centered column, not the whole window, with
-    // rounder top corners than the cards on the page.
+    // rounder top corners than the cards on the page, and their buttons close to the bottom.
     drawer: {
       slots: {
         overlay: 'bg-stone-950/15 dark:bg-black/60',
@@ -92,6 +102,7 @@ export default defineAppConfig({
         container: 'gap-5 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]',
         title: 'text-lg',
         description: 'text-pretty',
+        footer: 'pb-2',
       },
     },
     modal: {

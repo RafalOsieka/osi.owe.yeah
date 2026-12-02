@@ -117,7 +117,6 @@ useHead({ title: () => t('trip.details.title') });
         block
         size="xl"
         :disabled="!changed"
-        class="disabled:bg-accented disabled:text-muted disabled:opacity-100"
         :label="$t('trip.details.save')"
       />
     </template>

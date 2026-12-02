@@ -11,13 +11,9 @@ import type { PendingInvitation } from '@osi/owe-yeah-domain';
 const device = useDevice();
 const online = useOnline();
 
-const FACES = 4;
 const cards = computed(() =>
   device.invitations.value.map((invitation) => ({
     invitation,
-    initial: initialOf(invitation.trip.name),
-    faces: invitation.participants.slice(0, FACES),
-    more: Math.max(0, invitation.participants.length - FACES),
     // Tinted as in the Trip, as far as its live Participants tell.
     colors: participantAvatarColors({ ...invitation, removedParticipants: [] }),
   })),
@@ -75,34 +71,17 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
         class="flex w-full cursor-pointer items-center gap-3.5 rounded-xl border-2 border-dashed border-primary/40 p-4 text-start transition-colors hover:bg-elevated/40 active:bg-elevated/70"
         @click="show(card)"
       >
-        <span
-          class="grid size-12 shrink-0 place-items-center rounded-[0.875rem] bg-primary/10 text-xl font-semibold text-primary"
-          aria-hidden="true"
-        >
-          {{ card.initial }}
-        </span>
+        <TripTile :name="card.invitation.trip.name" tint="bg-primary/10 text-primary" />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-lg font-semibold tracking-tight text-highlighted">
             {{ card.invitation.trip.name }}
           </span>
           <span class="mt-1 flex min-w-0 items-center gap-2 text-sm text-muted">
-            <span class="flex shrink-0" aria-hidden="true">
-              <ParticipantAvatar
-                v-for="(person, index) in card.faces"
-                :key="person.id"
-                :participant="person"
-                :color="card.colors.get(person.id)"
-                size="xs"
-                class="ring-2 ring-(--ui-bg)"
-                :class="{ '-ms-1': index > 0 }"
-              />
-              <span
-                v-if="card.more > 0"
-                class="-ms-1 grid h-6 min-w-6 place-items-center rounded-full bg-elevated px-1 text-[0.6875rem] font-semibold ring-2 ring-(--ui-bg)"
-              >
-                +{{ card.more }}
-              </span>
-            </span>
+            <ParticipantFaces
+              :participants="card.invitation.participants"
+              :max="4"
+              :colors="card.colors"
+            />
             <span class="truncate">{{ $t('myTrips.invitation.label') }}</span>
           </span>
         </span>
@@ -115,7 +94,6 @@ async function answer(kind: 'join' | 'decline', invitation: PendingInvitation): 
     v-model:open="open"
     :title="opened ? $t('myTrips.invitation.title', { trip: opened.invitation.trip.name }) : ''"
     :description="opened ? $t('myTrips.invitation.help', { name: opened.invitation.you.name }) : ''"
-    :ui="{ description: 'text-pretty', footer: 'pb-2' }"
   >
     <template v-if="opened" #body>
       <ul class="flex flex-wrap gap-2" :aria-label="$t('participants.title')">

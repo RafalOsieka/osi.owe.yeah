@@ -27,10 +27,6 @@ const notificationsState = computed(() => {
 // As many Participants as a Trip can have: Invite, which adds someone new, is off.
 const full = computed(() => trip.value.participants.length >= PARTICIPANT_LIMIT);
 
-// The first faces, and how many more there are.
-const FACES = 5;
-const faces = computed(() => trip.value.participants.slice(0, FACES));
-const more = computed(() => Math.max(0, trip.value.participants.length - FACES));
 // Invited: the Participants without an Account who have a live Invitation, once known.
 const invited = computed(() => {
   if (!invitations.value) return null;
@@ -47,9 +43,7 @@ const peopleLine = computed(() => {
     : withAccount;
 });
 
-// A tappable row of a card, its chevron, and the compact action under the People card.
-const row =
-  'flex w-full min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated';
+// A row's chevron, and the compact action under the People card.
 const chevron = 'size-5 shrink-0 text-dimmed';
 const action =
   'flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 px-3 font-medium text-primary transition-colors hover:bg-elevated/60 active:bg-elevated disabled:cursor-not-allowed disabled:bg-transparent disabled:text-dimmed';
@@ -60,23 +54,8 @@ const action =
     <section aria-labelledby="people-heading">
       <h2 id="people-heading" class="section-heading">{{ $t('people.title') }}</h2>
       <div class="card divide-y divide-default overflow-hidden">
-        <NuxtLink :to="`/trips/${trip.id}/people`" :class="row">
-          <span class="flex shrink-0" aria-hidden="true">
-            <ParticipantAvatar
-              v-for="(face, index) in faces"
-              :key="face.id"
-              :participant="face"
-              size="sm"
-              class="ring-2 ring-(--ui-bg)"
-              :class="{ '-ms-1.5': index > 0 }"
-            />
-            <span
-              v-if="more > 0"
-              class="-ms-1.5 grid size-8 place-items-center rounded-full bg-elevated text-xs font-semibold text-toned ring-2 ring-(--ui-bg)"
-            >
-              +{{ more }}
-            </span>
-          </span>
+        <NuxtLink :to="`/trips/${trip.id}/people`" class="card-row">
+          <ParticipantFaces :participants="trip.participants" :max="5" size="sm" />
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">
               {{ $t('people.count', trip.participants.length) }}
@@ -116,7 +95,7 @@ const action =
             }}
           </span>
         </div>
-        <NuxtLink v-else :to="`/trips/${trip.id}/details`" :class="row">
+        <NuxtLink v-else :to="`/trips/${trip.id}/details`" class="card-row">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('trip.details.title') }}</span>
             <span class="block text-sm text-muted wrap-anywhere">
@@ -125,7 +104,7 @@ const action =
           </span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
-        <NuxtLink :to="`/trips/${trip.id}/deleted`" :class="row">
+        <NuxtLink :to="`/trips/${trip.id}/deleted`" class="card-row">
           <span class="min-w-0 flex-1 text-highlighted">{{ $t('deleted.title') }}</span>
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
@@ -143,7 +122,7 @@ const action =
             <span class="block text-sm text-muted">{{ $t('notifications.homeScreen') }}</span>
           </span>
         </div>
-        <NuxtLink v-else :to="`/trips/${trip.id}/notifications`" :class="row">
+        <NuxtLink v-else :to="`/trips/${trip.id}/notifications`" class="card-row">
           <span class="min-w-0 flex-1">
             <span class="block text-highlighted">{{ $t('notifications.title') }}</span>
             <span class="block text-sm text-muted">{{ notificationsState }}</span>

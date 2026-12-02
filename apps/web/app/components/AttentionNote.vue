@@ -10,7 +10,7 @@ const { icon = 'i-lucide-circle-alert' } = defineProps<{ icon?: string }>();
 <template>
   <div
     role="note"
-    class="flex gap-2.5 rounded-lg bg-[color-mix(in_oklab,var(--ui-warning)_10%,var(--ui-bg))] px-3.5 py-3 text-sm text-highlighted ring-1 ring-warning/25 ring-inset"
+    class="flex gap-2.5 rounded-lg bg-attention px-3.5 py-3 text-sm text-highlighted ring-1 ring-warning/25 ring-inset"
   >
     <UIcon :name="icon" class="mt-0.5 size-4 shrink-0 text-warning" />
     <div class="min-w-0 flex-1">

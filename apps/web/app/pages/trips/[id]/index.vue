@@ -45,45 +45,39 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
       :highlight-id="highlight"
     />
     <!-- Centred in the space between the header and the tabs, as My Trips' welcome is. -->
-    <div
+    <WelcomeState
       v-else
-      class="flex min-h-[calc(100dvh-17rem)] flex-col items-center justify-center px-4 text-center"
+      icon="i-lucide-receipt-text"
+      :title="$t('expense.empty')"
+      :help="$t('expense.emptyHelp')"
+      class="min-h-[calc(100dvh-17rem)]"
     >
-      <span
-        class="grid size-20 place-items-center rounded-3xl bg-primary/10 text-primary"
-        aria-hidden="true"
-      >
-        <UIcon name="i-lucide-receipt-text" class="size-9" />
-      </span>
-      <p class="mt-6 text-xl font-semibold tracking-tight text-highlighted">
-        {{ $t('expense.empty') }}
-      </p>
-      <p class="mt-2 max-w-72 text-balance text-muted">{{ $t('expense.emptyHelp') }}</p>
-      <UButton
-        v-if="!readOnly"
-        icon="i-lucide-plus"
-        :label="$t('expense.add')"
-        :disabled="!canAdd"
-        :to="newExpense"
-        size="xl"
-        class="mt-8 px-6"
-      />
-      <template v-if="canInvite">
+      <template v-if="!readOnly || canInvite" #default>
         <UButton
-          icon="i-lucide-send"
-          :label="$t('invite.action')"
-          :to="online ? `/trips/${trip.id}/invite` : undefined"
-          :disabled="!online"
-          :aria-describedby="online ? undefined : 'invite-offline'"
-          color="neutral"
-          variant="ghost"
-          class="mt-2"
+          v-if="!readOnly"
+          icon="i-lucide-plus"
+          :label="$t('expense.add')"
+          :disabled="!canAdd"
+          :to="newExpense"
+          size="xl"
+          class="px-6"
         />
-        <p v-if="!online" id="invite-offline" class="mt-2 text-sm text-muted">
-          {{ $t('invite.offline') }}
-        </p>
+        <template v-if="canInvite">
+          <UButton
+            icon="i-lucide-send"
+            :label="$t('invite.action')"
+            :to="online ? `/trips/${trip.id}/invite` : undefined"
+            :disabled="!online"
+            :aria-describedby="online ? undefined : 'invite-offline'"
+            color="neutral"
+            variant="ghost"
+          />
+          <p v-if="!online" id="invite-offline" class="text-sm text-muted">
+            {{ $t('invite.offline') }}
+          </p>
+        </template>
       </template>
-    </div>
+    </WelcomeState>
 
     <!-- While the list is empty, the empty state offers the button instead. -->
     <template v-if="trip.expenses.length > 0 && !readOnly" #action>
@@ -94,7 +88,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         :disabled="!canAdd"
         :to="newExpense"
         size="xl"
-        class="rounded-full px-5 shadow-lg shadow-black/15 dark:shadow-black/40"
+        class="px-5 shadow-float"
       />
     </template>
   </NuxtLayout>

@@ -149,7 +149,6 @@ useHead({ title });
         icon="i-lucide-send"
         :loading="sending"
         :disabled="!online || (!invited && state.name.trim() === '')"
-        class="disabled:bg-accented disabled:text-muted disabled:opacity-100"
         :label="$t('invite.create')"
       />
     </template>

@@ -173,7 +173,6 @@
     "deadHelp": "Ask someone in the Trip for a new one.",
     "signIn": "Sign in",
     "loadFailed": "The Invitation couldn't load",
-    "tryAgain": "Try again",
     "loading": "Loading the Invitation",
     "or": "or",
     "continueWithout": "Continue without an account",
@@ -602,7 +601,8 @@
     "cancel": "Cancel",
     "done": "Done",
     "optional": "Optional",
-    "moreInfo": "About {label}"
+    "moreInfo": "About {label}",
+    "tryAgain": "Try again"
   },
   "discard": {
     "newExpense": "Discard this Expense?",
@@ -619,6 +619,7 @@
     "lastEdited": "Last edited {when}",
     "notSyncedYet": "not synced yet",
     "offline": "History needs a connection. Try again when you are online.",
+    "loading": "Loading the History",
     "empty": "No History yet. It starts once the Expense is synced.",
     "notFound": "This Revision doesn't exist.",
     "rowBy": "{name} · {when}",

@@ -182,7 +182,7 @@ useHead({ title: () => loaded.value?.trip.name ?? '' });
       icon="i-lucide-cloud-off"
       :title="$t('readOnly.loadFailed')"
       :actions="[
-        { label: $t('invitation.tryAgain'), color: 'neutral', variant: 'outline', onClick: load },
+        { label: $t('form.tryAgain'), color: 'neutral', variant: 'outline', onClick: load },
       ]"
     />
     <div v-else class="flex flex-1 items-center justify-center">

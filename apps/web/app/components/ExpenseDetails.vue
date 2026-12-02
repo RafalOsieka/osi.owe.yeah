@@ -319,7 +319,7 @@ function openBreakdown(participantId: string): void {
       <button
         v-if="details.unassignedSummary"
         type="button"
-        class="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-[color-mix(in_oklab,var(--ui-warning)_10%,var(--ui-bg))] px-3.5 text-sm font-medium text-warning ring-1 ring-warning/25 transition-colors ring-inset hover:bg-[color-mix(in_oklab,var(--ui-warning)_16%,var(--ui-bg))]"
+        class="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-attention px-3.5 text-sm font-medium text-warning ring-1 ring-warning/25 transition-colors ring-inset hover:bg-attention-hover"
         @click="scrollToLine(details.unassignedSummary.lineId)"
       >
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" aria-hidden="true" />
@@ -443,8 +443,7 @@ function openBreakdown(participantId: string): void {
             :is="breakdowns ? 'button' : 'div'"
             :type="breakdowns ? 'button' : undefined"
             :aria-haspopup="breakdowns ? 'dialog' : undefined"
-            class="flex w-full items-center gap-3 px-4 py-3 text-start"
-            :class="{ 'cursor-pointer transition-colors hover:bg-elevated/60': breakdowns }"
+            :class="breakdowns ? 'card-row' : 'flex w-full items-center gap-3 px-4 py-3 text-start'"
             @click="breakdowns && openBreakdown(participant.id)"
           >
             <ParticipantAvatar :participant="participant" size="md" />
