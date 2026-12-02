@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The Trip's tabs (Expenses · Balances · Trip): the Trip header on top with the sync status
 // (the list's mark while something isn't synced, or the server failed the last sync, as what
-// was pulled may be stale: a cloud with an amber dot; its popover points at it, spans the
-// content column and says whether the connection or the server holds sync up), what sync has
+// was pulled may be stale: a cloud with an amber dot; its popover, a card floating just under
+// the header, says whether the connection or the server holds sync up), what sync has
 // to tell (`TripNotices`) above the tab, the tab bar at the bottom and an optional `#action`
 // floating just above it. Pulling a tab down syncs the Trip. While the session is expired
 // (#317 B-14), the sync status is an amber cloud with an alert, its popover says the device's
@@ -78,9 +78,12 @@ const tabs = computed(() => {
         />
       </UButton>
     </div>
-    <!-- The sync status opens in the header itself and pushes the page down, so it never
-         sits over the list. -->
-    <div v-if="syncOpen" id="sync-status" class="flex gap-3 border-t border-default px-4 py-3">
+    <!-- The sync status floats as a card just under the header, over the page. -->
+    <div
+      v-if="syncOpen"
+      id="sync-status"
+      class="absolute inset-x-0 top-full mx-4 mt-2 flex gap-3 rounded-xl border border-default bg-default px-4 py-3 shadow-float"
+    >
       <SyncMark
         :icon="syncIcon"
         :dot="needsSync"

@@ -204,7 +204,7 @@ test('notifications turned on say Blocked once the browser blocks them, and On a
   await expect(row).toContainText('Blocked');
   await row.click();
   const main = page.getByRole('main');
-  await expect(main).toContainText('Blocked in this browser');
+  await expect(main).toContainText('Blocked');
   await expect(main).toContainText('To unblock them:');
   await expect(main).not.toContainText("You're notified about changes");
 

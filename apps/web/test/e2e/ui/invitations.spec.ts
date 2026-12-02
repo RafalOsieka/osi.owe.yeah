@@ -302,7 +302,7 @@ test('an Admin manages Invitations from the People page: invites, changes the em
 
   // Changing Kasia's email keeps her link.
   await kasiasRow.click();
-  await expect(page.getByRole('main')).toContainText(/Kasia\s*No Account/);
+  await expect(page.getByRole('main')).toContainText(/Kasia\s*Without an Account/);
   await expect(invitation).toContainText(
     'Signing in as kasia@example.com joins as Kasia. Anyone else with the link sees the Trip read-only.',
   );
@@ -382,7 +382,7 @@ test('offline, Invitation details need a connection, while Participants are stil
   await expect(invitation.getByRole('button')).toHaveCount(0);
   await page.getByLabel('Name in this Trip').fill('Katarzyna');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('main')).toContainText(/Katarzyna\s*No Account/);
+  await expect(page.getByRole('main')).toContainText(/Katarzyna\s*Without an Account/);
   await page.getByRole('button', { name: 'Back' }).click();
 
   await without.getByRole('link', { name: 'Ola' }).click();

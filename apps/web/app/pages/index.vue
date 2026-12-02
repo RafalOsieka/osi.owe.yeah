@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { absolute, balances, groupByLocalDay, isSettled } from '@osi/owe-yeah-domain';
 
-// My Trips: every Trip on this device, most recently opened first, and Settled ones in their
-// own group below the rest. Each row has the Trip's initial on its own tint (none repeated
-// while one is free), so Trips tell apart at a glance, the faces of its first Participants,
-// when its Expenses were (or "No Expenses yet"), your balance there under the name you are in
-// it, e.g. "Ania owes", and how many of your changes haven't synced yet. Above them, the Notices
-// on My Trips first, then the Invitations to the Account's email, then the install nudge;
-// below, the privacy notice and the terms. A first visit, or a device whose last Trip left it,
-// gets a welcome saying what the app does, with "New Trip". Opening it asks the server for the
-// Account's Trips (`refreshTrips`), so a Trip joined on another device comes here too; offline,
-// it shows what this device has.
+// My Trips: every Trip on this device, most recently opened first, as rows of one card, and
+// Settled ones in a card of their own below the rest. Each row has the Trip's initial on its
+// own tint (none repeated while one is free), so Trips tell apart at a glance, the faces of its
+// first Participants, when its Expenses were (or "No Expenses yet"), your balance there, e.g.
+// "You owe", and how many of your changes haven't synced yet. Above them, the Notices on My
+// Trips first, then the Invitations to the Account's email, then the install nudge. A first
+// visit, or a device whose last Trip left it, gets a welcome, "No Trips yet", saying what the
+// app does, with "New Trip". Opening it asks the server for the Account's Trips
+// (`refreshTrips`), so a Trip joined on another device comes here too; offline, it shows what
+// this device has.
 const { t, locale } = useI18n();
 const device = useDevice();
 const trips = useLiveQuery(() => device.readAll());
@@ -30,10 +30,9 @@ const rows = computed(() =>
     // The right side: your balance.
     const balance = (): { label: string; text: string | null; tone: string } | null => {
       if (settled || !dates || !you) return null;
-      const { name } = you;
-      if (!mine || sign === 0) return { label: t('myTrips.even', { name }), text: null, tone: '' };
+      if (!mine || sign === 0) return { label: t('balances.even'), text: null, tone: '' };
       return {
-        label: sign > 0 ? t('myTrips.owed', { name }) : t('myTrips.owes', { name }),
+        label: sign > 0 ? t('balances.owed') : t('balances.owe'),
         text: formatMoney(absolute(mine.rounded), local.currency, locale.value),
         tone: sign > 0 ? 'text-success' : 'text-error',
       };
@@ -102,12 +101,9 @@ useHead({ title: () => t('myTrips.title') });
         <h2 v-if="group.heading" :id="`${group.id}-heading`" class="section-heading">
           {{ group.heading }}
         </h2>
-        <ul class="space-y-3">
+        <ul class="card divide-y divide-default overflow-hidden">
           <li v-for="trip in group.rows" :key="trip.id">
-            <NuxtLink
-              :to="`/trips/${trip.id}`"
-              class="card flex items-center gap-3.5 p-4 transition-colors hover:bg-elevated/40 active:bg-elevated/70"
-            >
+            <NuxtLink :to="`/trips/${trip.id}`" class="card-row">
               <TripTile :name="trip.name" :tint="trip.tint" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-lg font-semibold tracking-tight text-highlighted">
@@ -147,8 +143,7 @@ useHead({ title: () => t('myTrips.title') });
     <WelcomeState
       v-else-if="trips"
       icon="i-lucide-luggage"
-      :lead="$t('myTrips.empty')"
-      :title="$t('myTrips.welcome')"
+      :title="$t('myTrips.empty')"
       :help="$t('myTrips.emptyHelp')"
     >
       <UButton
@@ -159,7 +154,6 @@ useHead({ title: () => t('myTrips.title') });
         class="px-6"
       />
     </WelcomeState>
-    <LegalLinks class="mt-auto pt-10" />
 
     <template v-if="listing" #action>
       <UButton

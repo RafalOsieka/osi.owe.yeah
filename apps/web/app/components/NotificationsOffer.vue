@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import type { BrowserSubscription } from '~/sync/db';
 
-// The explanation before the browser's permission prompt (#41): what notifications tell and
-// that they are only for this Trip, only on this device. "Turn on" asks the browser and
+// The explanation before the browser's permission prompt (#41): what notifications tell (the
+// page's header says they are for this Trip, on this device). "Turn on" asks the browser and
 // gives its subscription. Where the browser can't ask, it says why instead: blocked, with
 // neutral steps to unblock (where the setting is, labelled by platform: the browser, the
 // installed app on Android, on iPhone or iPad) and "Check again", which asks once more; iOS
 // outside the installed app; or no web push.
-defineProps<{ tripName: string }>();
 const emit = defineEmits<{ subscribed: [subscription: BrowserSubscription] }>();
 
 const { support, subscribe } = usePushNotifications();
@@ -33,17 +32,11 @@ async function turnOn(): Promise<void> {
 
 <template>
   <div class="space-y-4">
-    <div class="space-y-1.5">
-      <p class="text-highlighted">{{ $t('notifications.what') }}</p>
-      <p class="text-sm text-muted">{{ $t('notifications.where', { name: tripName }) }}</p>
-    </div>
+    <p class="text-highlighted">{{ $t('notifications.what') }}</p>
 
     <div v-if="support === 'denied'" class="rounded-xl bg-elevated/60 p-3.5 text-sm">
-      <p class="flex items-start gap-2 font-medium text-highlighted">
-        <UIcon name="i-lucide-bell-off" class="mt-0.5 size-4 shrink-0 text-warning" />
-        <!-- The page's status chip already says they're blocked. -->
-        {{ $t('notifications.unblock') }}
-      </p>
+      <!-- The page's header already says they're blocked. -->
+      <p class="font-medium text-highlighted">{{ $t('notifications.unblock') }}</p>
       <ol class="mt-2 list-decimal space-y-1.5 ps-6 text-default marker:text-muted">
         <li>
           {{ $t('notifications.blockedStep1') }}

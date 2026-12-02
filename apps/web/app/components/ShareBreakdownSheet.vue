@@ -3,6 +3,7 @@ import {
   absolute,
   compare,
   decimal,
+  negate,
   roundMoney,
   shareOfSpending,
   type BreakdownPart,
@@ -18,10 +19,11 @@ import {
 // assigned yet, in amber with a line on why it is theirs for now, and Income), in the order the
 // Receipt's summary uses, summed up in the share. The title carries "you" when it is yours.
 // Opened from a share on a Receipt; or, from their bar on the Balances tab, where the share is
-// their Share of spending, also with what they paid towards Expenses, the Repayments they made
-// and received (each only when not zero), and their balance, said as Balances says it ("Kasia
-// owes €116.95", red; "is owed", green). The share there is what is left once that balance is
-// taken from the rest, as the balance card shows it, so they all add up. Amounts stay exact and
+// their Share of spending, also with what they paid towards Expenses and the Repayments they
+// made, both with a minus as they come off the share, the Repayments they received (each
+// Repayment line only when not zero), and their balance, said as Balances says it ("Kasia owes
+// €116.95", red; "is owed", green). The share there is what is left once that balance is taken
+// from the rest, as the balance card shows it, so the column adds up to the balance. Amounts stay exact and
 // are only rounded to show them: the parts are shown rounded, a note says so when rounding
 // changed any, and "≈" marks the share alone, when it is not exact itself. "≈" also marks every
 // amount that includes one converted at a Provisional rate (a part, the share, what they paid,
@@ -81,13 +83,19 @@ const title = computed(() =>
 
 const sheet = computed(() => {
   const inexact = (amount: Rational) => !roundMoney(amount, currency).exact;
-  // On the Balances tab, what they paid towards Expenses, then the Repayments not zero, labelled.
+  // On the Balances tab, what they paid towards Expenses, then the Repayments not zero, labelled
+  // and signed as they count towards what they owe: what they paid or handed over comes off the
+  // share.
   const settling = balance
     ? [
-        { label: t('breakdown.paid'), ...balance.paidForExpenses },
+        { label: t('breakdown.paid'), ...balance.paidForExpenses, takenOff: true },
         ...[
-          { label: t('breakdown.repaymentsMade'), ...balance.repaymentsMade },
-          { label: t('breakdown.repaymentsReceived'), ...balance.repaymentsReceived },
+          { label: t('breakdown.repaymentsMade'), ...balance.repaymentsMade, takenOff: true },
+          {
+            label: t('breakdown.repaymentsReceived'),
+            ...balance.repaymentsReceived,
+            takenOff: false,
+          },
         ].filter(({ amount }) => amount.numerator !== 0n),
       ]
     : [];
@@ -114,9 +122,9 @@ const sheet = computed(() => {
       })),
     unassigned: breakdown.parts.some(({ part }) => part === 'unassigned'),
     share: formatMoney(share, currency, locale.value, 'currency', shareProvisional || roundedShare),
-    settling: settling.map(({ label, amount, provisional }) => ({
+    settling: settling.map(({ label, amount, provisional, takenOff }) => ({
       label,
-      amount: rounded(amount, provisional),
+      amount: rounded(takenOff ? negate(amount) : amount, provisional),
     })),
     partsRounded,
     provisional: balanceProvisional,

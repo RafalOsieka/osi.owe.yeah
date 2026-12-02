@@ -17,6 +17,9 @@ const refused = computed(() => (refusal.value?.refused === 'rateLimited' ? null 
 
 const online = useOnline();
 
+// The one look of a link in this screen's copy.
+const link = 'font-medium text-primary underline-offset-2 hover:underline';
+
 function anotherAccount(): void {
   dismissRefusal();
   emit('anotherAccount');
@@ -31,14 +34,19 @@ function anotherAccount(): void {
           class="grid size-14 place-items-center rounded-2xl bg-attention text-warning"
           aria-hidden="true"
         >
-          <UIcon name="i-lucide-shield-alert" class="size-7" />
+          <UIcon
+            :name="
+              refused.refused === 'emailTaken' ? 'i-lucide-key-round' : 'i-lucide-shield-alert'
+            "
+            class="size-7"
+          />
         </span>
         <h1 class="mt-5 text-2xl font-semibold tracking-tight text-balance text-highlighted">
           {{ $t(`signIn.${refused.refused}.title`) }}
         </h1>
         <i18n-t
-          v-if="refused.refused === 'notAllowed' || refused.refused === 'emailTaken'"
-          :keypath="`signIn.${refused.refused}.body`"
+          v-if="refused.refused === 'emailTaken'"
+          keypath="signIn.emailTaken.body"
           tag="p"
           scope="global"
           class="mt-2 text-balance text-muted"
@@ -46,17 +54,19 @@ function anotherAccount(): void {
           <template #email>
             <span class="font-medium wrap-break-word text-highlighted">{{ refused.email }}</span>
           </template>
-          <template v-if="refused.refused === 'emailTaken'" #provider>
-            {{ PROVIDER_NAMES[refused.provider] }}
-          </template>
+          <template #provider>{{ PROVIDER_NAMES[refused.provider] }}</template>
         </i18n-t>
         <p v-else class="mt-2 text-balance text-muted">
           {{ $t(`signIn.${refused.refused}.body`) }}
         </p>
+        <!-- The email that was refused, on a line of its own so it scans. -->
+        <p v-if="refused.refused === 'notAllowed'" class="mt-3 text-sm wrap-break-word text-muted">
+          {{ $t('signIn.notAllowed.signedInAs', { email: refused.email }) }}
+        </p>
       </template>
       <template v-else>
         <span
-          class="grid size-20 place-items-center rounded-3xl bg-primary/10 text-primary"
+          class="grid size-20 place-items-center rounded-3xl bg-primary/10 text-primary dark:ring-1 dark:ring-primary/25 dark:ring-inset"
           aria-hidden="true"
         >
           <UIcon name="i-lucide-luggage" class="size-9" />
@@ -90,7 +100,7 @@ function anotherAccount(): void {
         <AttentionNote
           v-else-if="refusal?.refused === 'rateLimited'"
           icon="i-lucide-hourglass"
-          class="mb-3 text-start"
+          class="mb-5 text-start"
         >
           {{ $t('signIn.rateLimited') }}
         </AttentionNote>
@@ -119,27 +129,23 @@ function anotherAccount(): void {
         </div>
       </div>
 
-      <i18n-t
-        v-if="refused?.refused === 'notAllowed'"
-        keypath="signIn.notAllowed.contact"
-        tag="p"
-        scope="global"
-        class="mt-5 text-sm text-balance text-muted"
-      >
-        <template #email>
-          <a
-            :href="`mailto:${OPERATOR.email}`"
-            class="font-medium whitespace-nowrap text-primary underline-offset-2 hover:underline"
-          >
-            {{ OPERATOR.email }}
-          </a>
-        </template>
-        <template #privacy>
-          <NuxtLink to="/privacy" class="underline underline-offset-2">
-            {{ $t('signIn.notAllowed.privacy') }}
-          </NuxtLink>
-        </template>
-      </i18n-t>
+      <template v-if="refused?.refused === 'notAllowed'">
+        <i18n-t
+          keypath="signIn.notAllowed.contact"
+          tag="p"
+          scope="global"
+          class="mt-5 text-sm text-balance text-muted"
+        >
+          <template #email>
+            <a :href="`mailto:${OPERATOR.email}`" :class="['whitespace-nowrap', link]">
+              {{ OPERATOR.email }}
+            </a>
+          </template>
+        </i18n-t>
+        <p class="mt-3 text-sm">
+          <NuxtLink to="/privacy" :class="link">{{ $t('signIn.notAllowed.privacy') }}</NuxtLink>
+        </p>
+      </template>
       <p v-else-if="!refused" class="mt-4 max-w-72 text-sm text-balance text-muted">
         {{ $t('signIn.noPassword') }}
       </p>

@@ -14,6 +14,7 @@ useHead({ title: () => t('notFound.title') });
       :title="$t('notFound.title')"
       :description="$t('notFound.help')"
       :actions="[{ label: $t('myTrips.title'), to: '/', icon: 'i-lucide-house' }]"
+      class="my-auto"
     />
   </NuxtLayout>
 </template>

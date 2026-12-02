@@ -5,7 +5,8 @@ import { v7 as uuidv7 } from 'uuid';
 // People (#315 B-04), from the Trip tab's People card: With an Account (the Owner, then Admins,
 // then everyone else, with their badges and "you"), then Without an Account. For Admins online,
 // each row without an Account shows its Invitation ("Invited · kasia@gmail.com", "Invited ·
-// read-only link"), or Invite for someone who has none. Each row opens the person's page.
+// read-only link"), or a compact Invite before its chevron for someone who has none. Each row
+// opens the person's page.
 // Fixed at the bottom: Add Participant, which queues offline too (none once the Trip has as
 // many as it can, saying why), and for Admins Invite someone new (online only: offline it is
 // disabled, saying why). Seen read-only, nothing is at the bottom.
@@ -93,13 +94,15 @@ useHead({ title: () => t('people.title') });
           <UButton
             v-if="invitations && !invitationOf(participant.id)"
             :to="`/trips/${trip.id}/invite?for=${participant.id}`"
+            color="neutral"
             variant="soft"
+            size="md"
             icon="i-lucide-send"
             :label="$t('invite.action')"
             :aria-label="$t('invite.titleFor', { name: participant.name })"
-            class="me-3 shrink-0"
+            class="-ms-1 me-2 shrink-0"
           />
-          <UIcon v-else name="i-lucide-chevron-right" :class="chevron" />
+          <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </li>
       </ul>
       <p class="mt-2 px-4 text-sm text-muted">
@@ -154,13 +157,17 @@ useHead({ title: () => t('people.title') });
       :description="$t('participants.addHelp')"
     >
       <template #body>
-        <ParticipantNameForm
-          :label="$t('participants.name')"
-          :submit-label="$t('participants.add')"
-          @submit="add"
-        />
+        <ParticipantNameForm id="add-participant" :label="$t('participants.name')" @submit="add" />
       </template>
       <template #footer>
+        <UButton
+          type="submit"
+          form="add-participant"
+          block
+          size="xl"
+          icon="i-lucide-user-plus"
+          :label="$t('participants.add')"
+        />
         <UButton
           variant="ghost"
           color="neutral"

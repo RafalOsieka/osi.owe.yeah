@@ -2,15 +2,15 @@ import type { ServerTrip } from '@osi/owe-yeah-domain';
 
 /**
  * The avatar colors a Participant can get, in an order that keeps neighbours far apart on the
- * colour wheel: an opaque soft tint with the initial in a deeper shade of the same hue (orange's
- * a brown, so it never reads as the owing red), and in
+ * colour wheel: an opaque soft tint with the initial in a deeper shade of the same hue, and in
  * dark mode the hue mixed into the card colour with a light initial. Written out in full so
  * Tailwind finds the classes. Identity tints are the one exception to the app's few colours,
- * so none is green or red (money coming back, owing), amber (needs attention) or grey (Settled).
+ * so none is green or red (money coming back, owing), amber or orange (needs attention) or grey
+ * (Settled).
  */
 export const AVATAR_COLORS = [
   'bg-sky-100 text-sky-800 dark:bg-[color-mix(in_oklab,var(--color-sky-500)_28%,var(--ui-bg))] dark:text-sky-200',
-  'bg-orange-100 text-amber-900 dark:bg-[color-mix(in_oklab,var(--color-orange-500)_28%,var(--ui-bg))] dark:text-orange-200',
+  'bg-pink-100 text-pink-800 dark:bg-[color-mix(in_oklab,var(--color-pink-500)_28%,var(--ui-bg))] dark:text-pink-200',
   'bg-violet-100 text-violet-800 dark:bg-[color-mix(in_oklab,var(--color-violet-500)_28%,var(--ui-bg))] dark:text-violet-200',
   'bg-cyan-100 text-cyan-800 dark:bg-[color-mix(in_oklab,var(--color-cyan-500)_28%,var(--ui-bg))] dark:text-cyan-200',
   'bg-purple-100 text-purple-800 dark:bg-[color-mix(in_oklab,var(--color-purple-500)_28%,var(--ui-bg))] dark:text-purple-200',

@@ -14,6 +14,7 @@ const sections = [
       { p: 'intro' },
       {
         ul: ['account', 'trips', 'invitations', 'allowlist', 'notifications', 'reminders', 'ip'],
+        lead: true,
       },
       { p: 'none' },
     ],
@@ -79,6 +80,7 @@ const sections = [
           'sessionStorage',
           'serviceWorker',
         ],
+        lead: true,
       },
       { p: 'remove' },
     ],

@@ -30,9 +30,6 @@
     "emptyHelp": "Add what everyone paid and see who owes whom. It works offline too.",
     "create": "New Trip",
     "noExpenses": "No Expenses yet",
-    "owes": "{name} owes",
-    "owed": "{name} is owed",
-    "even": "{name} is even",
     "settledHeading": "Settled",
     "invitation": {
       "label": "Invitation",
@@ -46,19 +43,20 @@
   "signIn": {
     "help": "Add what everyone paid and see who owes whom. It works offline too.",
     "continueWith": "Continue with {provider}",
-    "noPassword": "No password: sign in with an account you already have. Your Trips follow you to every device.",
+    "noPassword": "No password needed. Your Trips follow you to every device.",
     "offline": "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
     "rateLimited": "Too many sign-ins from this network. Try again in a few minutes.",
     "anotherAccount": "Sign in with another account",
     "notAllowed": {
       "title": "This email can't create an Account yet",
-      "body": "Owe Yeah is open to a few people while it's being tested. You signed in as {email}, and nothing was saved.",
-      "contact": "To be added, write to {email}. {privacy}",
-      "privacy": "How we use your email"
+      "body": "Owe Yeah is open to a few people while it's being tested. Nothing was saved.",
+      "contact": "To be added, write to {email}.",
+      "privacy": "How we use your email",
+      "signedInAs": "You signed in as {email}"
     },
     "emailTaken": {
       "title": "This email already has an Account",
-      "body": "{email} already signs in with {provider}. Sign in with {provider} instead."
+      "body": "{email} already signs in with {provider}."
     },
     "noVerifiedEmail": {
       "title": "This account has no verified email",
@@ -108,7 +106,7 @@
       "save": "Save",
       "currencyHelp": "Balances are shown and settled in this currency. Changing it keeps every Expense as entered; each is converted at its own day's rate.",
       "currencyChange": "Balances will be recalculated in {currency}. Every Expense keeps its amount and currency; each is converted at its own day's rate.",
-      "currencyLocked": "The Trip currency can't change once the Trip has Repayments: they even out Balances at this currency's rates, and another currency would leave small amounts owing. To change it, delete the Repayments first.",
+      "currencyLocked": "Locked because this Trip has Repayments. Delete them to change the Trip currency.",
       "lastChangedBy": "Last changed by {name} · {when}",
       "lastChangedByYou": "Last changed by you · {when}",
       "lastChanged": "Last changed {when}"
@@ -263,7 +261,9 @@
     "deleteRefused": "The Expense was not deleted",
     "youOwe": "you owe {amount}",
     "deleteIncome": "Delete Income",
-    "daySpent": "spent {amount}"
+    "daySpent": "spent {amount}",
+    "youPaidFor": "You paid · {forWhom}",
+    "youReceivedFor": "You received · {forWhom}"
   },
   "receipt": {
     "kind": "Receipt",
@@ -398,7 +398,7 @@
     "paysYou": "{name} → you",
     "youPay": "You → {name}",
     "pays": "{payer} → {recipient}",
-    "otherSuggestions": "Other suggested Repayments",
+    "otherSuggestions": "Other Suggested Repayments",
     "suggestions": "Suggested Repayments",
     "record": "Record",
     "recordLabel": "Record Repayment: {what} {amount}",
@@ -419,12 +419,12 @@
     "copied": "Reminder copied. Paste it into a message.",
     "copyFailed": "The reminder couldn't be copied. Try again.",
     "unreachable": {
-      "share": "{names} can't get notifications, so Remind shares a message for you to send.",
-      "copy": "{names} can't get notifications, so Remind copies a message for you to send."
+      "share": "{names} can't get notifications, so Remind shares a message instead.",
+      "copy": "{names} can't get notifications, so Remind copies a message instead."
     },
     "offline": {
-      "share": "You're offline, so Remind shares a message for you to send.",
-      "copy": "You're offline, so Remind copies a message for you to send."
+      "share": "You're offline, so Remind shares a message instead.",
+      "copy": "You're offline, so Remind copies a message instead."
     }
   },
   "breakdown": {
@@ -541,7 +541,7 @@
     "appearance": "Appearance",
     "signOut": {
       "action": "Sign out",
-      "help": "Signing out sends what's left to sync, then this phone forgets your Trips.",
+      "help": "Signing out sends what's left to sync. Your Trips stay in your Account.",
       "title": "Sign out?",
       "body": "This phone forgets your Trips and stops getting their Notifications. They stay in your Account: sign in again to get them back.",
       "sendsFirst": "{count} change on this phone is sent first. | {count} changes on this phone are sent first.",
@@ -696,7 +696,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "blockedShort": "Blocked in this browser",
+    "blockedShort": "Blocked",
     "on": "On",
     "off": "Off",
     "blocked": "Blocked · allow them in your browser's site settings",
@@ -704,7 +704,6 @@
     "homeScreenHelp": "On iPhone and iPad, only the installed app gets notifications: tap Share, then Add to Home Screen, and open Owe Yeah from there.",
     "unsupported": "This browser can't show notifications.",
     "what": "Get notified when someone else adds, changes or deletes an Expense that involves you. Nothing else.",
-    "where": "Only for {name}, only on this device.",
     "isOn": "You're notified about changes in {name} that involve you, on this device.",
     "turnOn": "Turn on",
     "turnOff": "Turn off",
@@ -727,7 +726,8 @@
     "blockedStep3": "Come back here and tap Check again.",
     "siteIcon": "the site settings icon",
     "checkAgain": "Check again",
-    "stillBlocked": "Still blocked. Allow notifications in the settings, then check again."
+    "stillBlocked": "Still blocked. Allow notifications in the settings, then check again.",
+    "onThisDevice": "On this device"
   },
   "push": {
     "added": "{author} added “{title}”",
@@ -934,7 +934,7 @@
     "withoutAccountHelpAdmin": "Others enter Expenses for them. An Invitation lets one of them join with their Expenses.",
     "invitedWithEmail": "Invited · {email}",
     "invitedReadOnly": "Invited · read-only link",
-    "noAccount": "No Account",
+    "noAccount": "Without an Account",
     "owner": "Owner",
     "admin": "Admin",
     "nameInTrip": "Name in this Trip",

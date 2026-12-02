@@ -305,7 +305,7 @@ test('record a plain Expense, read it, edit it, and see the balances', async ({ 
   // The year shows only when it isn't this one.
   await expect(page.getByRole('heading', { name: /^Tuesday, July 14(, 2026)?$/ })).toBeVisible();
   const row = page.getByRole('link', { name: /Lidl Rovinj/ });
-  await expect(row).toContainText('Kasia paid · for all 3');
+  await expect(row).toContainText('You paid · for all 3');
   await expect(row).toContainText('€10.00');
   // 10.00 for three doesn't split into whole cents.
   await expect(row).toContainText('you lent ≈ €6.67');
@@ -445,7 +445,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   await page.getByRole('link', { name: /Name and Trip currency/ }).click();
   await expect(page.getByRole('button', { name: 'Trip currency' })).toBeDisabled();
-  await expect(page.getByRole('main')).toContainText('delete the Repayments first');
+  await expect(page.getByRole('main')).toContainText('Delete them to change the Trip currency');
   await page.getByLabel('Name').fill('Alps 2026 hut');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: /Name and Trip currency/ })).toContainText(

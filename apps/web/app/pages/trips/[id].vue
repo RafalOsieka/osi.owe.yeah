@@ -68,9 +68,10 @@ useHead({ title: () => trip.value?.name ?? (notInTrip.value ? t('trip.notInTrip'
         icon="i-lucide-users-round"
         :title="$t('trip.notInTrip')"
         :description="$t('trip.notInTripHelp')"
-        :actions="[{ label: $t('myTrips.title'), to: '/', color: 'neutral', variant: 'outline' }]"
+        :actions="[{ label: $t('myTrips.title'), to: '/', icon: 'i-lucide-house' }]"
+        class="my-auto"
       />
-      <UEmpty v-else icon="i-lucide-cloud-off" :title="$t('trip.loadFailed')" />
+      <UEmpty v-else icon="i-lucide-cloud-off" :title="$t('trip.loadFailed')" class="my-auto" />
     </NuxtLayout>
   </div>
 </template>

@@ -99,7 +99,7 @@ test('the Owner hands the Trip over, the new Owner removes an Account, and the o
     'Ola stays in the Trip with their Expenses and Balance, as a Participant without an Account.',
   );
   await remove.getByRole('button', { name: 'Remove' }).click();
-  await expect(kasia.getByRole('main')).toContainText('No Account');
+  await expect(kasia.getByRole('main')).toContainText('Without an Account');
   await expect(kasia.getByRole('region', { name: 'In the Trip' })).toHaveCount(0);
   await kasia.goto(`${address}/people`);
   await expect(kasia.getByRole('region', { name: 'Without an Account' })).toContainText('Ola');

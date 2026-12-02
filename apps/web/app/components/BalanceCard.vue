@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import {
-  absolute,
-  compare,
-  shareOfSpending,
-  type ParticipantBalance,
-  type Rational,
-} from '@osi/owe-yeah-domain';
+import { absolute, type ParticipantBalance, type Rational } from '@osi/owe-yeah-domain';
 
 // Your balance, first on the Balances tab: "You're owed X" (green), "You owe X" (red) or
-// "You're even" (neutral), told by the icon (← owing, → owed, as the bars below point), with
-// what you paid towards Expenses and your Share of spending, and the Repayments you made
-// (beside what you paid) and received (after your share), each only when not zero. The balance
-// shown is the rounded one settling up uses, so a fraction of a cent left over by an Even split
-// doesn't read as owing, and the share shown is what is left once it is taken from the rest, so
-// the card adds up. While it isn't known who you are it shows the Trip total instead. The
-// default slot sits under a line at the bottom, for what settles it.
+// "You're even" (neutral), told by the icon (← owing, → owed, as the bars below point), over
+// what you paid and your share (`useBalanceSummary`). The balance shown is the rounded one
+// settling up uses, so a fraction of a cent left over by an Even split doesn't read as owing.
+// While it isn't known who you are it shows the Trip total instead. The default slot sits under
+// a line at the bottom, for what settles it.
 const { balance, total, currency } = defineProps<{
   /** Your balance, or `null` when it isn't known who you are. */
   balance: ParticipantBalance | null;
@@ -23,6 +15,7 @@ const { balance, total, currency } = defineProps<{
 }>();
 
 const { t, locale } = useI18n();
+const summary = useBalanceSummary();
 
 const money = (amount: Rational) => formatMoney(amount, currency, locale.value);
 
@@ -39,23 +32,7 @@ const card = computed(() => {
   }
   const sign = shownSign(balance.rounded, currency);
   const amount = money(absolute(balance.rounded));
-  const { paidForExpenses, repaymentsMade, repaymentsReceived } = balance;
-  // The Share of spending that adds up with the rest; "≈" while it differs from the exact one.
-  const { exact, shown } = shareOfSpending(balance);
-  const share = formatMoney(shown, currency, locale.value, 'currency', compare(shown, exact) !== 0);
-  // The line's segments, each kept whole (no-break spaces) when it wraps.
-  const sub = [
-    t('balances.youPaid', { amount: money(paidForExpenses.amount) }),
-    ...(repaymentsMade.amount.numerator !== 0n
-      ? [t('balances.youRepaid', { amount: money(repaymentsMade.amount) })]
-      : []),
-    t('balances.yourShare', { amount: share }),
-    ...(repaymentsReceived.amount.numerator !== 0n
-      ? [t('balances.repaidToYou', { amount: money(repaymentsReceived.amount) })]
-      : []),
-  ]
-    .map((segment) => segment.replaceAll(' ', '\u00a0'))
-    .join(' · ');
+  const sub = summary(balance, currency);
   if (sign > 0) return { ...tones.owed, label: t('balances.owed'), amount, sub };
   if (sign < 0) return { ...tones.owe, label: t('balances.owe'), amount, sub };
   return { ...tones.even, label: t('balances.even'), amount: '', sub };

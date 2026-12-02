@@ -30,9 +30,6 @@
     "emptyHelp": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
     "create": "Nowa podróż",
     "noExpenses": "Nie ma jeszcze wydatków",
-    "owes": "{name}: do oddania",
-    "owed": "{name}: do odebrania",
-    "even": "{name}: na zero",
     "settledHeading": "Rozliczone",
     "invitation": {
       "label": "Zaproszenie",
@@ -46,19 +43,20 @@
   "signIn": {
     "help": "Wpisz, kto ile zapłacił, i zobacz, kto komu ile oddaje. Działa też offline.",
     "continueWith": "Kontynuuj z {provider}",
-    "noPassword": "Bez hasła: użyj konta, które już masz. Twoje podróże są z tobą na każdym urządzeniu.",
+    "noPassword": "Bez hasła. Twoje podróże są z tobą na każdym urządzeniu.",
     "offline": "Do wejścia potrzebne jest połączenie. Potem Owe Yeah działa też offline.",
     "rateLimited": "Zbyt wiele prób z tej sieci. Spróbuj ponownie za kilka minut.",
     "anotherAccount": "Użyj innego konta",
     "notAllowed": {
       "title": "Z tym adresem nie można jeszcze założyć konta",
-      "body": "Owe Yeah jest otwarte dla kilku osób, dopóki trwają testy. Użyto adresu {email} i nic nie zostało zapisane.",
-      "contact": "Aby dołączyć, napisz na {email}. {privacy}",
-      "privacy": "Jak używamy twojego adresu"
+      "body": "Owe Yeah jest otwarte dla kilku osób, dopóki trwają testy. Nic nie zostało zapisane.",
+      "contact": "Aby dołączyć, napisz na {email}.",
+      "privacy": "Jak używamy twojego adresu",
+      "signedInAs": "Użyto adresu {email}"
     },
     "emailTaken": {
       "title": "Ten adres ma już konto",
-      "body": "Adres {email} służy już do wejścia przez {provider}. Wejdź przez {provider}."
+      "body": "Adres {email} służy już do wejścia przez {provider}."
     },
     "noVerifiedEmail": {
       "title": "To konto nie ma potwierdzonego adresu e-mail",
@@ -108,7 +106,7 @@
       "save": "Zapisz",
       "currencyHelp": "W tej walucie salda są pokazywane i rozliczane. Jej zmiana zostawia każdy wydatek tak, jak go wpisano; każdy jest przeliczany po kursie ze swojego dnia.",
       "currencyChange": "Salda zostaną przeliczone na {currency}. Każdy wydatek zachowa swoją kwotę i walutę; każdy jest przeliczany po kursie ze swojego dnia.",
-      "currencyLocked": "Waluty podróży nie można zmienić, gdy podróż ma spłaty: wyrównują one salda po kursach tej waluty, a w innej walucie zostałyby drobne kwoty do oddania. Aby ją zmienić, najpierw usuń spłaty.",
+      "currencyLocked": "Zablokowana, bo podróż ma spłaty. Usuń je, aby zmienić walutę podróży.",
       "lastChangedBy": "Ostatnio zmienione przez: {name} · {when}",
       "lastChangedByYou": "Ostatnio zmienione przez ciebie · {when}",
       "lastChanged": "Ostatnia zmiana: {when}"
@@ -263,7 +261,9 @@
     "deleteRefused": "Wydatek nie został usunięty",
     "youOwe": "masz do oddania {amount}",
     "deleteIncome": "Usuń wpływ",
-    "daySpent": "wydano {amount}"
+    "daySpent": "wydano {amount}",
+    "youPaidFor": "Płacisz · {forWhom}",
+    "youReceivedFor": "Otrzymujesz · {forWhom}"
   },
   "receipt": {
     "kind": "Paragon",
@@ -419,12 +419,12 @@
     "copied": "Skopiowano przypomnienie. Wklej je do wiadomości.",
     "copyFailed": "Nie udało się skopiować przypomnienia. Spróbuj ponownie.",
     "unreachable": {
-      "share": "Bez powiadomień: {names}. Przypomnij udostępni wiadomość, którą wyślesz.",
-      "copy": "Bez powiadomień: {names}. Przypomnij skopiuje wiadomość, którą wyślesz."
+      "share": "Bez powiadomień: {names}. Przypomnij udostępni wiadomość.",
+      "copy": "Bez powiadomień: {names}. Przypomnij skopiuje wiadomość."
     },
     "offline": {
-      "share": "Jesteś offline, więc Przypomnij udostępni wiadomość, którą wyślesz.",
-      "copy": "Jesteś offline, więc Przypomnij skopiuje wiadomość, którą wyślesz."
+      "share": "Jesteś offline, więc Przypomnij udostępni wiadomość.",
+      "copy": "Jesteś offline, więc Przypomnij skopiuje wiadomość."
     }
   },
   "breakdown": {
@@ -541,7 +541,7 @@
     "appearance": "Wygląd",
     "signOut": {
       "action": "Wyjdź z konta",
-      "help": "Wyjście z konta wysyła to, co czeka na synchronizację, a potem ten telefon zapomina twoje podróże.",
+      "help": "Wyjście z konta wysyła to, co czeka na synchronizację. Twoje podróże zostają na twoim koncie.",
       "title": "Wyjść z konta?",
       "body": "Ten telefon zapomni twoje podróże i przestanie dostawać ich powiadomienia. Zostają na twoim koncie: wejdź ponownie, aby je odzyskać.",
       "sendsFirst": "Najpierw zostanie wysłana zmiana z tego telefonu. | Najpierw zostaną wysłane zmiany z tego telefonu ({count}).",
@@ -696,7 +696,7 @@
   },
   "notifications": {
     "title": "Powiadomienia",
-    "blockedShort": "Zablokowane w tej przeglądarce",
+    "blockedShort": "Zablokowane",
     "on": "Włączone",
     "off": "Wyłączone",
     "blocked": "Zablokowane · zezwól na nie w ustawieniach strony w przeglądarce",
@@ -704,7 +704,6 @@
     "homeScreenHelp": "Na iPhonie i iPadzie powiadomienia dostaje tylko zainstalowana aplikacja: stuknij Udostępnij, potem Do ekranu początkowego, i otwórz Owe Yeah stamtąd.",
     "unsupported": "Ta przeglądarka nie pokazuje powiadomień.",
     "what": "Dostaniesz powiadomienie, gdy ktoś inny doda, zmieni lub usunie wydatek, który cię dotyczy. Nic więcej.",
-    "where": "Tylko dla podróży {name}, tylko na tym urządzeniu.",
     "isOn": "Dostajesz na tym urządzeniu powiadomienia o zmianach w podróży {name}, które cię dotyczą.",
     "turnOn": "Włącz",
     "turnOff": "Wyłącz",
@@ -727,7 +726,8 @@
     "blockedStep3": "Wróć tutaj i stuknij Sprawdź ponownie.",
     "siteIcon": "ikonę ustawień strony",
     "checkAgain": "Sprawdź ponownie",
-    "stillBlocked": "Nadal zablokowane. Zezwól na powiadomienia w ustawieniach i sprawdź ponownie."
+    "stillBlocked": "Nadal zablokowane. Zezwól na powiadomienia w ustawieniach i sprawdź ponownie.",
+    "onThisDevice": "Na tym urządzeniu"
   },
   "push": {
     "added": "Nowy wydatek: „{title}” ({author})",

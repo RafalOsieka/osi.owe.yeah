@@ -11,8 +11,7 @@ import type { FormError } from '@nuxt/ui';
 import { v7 as uuidv7 } from 'uuid';
 
 // New Trip: "Your name" is the creator's own Participant, the one the signed-in Account is in
-// the Trip, prefilled from the Account's name while it is still empty. The privacy notice and
-// the terms are linked below the form, to read before typing names in.
+// the Trip, prefilled from the Account's name while it is still empty.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
 const { t } = useI18n();
@@ -156,7 +155,6 @@ async function create(): Promise<void> {
         </fieldset>
       </div>
     </UForm>
-    <LegalLinks class="mt-8" />
 
     <template #action>
       <UButton type="submit" form="new-trip" block size="xl" :label="$t('trip.create.submit')" />

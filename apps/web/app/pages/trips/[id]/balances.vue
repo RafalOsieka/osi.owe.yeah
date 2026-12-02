@@ -5,6 +5,7 @@ import {
   participantIdSchema,
   rateSummary,
   shareBreakdowns,
+  shareOfSpending,
   spendingTotal,
   suggestedRepayments,
 } from '@osi/owe-yeah-domain';
@@ -13,10 +14,10 @@ import { z } from 'zod';
 // The Balances tab: your balance, with your own Suggested Repayments ("To settle") on its
 // card, then everyone's balance as diverging bars, headed by what the Trip spent, the other
 // Suggested Repayments (all of them while it isn't known who you are), and a quiet Record a
-// Repayment for one nobody suggested. "To settle" says first when to record what you pay (or,
-// for what you're owed, how Remind reaches whom it can't notify), and leaves out the amount
-// when it is the one in the headline. Once the Trip is Settled, "All settled" replaces the
-// balance and the suggestions, and everyone's row keeps only the name and the zero. Balances
+// Repayment for one nobody suggested. "To settle" says first when to record what you pay, and
+// for what you're owed, under the rows, how Remind reaches whom it can't notify. Once the Trip
+// is Settled, "All settled" replaces the balance and the suggestions, with what you paid and
+// your share when you have one, and everyone's row keeps only the name and the zero. Balances
 // are worked out exactly and rounded with the largest remainder method, as settling up uses
 // them, in the Trip currency.
 // The footer warns how many Expenses use a Provisional rate, so balances may still move a
@@ -24,7 +25,7 @@ import { z } from 'zod';
 // bar opens where that Participant's Share of spending comes from, with what they paid, the
 // Repayments they made and received, and their balance.
 // On your suggestions as creditor, Remind reminds the debtor (#42); the
-// line above them says once whom it can only remind by a message they send themselves.
+// line under them says once whom it can only remind by a message you send yourself.
 // Opened from a Reminder, `?payer=<id>&recipient=<id>` marks the suggestion it was about,
 // Record one tap away, until the tab is opened again: the address loses it at once. Seen
 // read-only, there is no Record and no Remind, so nothing says when to use them.
@@ -63,6 +64,13 @@ const mine = computed(
 );
 const total = computed(() => spendingTotal(trip.value));
 const rates = computed(() => rateSummary(trip.value));
+const summary = useBalanceSummary();
+// Under "All settled", what you paid and your share, when you have one.
+const settledSummary = computed(() =>
+  mine.value && shareOfSpending(mine.value).exact.numerator !== 0n
+    ? summary(mine.value, trip.value.currency)
+    : null,
+);
 
 const breakdownOpen = ref(false);
 const breakdownOf = ref<string | null>(null);
@@ -99,7 +107,7 @@ const remindable = computed(
     ),
 );
 
-// Said once above the debtors, before Remind is tapped: who it can only remind by a message
+// Said once under the debtors, before Remind is tapped: who it can only remind by a message
 // this device shares (or copies), or that it does so for all of them while offline.
 const reminderNote = computed(() => {
   const byMessage = [...remindable.value.values()].filter(
@@ -112,13 +120,11 @@ const reminderNote = computed(() => {
   return t(`reminder.unreachable.${how}`, { names });
 });
 
-// The line opening "To settle": when to record what you pay, or how Remind reaches whom it
-// can't notify.
+// The line opening "To settle", when to record what you pay; Record beside money coming in
+// needs no cue (`reminderNote` closes it instead).
 const settleNote = computed(() => {
   const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === you.value?.id);
-  // Record beside money coming in needs no cue; Remind's way of reminding does.
-  if (readOnly.value) return null;
-  return creditor ? reminderNote.value : t('balances.recordWhenPaid');
+  return readOnly.value || creditor ? null : t('balances.recordWhenPaid');
 });
 </script>
 
@@ -135,6 +141,9 @@ const settleNote = computed(() => {
           {{ $t('balances.allSettled') }}
         </h2>
         <p class="text-sm text-muted">{{ $t('balances.allSettledHelp') }}</p>
+        <p v-if="settledSummary" class="mt-2 text-sm text-muted tabular-nums">
+          {{ settledSummary }}
+        </p>
       </div>
     </section>
     <template v-else>
@@ -147,7 +156,6 @@ const settleNote = computed(() => {
             <p v-if="settleNote" class="px-4 pt-1 pb-1 text-sm text-muted">{{ settleNote }}</p>
             <SuggestedRepaymentList
               :suggestions="suggestions.own"
-              :amount-shown="suggestions.own.length > 1"
               :participants="trip.participants"
               :trip-id="trip.id"
               :currency="trip.currency"
@@ -164,6 +172,12 @@ const settleNote = computed(() => {
                 />
               </template>
             </SuggestedRepaymentList>
+            <p
+              v-if="remindable.size > 0 && reminderNote"
+              class="-mt-1 px-4 pb-3 text-sm text-muted"
+            >
+              {{ reminderNote }}
+            </p>
           </section>
         </template>
       </BalanceCard>
@@ -206,16 +220,17 @@ const settleNote = computed(() => {
       />
     </section>
 
-    <UButton
-      v-if="!readOnly"
-      :to="`/trips/${trip.id}/repayments/new`"
-      icon="i-lucide-plus"
-      :label="$t('balances.recordOne')"
-      color="neutral"
-      variant="ghost"
-      block
-      class="mt-5"
-    />
+    <!-- Soft on the canvas takes the card surface, as the canvas is the soft fill's own shade. -->
+    <div v-if="!readOnly" class="mt-5 flex justify-center">
+      <UButton
+        :to="`/trips/${trip.id}/repayments/new`"
+        icon="i-lucide-plus"
+        :label="$t('balances.recordOne')"
+        color="neutral"
+        variant="soft"
+        class="bg-default"
+      />
+    </div>
 
     <div
       v-if="rates.provisional > 0 || rates.missing > 0"

@@ -4,6 +4,7 @@
 // changes made here weren't saved, without saying why (#317 S-06).
 const device = useDevice();
 const notices = useLiveQuery(() => device.readNotices());
+const leadMessage = useLeadMessage();
 </script>
 
 <template>
@@ -13,15 +14,9 @@ const notices = useLiveQuery(() => device.readNotices());
       :key="notice.id"
       @dismiss="device.dismissNotice(notice.id)"
     >
-      <p class="text-sm text-default">
-        {{
-          $t(
-            'notices.noLongerInTrip',
-            { name: notice.tripName, count: notice.unsaved },
-            notice.unsaved,
-          )
-        }}
-      </p>
+      <NoticeMessage
+        :message="leadMessage('notices.noLongerInTrip', { name: notice.tripName }, notice.unsaved)"
+      />
     </NoticeItem>
   </ul>
 </template>

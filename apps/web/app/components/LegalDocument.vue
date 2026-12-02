@@ -2,11 +2,12 @@
 // A legal page's text, set for reading: its title large (the layout keeps its own for screen
 // readers), `<doc>.updated` and `<doc>.intro`, an "On this page" card linking every section,
 // then each section in its own card, titled by `<doc>.<section>.title`, with its blocks in
-// order: paragraphs, and lists of items, each by its key under `<doc>.<section>`. A link back
+// order: paragraphs, and lists of items, each by its key under `<doc>.<section>`; a list with
+// `lead` sets each item's lead-in apart (`LegalText`). A link back
 // to the contents closes the page. The links scroll in place rather than navigate, so back still
 // leaves the page. Used by `/privacy` and `/terms`, app routes like any other,
 // so the service worker's precache opens them offline.
-type Block = { p: string } | { ul: readonly string[] };
+type Block = { p: string } | { ul: readonly string[]; lead?: boolean };
 
 const { doc } = defineProps<{
   doc: 'privacy' | 'terms';
@@ -81,6 +82,7 @@ function jump(id: string): void {
               :key="key"
               :keypath="`${doc}.${id}.${key}`"
               tag="li"
+              :lead="block.lead"
             />
           </ul>
           <LegalText v-else :keypath="`${doc}.${id}.${block.p}`" tag="p" />

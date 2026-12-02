@@ -50,7 +50,7 @@ test('a Trip and an Expense made offline reach a second device once back online 
   const otherPage = await other.newPage();
   await otherPage.goto(addressOf(page));
   await expect(otherPage.getByRole('link', { name: /Ferry tickets/ })).toContainText(
-    'Kasia paid · for all 2',
+    'You paid · for all 2',
   );
   await other.close();
 });
