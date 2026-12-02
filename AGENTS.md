@@ -10,7 +10,7 @@ Stack: Nuxt 4 SPA (`ssr: false`) with Nuxt UI 4 and Tailwind 4, Dexie for device
 
 - `GLOSSARY.md`: the domain language. Use its terms (Trip, Participant, Expense, Receipt, Line item, Share, Balance, Repayment, ...) in code, tests, issues, commits and UI copy, and never the words it lists under _Avoid_.
 - `docs/adr/`: read the ADRs that touch the area you work in. If your change contradicts one, say so explicitly rather than silently overriding it.
-- `docs/design/principles.md`: for any UI work.
+- `docs/agents/ui-guidelines.md`: for any UI work (see [UI](#ui)).
 
 ## Agent skills
 
@@ -28,7 +28,13 @@ Dependencies move in a deliberate agent session, not through bot PRs: Vite+ move
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`. UI work also follows `docs/design/principles.md`.
+Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+### UI
+
+- Read `docs/agents/ui-guidelines.md` before building or changing UI.
+- A change to a shared component or a new pattern updates the guidelines in the same pull request.
+- A correction from the developer about UI becomes a rule in the guidelines.
 
 ## Repository layout
 

@@ -23,11 +23,13 @@
     "format:check": "vp fmt --check"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@types/node": "^26.6.11",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-better-tailwindcss": "^4.11.0",
     "eslint-plugin-oxlint": "^1.94.0",
     "eslint-plugin-vuejs-accessibility": "^2.6.3",
     "typescript": "^6.0.3",

@@ -121,7 +121,7 @@ Both images carry the notices their contents' licenses ask for in `/app/notices`
 
 - [`GLOSSARY.md`](GLOSSARY.md): the domain language, with the Polish word for each term.
 - [`docs/adr/`](docs/adr/): architecture decisions, such as Accounts as the credential and the offline sync protocol.
-- [`docs/design/principles.md`](docs/design/principles.md): the rules the UI's look and layout follow.
+- [`docs/agents/ui-guidelines.md`](docs/agents/ui-guidelines.md): the rules the UI's look and layout follow, and how screens are built.
 - [`deploy/osieka-dev/README.md`](deploy/osieka-dev/README.md): running and operating an instance.
 - [`AGENTS.md`](AGENTS.md): instructions for coding agents working in this repo.
 
