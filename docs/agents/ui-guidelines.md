@@ -2,18 +2,6 @@
 
 Read in full before building or changing a screen. Paths are relative to `apps/web/app/` unless they start at the repo root.
 
-## Look
-
-How a screen should look, judged on the screen itself; the sections below say how to build it.
-
-- Phone first: 390 px, one-handed. Three frames: a plain header with the Account's avatar (My Trips, sign-in, not found); an open Trip's header (the Trip, who you are, the sync status) over the tab bar Expenses · Balances · Trip; full-screen forms and details with back or close and the main action fixed at the bottom.
-- Cards on a soft canvas (raised in dark mode); related rows share a card, its label above it.
-- Tabs lead with: Expenses, newest day first with each day's spending; Balances, yours and its Suggested Repayments, then everyone's; Trip, the People card, then the Trip, then this device. Forms lead with what is always filled in; rare options come last.
-- Colour: green for the main action and what is in your favour; red only for what you owe, a refusal and a destructive confirm (your Share is neutral, the row opening a confirm is quiet); amber only for what needs attention, plus the "Not syncing" strip and the avatar's dot while the session is expired; no other hues but the identity tints, clear of green, red and amber and distinct within a Trip. Both themes pass contrast.
-- Money: every amount has its currency and a true minus; sums add up (a cent-rounded breakdown says so once); an inexact or Provisional-rate amount carries "≈".
-- You: one "you" chip after your name; copy says "you"; Balances read from your side ("Kasia → you").
-- Controls: touch-sized (44 px), 3:1 outlines, an off switch still reads as a control; pick-one looks unlike pick-several; sheets end with Done or Cancel; secondary help hides behind an "i"; a disabled action says why.
-
 ## Before you start
 
 - `apps/web` is the only app with a UI. Components, composables and `utils/` are auto-imported (no import line). They build on Nuxt UI 4 (`U*`, themed in `app.config.ts`) and the Tailwind 4 tokens in `assets/css/main.css`.
@@ -23,13 +11,15 @@ How a screen should look, judged on the screen itself; the sections below say ho
 
 ## Shape
 
-- One column (`max-w-120`), no breakpoints.
+- Phone first: designed at 390 px, one-handed; one column (`max-w-120`), no breakpoints.
 - Each page wraps itself in a layout (`<NuxtLayout name>`, `layouts/`):
-  - `default`: My Trips, sign-in, an Invitation, not found, and a Trip that can't be shown (`pages/trips/[id].vue`, `components/ReadOnlyTrip.vue`).
-  - `trip`: only the three Trip tabs; they set `definePageMeta({ scrollToTop: false, readOnly: true })` and call `useKeptScroll()`.
-  - `form`: everything else. `title`, `parent` (back from a deep link), `close` for create forms, `#actions` top right, the main action in `#action` at the bottom, and the `viewTransition` meta as in `pages/trips/new.vue`.
+  - `default`, a plain header with the page's title and the Account's avatar (signed out, a ⋯ menu with the colour mode): My Trips, sign-in, an Invitation, not found, and a Trip that can't be shown (`pages/trips/[id].vue`, `components/ReadOnlyTrip.vue`).
+  - `trip`, the Trip's header (the Trip, who you are, the sync status) over the tab bar Expenses · Balances · Trip: only the three tabs, which set `definePageMeta({ scrollToTop: false, readOnly: true })` and call `useKeptScroll()`.
+  - `form`, full screen with back or close: everything else, Your Account and the legal pages included. `title`, `parent` (back from a deep link), `close` for create forms, `#actions` top right, the main action in `#action` fixed at the bottom, and the `viewTransition` meta as in `pages/trips/new.vue`.
 - Under `pages/trips/[id]`, `readOnly: true` in the meta shows a page in a Trip seen read-only; it then hides editing while `useOpenTrip().readOnly` is set.
-- Related rows share one `card` with `divide-y divide-default overflow-hidden`, each row a `card-row`, under an `h2.section-heading`; sections are `mt-7` apart (`pages/trips/[id]/settings.vue`).
+- Cards on a soft canvas (raised in dark mode): related rows share one `card` with `divide-y divide-default overflow-hidden`, each row a `card-row`, under an `h2.section-heading`; sections are `mt-7` apart (`pages/trips/[id]/settings.vue`).
+- Tabs lead with: Expenses, newest day first with each day's spending; Balances, yours and its Suggested Repayments, then everyone's; Trip, the People card, then the Trip, then this device.
+- Forms lead with what is always filled in (the amount, then the title, who paid, for whom); rare options (Money received, Itemise as a Receipt) come last.
 
 ## Components
 
@@ -65,7 +55,8 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 - Buttons:
   - Main action: solid primary `block size="xl"` in `#action`; a list's add button floats as in `pages/index.vue` (`shadow-float`).
   - Secondary: `variant="soft"` (Edit, Restore). Icon buttons and Cancel: `neutral` `ghost`, Cancel `block` at the default size. Retry: `neutral` `outline`. Done in a sheet: `neutral` `soft` `xl`.
-  - Size: the default (touch-sized), or `xl` for main actions and a sheet's action.
+  - Size: the default, or `xl` for main actions and a sheet's action. Controls stay touch-sized and a switch that is off still reads as one; `app.config.ts` does both, so don't shrink them.
+  - A sheet ends with Done or Cancel.
   - Red: only a sheet's confirm (`error` solid `xl`; a lesser destructive choice under it `error` `soft`). The row that opens the sheet is a plain row; only the confirm is red.
 - A disabled action (offline, a limit) stays visible and says why: `aria-describedby` on a muted line under it (Invite in `pages/trips/[id]/settings.vue`), or an `AttentionNote` above a disabled Save (`components/ExpenseForm.vue`).
 
@@ -75,11 +66,12 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 - Surfaces: `bg-canvas` the page, `bg-default` cards and sheets, `bg-elevated` hover and tracks; `border-default` dividers, `ring-accented` outlines (3:1).
 - Meaning:
   - `primary` (deep green): the main action, links and selection. `success`: what is in your favour (you are owed, you lent).
-  - `error` (red): what you owe, a field's or the server's refusal, and a destructive confirm; your Share is neutral.
-  - `warning` (amber): what needs attention or is held up: `AttentionNote`, `bg-attention` for an amber surface, `text-warning` for a flag or a Line item's problem, a `warning` badge (a Conflict, blocked Notifications), the dot of `SyncMark`, the test environment's banner.
-  - No other hues but the Participants' identity tints in `utils/avatar.ts`.
+  - `error` (red): what you owe, a field's or the server's refusal, a destructive confirm, and an Expense's Delete row (see Delete); your Share is neutral.
+  - `warning` (amber): what needs attention or is held up: `AttentionNote` (the one note style), `bg-attention` for an amber surface, `text-warning` for a flag or a Line item's problem, a `warning` badge (a Conflict, blocked Notifications), the dot of `SyncMark` and on the Account's avatar while the session is expired, the expired session's strip, the test environment's banner.
+  - No other hues but the Participants' identity tints in `utils/avatar.ts`, which keep clear of green, red and amber and differ within a Trip.
+  - Both themes pass contrast (4.5:1 text, 3:1 outlines); the tokens do.
 - Colours come only from these tokens, or a theme variable such as `ring-(--ui-bg)`: no palette shade (`bg-stone-200`, `bg-(--color-red-500)`), black, white, hex value or `color-mix` in a class. ESLint (`better-tailwindcss/no-restricted-classes`) fails them and any disable comment for it; only `utils/avatar.ts`, `components/QrCode.vue` and `components/ProviderButton.vue` are exempt.
-- Sizes come from the Tailwind scale and the theme's own: `text-caption` (the chips after a name, the tab labels), `text-micro`, `text-amount` (the one large amount), `rounded-tile`, `shadow-float`. In new code an arbitrary value (`text-[...]`) is only for layout (safe areas, `calc` heights, grid tracks); a few one-offs remain in old code.
+- Sizes come from the Tailwind scale and the theme's own: `text-caption` (the chips after a name, the tab labels), `text-micro`, `text-amount` (the one large amount), `rounded-tile`, `shadow-float`; a new size, radius or shadow token is also added to `ui.tv` in `app.config.ts`, or Nuxt UI components drop it. In new code an arbitrary value (`text-[...]`) is only for layout (safe areas, `calc` heights, grid tracks); a few one-offs remain in old code.
 - Don't repeat what `app.config.ts` sets: button corners, the disabled look, field heights, sheet description and footer.
 - Numbers that line up use `tabular-nums`. Icons are Lucide (`i-lucide-*`) only.
 
@@ -106,7 +98,8 @@ Not to copy:
 - Keys nest by area, then subject (`people.invitation.revokeTitle`); shared button words are in `form.*`.
 - Polish uses each term's _Polish_ word from `GLOSSARY.md`, inflected. A Polish message with a count declines in four forms, `zero | one | few | many` (2-4, 22-24, ... take few; `apps/web/i18n/plural.ts`); messages with three forms still read zero | one | other.
 - Buttons name what they act on ("Delete Expense", "Delete Income"). An empty state says how to add; an error says what to do next.
-- Amounts go through `formatMoney`, which writes the currency, the true minus and "≈". "You" is `YouBadge` after your own name.
+- Every amount carries its currency through `formatMoney` (true minus, "≈" when not exact or at a Provisional rate). Sums add up on screen; a breakdown rounded to the cent says so once.
+- "You": `YouBadge` after your own name, "you" in copy instead of the name; Balances read from your side ("Kasia → you").
 - Icon-only buttons get an `aria-label` through `$t`.
 
 ## What to avoid

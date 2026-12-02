@@ -159,5 +159,5 @@ After the last rebase and right before every push, run `vp run format` from the 
 
 ## Design reviews
 
-- Screenshots: `pnpm --filter @osi/owe-yeah-screenshots capture <folder>`, against a freshly started `vp run dev` with `vp run dev:oidc` and the Allowlist from Setup, writes `light-<screen>.png` and `dark-<screen>.png` (390 px, 2x, English; tall screens full-page). `<folder>/screens.json` titles and describes each screen; an id's first letter is its group: a (sign-in, the app, Trip tabs and settings), b (an Expense's detail, History, Conflict), c (the forms).
-- Judge against: the Look section of `docs/agents/ui-guidelines.md`, `GLOSSARY.md`, and the screens' spec issues (`docs/agents/issue-tracker.md`). English only: the capture has no locale option.
+- Screenshots: `pnpm --filter @osi/owe-yeah-screenshots capture <folder>`, against a freshly started `vp run dev` with `vp run dev:oidc` and the Allowlist from Setup, writes `light-<screen>.png`, and `dark-<screen>.png` for the screens whose `themes` in `<folder>/screens.json` include dark (390 px, 2x, English; tall screens full-page). `screens.json` titles and describes each screen; an id's first letter is its group, one group per review round: a (sign-in, the app, Trip tabs and settings), b (an Expense's detail, History, Conflict), c (the forms).
+- Judge against: the rules a screenshot can show in `docs/agents/ui-guidelines.md`, `GLOSSARY.md`, and the screens' spec issues (`docs/agents/issue-tracker.md`). English only: the capture has no locale option.
