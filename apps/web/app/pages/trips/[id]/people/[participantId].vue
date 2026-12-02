@@ -266,9 +266,6 @@ watch(
   { immediate: true },
 );
 
-const row =
-  'flex w-full min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated disabled:cursor-not-allowed disabled:opacity-60';
-
 useHead({ title: () => person.value?.name ?? t('people.title') });
 </script>
 
@@ -334,13 +331,13 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </p>
             <ul class="divide-y divide-default border-t border-default">
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="replacing = true">
+                <button type="button" class="card-row" :disabled="busy" @click="replacing = true">
                   <UIcon name="i-lucide-refresh-cw" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">{{ $t('people.invitation.replace') }}</span>
                 </button>
               </li>
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="editEmail">
+                <button type="button" class="card-row" :disabled="busy" @click="editEmail">
                   <UIcon name="i-lucide-mail" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">
                     {{
@@ -352,7 +349,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
                 </button>
               </li>
               <li>
-                <button type="button" :class="row" :disabled="busy" @click="revoking = true">
+                <button type="button" class="card-row" :disabled="busy" @click="revoking = true">
                   <UIcon name="i-lucide-link-2-off" class="size-5 shrink-0 text-primary" />
                   <span class="flex-1 text-highlighted">{{ $t('people.invitation.revoke') }}</span>
                 </button>
@@ -365,7 +362,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </p>
             <NuxtLink
               :to="`/trips/${trip.id}/invite?for=${person.id}`"
-              :class="[row, 'border-t border-default']"
+              class="card-row border-t border-default"
             >
               <UIcon name="i-lucide-send" class="size-5 shrink-0 text-primary" />
               <span class="flex-1 text-highlighted">{{ $t('invite.action') }}</span>
@@ -381,7 +378,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
           <button
             v-if="offeredRoleChange"
             type="button"
-            :class="[row, 'border-t border-default']"
+            class="card-row border-t border-default"
             :disabled="!online || accountBusy"
             @click="askRoleChange(offeredRoleChange)"
           >
@@ -397,7 +394,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
           <button
             v-if="owner && !yours"
             type="button"
-            :class="[row, 'border-t border-default']"
+            class="card-row border-t border-default"
             :disabled="!online || accountBusy"
             @click="askHandOver(person)"
           >
@@ -421,7 +418,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             <li v-for="other in otherAccounts" :key="other.participant.id">
               <button
                 type="button"
-                :class="row"
+                class="card-row"
                 :disabled="!online || accountBusy"
                 @click="askHandOver(other.participant)"
               >
@@ -444,7 +441,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
 
       <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
       <div v-if="admin && !hasAccount && !readOnly" class="card mt-7 overflow-hidden">
-        <button type="button" :class="row" @click="askRemove">
+        <button type="button" class="card-row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
@@ -455,7 +452,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       >
         <button
           type="button"
-          :class="row"
+          class="card-row"
           :disabled="!online || accountBusy"
           @click="yours ? (leaving = true) : (removingAccount = true)"
         >
@@ -471,7 +468,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         v-model:open="replacing"
         :title="$t('people.invitation.replaceTitle')"
         :description="$t('people.invitation.replaceHelp', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
@@ -495,7 +491,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         v-model:open="revoking"
         :title="$t('people.invitation.revokeTitle', { name: person.name })"
         :description="$t('people.invitation.revokeHelp', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
@@ -522,7 +517,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
           invitation?.email ? $t('people.invitation.changeEmail') : $t('people.invitation.addEmail')
         "
         :description="$t('people.invitation.emailKeepsLink')"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #body>
           <UForm
@@ -572,7 +566,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         v-model:open="changingRole"
         :title="$t(`people.role.${roleChange}.title`, { name: person.name })"
         :description="$t(`people.role.${roleChange}.help`, { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
@@ -597,7 +590,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         v-model:open="handingOver"
         :title="$t('people.handOver.confirmTitle', { name: newOwner?.name ?? '' })"
         :description="$t('people.handOver.confirmHelp', { name: newOwner?.name ?? '' })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
@@ -621,7 +613,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         v-model:open="removingAccount"
         :title="$t('people.removeAccount.title', { name: person.name })"
         :description="$t('people.removeAccount.help', { name: person.name })"
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template #footer>
           <UButton
@@ -656,7 +647,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             ? $t('people.leave.heldHelp')
             : (leaveBlocked ?? $t('people.leave.help', { name: person.name }))
         "
-        :ui="{ description: 'text-pretty', footer: 'pb-2' }"
       >
         <template v-if="!leaveBlocked" #body>
           <div

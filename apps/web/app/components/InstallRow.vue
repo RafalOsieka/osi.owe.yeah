@@ -6,12 +6,7 @@ const { offer, install } = useInstallOffer();
 </script>
 
 <template>
-  <button
-    v-if="offer === 'prompt'"
-    type="button"
-    class="flex w-full min-h-14 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated"
-    @click="install"
-  >
+  <button v-if="offer === 'prompt'" type="button" class="card-row" @click="install">
     <span class="min-w-0 flex-1">
       <span class="block text-highlighted">{{ $t('install.title') }}</span>
       <span class="block text-sm text-muted">{{ $t('install.why') }}</span>

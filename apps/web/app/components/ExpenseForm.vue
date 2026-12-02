@@ -246,7 +246,7 @@ async function submit(): Promise<void> {
             </p>
             <output
               aria-labelledby="receipt-total-label"
-              class="block truncate text-[2.75rem] leading-tight font-semibold tracking-tight text-highlighted tabular-nums"
+              class="block truncate text-amount leading-tight font-semibold tracking-tight text-highlighted tabular-nums"
             >
               {{ money(reading.receipt.total) }}
             </output>
@@ -458,7 +458,7 @@ async function submit(): Promise<void> {
         <button
           v-if="!state.lineItems && !state.received"
           type="button"
-          class="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 text-start font-medium text-primary transition-colors hover:bg-elevated/60"
+          class="card-row font-medium text-primary"
           @click="itemiseReceipt"
         >
           <UIcon name="i-lucide-list-plus" class="size-5 shrink-0" />

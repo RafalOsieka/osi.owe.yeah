@@ -46,11 +46,7 @@ function jump(id: string): void {
       </h2>
       <ol class="card divide-y divide-default overflow-hidden">
         <li v-for="({ id }, index) in sections" :key="id">
-          <a
-            :href="`#${anchor(id)}`"
-            class="flex min-h-11 items-center gap-3 px-4 py-2.5 text-default transition-colors hover:bg-elevated/60 active:bg-elevated"
-            @click.prevent="jump(id)"
-          >
+          <a :href="`#${anchor(id)}`" class="card-row text-default" @click.prevent="jump(id)">
             <span class="w-5 shrink-0 text-sm text-muted tabular-nums" aria-hidden="true">
               {{ index + 1 }}
             </span>

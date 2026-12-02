@@ -21,9 +21,6 @@ const modes = [
 
 const signingOut = ref(false);
 useCloseOnBack(signingOut);
-
-const row =
-  'flex w-full min-h-12 cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-elevated/60 active:bg-elevated';
 </script>
 
 <template>
@@ -51,7 +48,7 @@ const row =
           v-for="{ mode, icon } in modes"
           :key="mode"
           type="button"
-          :class="row"
+          class="card-row"
           :aria-pressed="colorMode.preference === mode"
           @click="colorMode.preference = mode"
         >
@@ -68,7 +65,7 @@ const row =
 
     <template v-if="status === 'signedIn'">
       <div class="card mt-7 overflow-hidden">
-        <button type="button" :class="row" @click="signingOut = true">
+        <button type="button" class="card-row" @click="signingOut = true">
           <UIcon name="i-lucide-log-out" class="size-5 shrink-0 text-muted" />
           <span class="flex-1 text-highlighted">{{ $t('account.signOut.action') }}</span>
         </button>

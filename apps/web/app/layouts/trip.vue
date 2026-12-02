@@ -40,9 +40,7 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <header
-    class="sticky top-0 z-10 border-b border-default bg-canvas pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150"
-  >
+  <header class="sticky top-0 z-10 border-b border-default bg-canvas pt-[env(safe-area-inset-top)]">
     <div class="flex h-14 items-center gap-1 px-2">
       <UButton
         icon="i-lucide-chevron-left"
@@ -53,7 +51,7 @@ const tabs = computed(() => {
       />
       <div class="min-w-0 flex-1 leading-tight">
         <h1 class="truncate text-base font-semibold text-highlighted">{{ trip.name }}</h1>
-        <p class="truncate text-[0.8125rem] text-muted">
+        <p class="truncate text-caption text-muted">
           {{
             you
               ? $t('trip.subtitle', {
@@ -73,30 +71,22 @@ const tabs = computed(() => {
         aria-controls="sync-status"
         @click="syncOpen = !syncOpen"
       >
-        <span class="relative">
-          <UIcon
-            :name="syncIcon"
-            class="block size-5"
-            :class="expired ? 'text-warning' : 'text-muted'"
-          />
-          <span
-            v-if="needsSync"
-            class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-warning"
-          />
-        </span>
+        <SyncMark
+          :icon="syncIcon"
+          :dot="needsSync"
+          :class="expired ? 'text-warning' : 'text-muted'"
+        />
       </UButton>
     </div>
     <!-- The sync status opens in the header itself and pushes the page down, so it never
          sits over the list. -->
     <div v-if="syncOpen" id="sync-status" class="flex gap-3 border-t border-default px-4 py-3">
-      <span class="relative mt-0.5 shrink-0">
-        <UIcon
-          :name="syncIcon"
-          class="block size-5"
-          :class="expired ? 'text-warning' : needsSync ? 'text-muted' : 'text-success'"
-        />
-        <span v-if="needsSync" class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-warning" />
-      </span>
+      <SyncMark
+        :icon="syncIcon"
+        :dot="needsSync"
+        class="mt-0.5"
+        :class="expired ? 'text-warning' : needsSync ? 'text-muted' : 'text-success'"
+      />
       <div>
         <p class="font-semibold text-highlighted">{{ syncStatus }}</p>
         <template v-if="expired">
@@ -145,7 +135,7 @@ const tabs = computed(() => {
   </div>
   <nav
     :aria-label="$t('trip.tabs')"
-    class="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-120 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150"
+    class="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-120 border-t border-default bg-default pb-[env(safe-area-inset-bottom)]"
   >
     <!-- Tabs replace each other in history, so back always leaves the Trip. -->
     <ul class="flex">
@@ -153,7 +143,7 @@ const tabs = computed(() => {
         <NuxtLink
           :to="tab.to"
           replace
-          class="group flex h-16 flex-col items-center justify-center gap-1 text-[0.8125rem] font-medium text-muted aria-[current=page]:text-highlighted"
+          class="group flex h-16 flex-col items-center justify-center gap-1 text-caption font-medium text-muted aria-[current=page]:text-highlighted"
         >
           <span
             class="grid h-7 w-14 place-items-center rounded-full transition-colors group-aria-[current=page]:bg-primary/12 group-aria-[current=page]:text-primary"

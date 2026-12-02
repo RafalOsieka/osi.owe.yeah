@@ -59,7 +59,6 @@ watch(rateLimited, (limited) => limited && (joining.value = true), { immediate: 
     v-if="access.email && !access.otherEmail"
     v-model:open="joining"
     :title="$t('readOnly.joinTitle', { trip: trip.name, name: you?.name ?? '' })"
-    :ui="{ footer: 'pb-2' }"
   >
     <template #description>
       <i18n-t keypath="readOnly.joinHelp" tag="span" scope="global">

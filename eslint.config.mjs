@@ -105,10 +105,10 @@ export default withNuxt()
   .append({
     // Colours come from the theme's tokens: no palette shade, black or white, hex value or
     // colour function in the app's classes, wherever a class string is written (`class`, `:ui`,
-    // or a string in a variable). Any already there are baselined in `eslint-suppressions.json`
-    // (`eslint --suppress-rule`), so only new ones fail; a disable comment for the rule, in the
-    // script or the template, fails too. The theme file and the three that need fixed colours
-    // are left out.
+    // or a string in a variable). A disable comment for the rule, in the script or the
+    // template, fails too. The theme file and the three that need fixed colours are left out.
+    // Should existing code ever need a baseline, `eslint --suppress-rule` writes one to
+    // `eslint-suppressions.json`, and only new colours fail.
     files: ['apps/web/app/**/*.{vue,ts}'],
     ignores: [
       'apps/web/app/app.config.ts',

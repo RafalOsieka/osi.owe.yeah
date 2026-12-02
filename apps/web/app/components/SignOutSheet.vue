@@ -38,7 +38,6 @@ const { phase, held, confirm, resolve } = useHeldChanges({
     :dismissible="phase !== 'sending'"
     :title="phase === 'held' ? $t('heldChanges.title', held.length) : $t('account.signOut.title')"
     :description="phase === 'held' ? $t('account.signOut.heldHelp') : $t('account.signOut.body')"
-    :ui="{ description: 'text-pretty', footer: 'pb-2' }"
   >
     <template #body>
       <AttentionNote v-if="!online" icon="i-lucide-wifi-off">

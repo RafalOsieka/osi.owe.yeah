@@ -36,8 +36,6 @@ async function add(name: string): Promise<void> {
   adding.value = false;
 }
 
-const row =
-  'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 ps-4 pe-2 text-start transition-colors hover:bg-elevated/60 active:bg-elevated';
 const chevron = 'me-4 size-5 shrink-0 text-dimmed';
 
 useHead({ title: () => t('people.title') });
@@ -49,14 +47,17 @@ useHead({ title: () => t('people.title') });
       <h2 id="with-account-heading" class="section-heading">{{ $t('people.withAccount') }}</h2>
       <ul class="card divide-y divide-default overflow-hidden">
         <li v-for="{ participant, role } in people.withAccount" :key="participant.id" class="flex">
-          <NuxtLink :to="`/trips/${trip.id}/people/${participant.id}`" :class="row">
+          <NuxtLink
+            :to="`/trips/${trip.id}/people/${participant.id}`"
+            class="card-row min-w-0 flex-1"
+          >
             <ParticipantAvatar :participant="participant" size="md" />
             <span class="min-w-0 flex-1 wrap-anywhere text-highlighted">
               {{ participant.name }}
               <YouBadge v-if="participant.id === you?.id" />
               <RoleBadge :role="role" />
             </span>
-            <UIcon name="i-lucide-chevron-right" :class="chevron" />
+            <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
           </NuxtLink>
         </li>
       </ul>
@@ -76,7 +77,10 @@ useHead({ title: () => t('people.title') });
           :key="participant.id"
           class="flex items-center"
         >
-          <NuxtLink :to="`/trips/${trip.id}/people/${participant.id}`" :class="row">
+          <NuxtLink
+            :to="`/trips/${trip.id}/people/${participant.id}`"
+            class="card-row min-w-0 flex-1"
+          >
             <ParticipantAvatar :participant="participant" size="md" />
             <span class="min-w-0 flex-1">
               <span class="block wrap-anywhere text-highlighted">{{ participant.name }}</span>
@@ -148,7 +152,6 @@ useHead({ title: () => t('people.title') });
       v-model:open="adding"
       :title="$t('participants.addParticipant')"
       :description="$t('participants.addHelp')"
-      :ui="{ description: 'text-pretty', footer: 'pb-2' }"
     >
       <template #body>
         <ParticipantNameForm

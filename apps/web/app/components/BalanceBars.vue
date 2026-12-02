@@ -93,7 +93,7 @@ const rows = computed(() => {
             aria-hidden="true"
           >
             <span
-              class="absolute -inset-y-1 start-1/2 w-0.5 -translate-x-1/2 rounded-full bg-neutral-400 dark:bg-neutral-500"
+              class="absolute -inset-y-1 start-1/2 w-0.5 -translate-x-1/2 rounded-full bg-(--ui-border-accented)"
             />
             <span class="absolute inset-y-0" :class="row.bar.class" :style="row.bar.style" />
           </span>

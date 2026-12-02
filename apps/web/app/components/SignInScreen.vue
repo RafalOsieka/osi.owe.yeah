@@ -28,7 +28,7 @@ function anotherAccount(): void {
     <div class="flex flex-1 flex-col items-center justify-center px-2 py-8 text-center">
       <template v-if="refused">
         <span
-          class="grid size-14 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--ui-warning)_14%,var(--ui-bg))] text-warning"
+          class="grid size-14 place-items-center rounded-2xl bg-attention text-warning"
           aria-hidden="true"
         >
           <UIcon name="i-lucide-shield-alert" class="size-7" />

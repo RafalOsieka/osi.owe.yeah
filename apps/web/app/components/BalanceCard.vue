@@ -72,7 +72,7 @@ const card = computed(() => {
     </h2>
     <p
       v-if="card.amount"
-      class="mt-3 text-[2.75rem] leading-none font-semibold tracking-tight text-highlighted tabular-nums"
+      class="mt-3 text-amount leading-none font-semibold tracking-tight text-highlighted tabular-nums"
     >
       {{ card.amount }}
     </p>

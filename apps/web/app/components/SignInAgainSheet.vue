@@ -22,7 +22,6 @@ watch(rateLimited, (limited) => limited && (sheetOpen.value = true), { immediate
         ? $t('expired.sheetBodyAs', { email: account.email, count: waiting }, waiting)
         : $t('expired.sheetBody', waiting)
     "
-    :ui="{ footer: 'pb-2' }"
   >
     <template #body>
       <AttentionNote v-if="!online" icon="i-lucide-wifi-off" class="mb-3">

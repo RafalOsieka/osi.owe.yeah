@@ -69,10 +69,7 @@ useHead({ title: () => t('history.title') });
     <p v-if="expense" class="mb-3 px-1 text-toned wrap-anywhere">{{ expense.title }}</p>
     <ul v-if="rows.length > 0" class="card divide-y divide-default overflow-hidden">
       <li v-for="row in rows" :key="row.version">
-        <NuxtLink
-          :to="`${detail}/history/${row.version}`"
-          class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-elevated/60"
-        >
+        <NuxtLink :to="`${detail}/history/${row.version}`" class="card-row">
           <ParticipantAvatar v-if="row.author" :participant="row.author" size="md" />
           <UIcon v-else name="i-lucide-user-round" class="size-8 shrink-0 text-dimmed" />
           <span class="min-w-0 flex-1 leading-snug">
@@ -84,7 +81,7 @@ useHead({ title: () => t('history.title') });
                 color="neutral"
                 variant="subtle"
                 size="md"
-                class="shrink-0 text-[0.8125rem]"
+                class="shrink-0 text-caption"
               />
             </span>
             <span class="block truncate text-sm text-muted">{{ row.byline }}</span>

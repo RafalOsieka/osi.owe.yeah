@@ -1,0 +1,20 @@
+<script setup lang="ts">
+// A Trip's initial on its tile, leading a My Trips row or an Invitation, so Trips tell apart
+// at a glance. `tint` is the Trip's identity tint (`distinctAvatarColors`); without it the tile
+// is neutral (a Settled Trip). Decorative: the Trip's name is beside it.
+const { name, tint = null } = defineProps<{
+  name: string;
+  /** Classes of the tile's background and initial. */
+  tint?: string | null;
+}>();
+</script>
+
+<template>
+  <span
+    class="grid size-12 shrink-0 place-items-center rounded-tile text-xl font-semibold"
+    :class="tint ?? 'bg-elevated text-muted'"
+    aria-hidden="true"
+  >
+    {{ initialOf(name) }}
+  </span>
+</template>

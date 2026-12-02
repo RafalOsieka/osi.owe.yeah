@@ -46,7 +46,7 @@ function focusKeep(event: Event): void {
     :title="title"
     :description="summary || undefined"
     :content="{ onOpenAutoFocus: focusKeep }"
-    :ui="{ description: 'truncate tabular-nums', footer: 'pb-2' }"
+    :ui="{ description: 'truncate tabular-nums' }"
   >
     <template #footer>
       <UButton

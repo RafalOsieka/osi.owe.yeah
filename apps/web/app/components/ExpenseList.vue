@@ -167,10 +167,7 @@ function dayHeading(day: string): string {
           class="relative after:absolute after:start-[4.25rem] after:end-0 after:bottom-0 after:h-px after:bg-(--ui-border) last:after:hidden"
           :class="{ 'bg-primary/8': row.expense.id === highlightId }"
         >
-          <NuxtLink
-            :to="`/trips/${trip.id}/expenses/${row.expense.id}`"
-            class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-elevated/60 active:bg-elevated"
-          >
+          <NuxtLink :to="`/trips/${trip.id}/expenses/${row.expense.id}`" class="card-row">
             <span
               v-if="row.repayment"
               class="grid size-9 shrink-0 place-items-center rounded-full bg-elevated text-muted"
@@ -190,18 +187,10 @@ function dayHeading(day: string): string {
                   :class="row.repayment ? 'text-muted' : 'text-highlighted'"
                 >
                   <!-- The header's not-synced cloud, in small. -->
-                  <span v-if="row.notSynced" class="relative shrink-0">
-                    <UIcon
-                      name="i-lucide-cloud"
-                      class="block size-4 text-muted"
-                      aria-hidden="true"
-                    />
-                    <span
-                      class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-warning"
-                      aria-hidden="true"
-                    />
+                  <template v-if="row.notSynced">
+                    <SyncMark small class="text-muted" />
                     <span class="sr-only">{{ $t('sync.notSynced') }}</span>
-                  </span>
+                  </template>
                   {{ money(row.total, row.expense.currency) }}
                 </span>
               </span>

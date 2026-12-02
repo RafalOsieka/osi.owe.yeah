@@ -23,12 +23,7 @@ async function answer(choice: () => Promise<void>): Promise<void> {
 </script>
 
 <template>
-  <UDrawer
-    :open="asked !== null"
-    :dismissible="false"
-    :title="$t('otherAccount.title')"
-    :ui="{ description: 'text-pretty', footer: 'pb-2' }"
-  >
+  <UDrawer :open="asked !== null" :dismissible="false" :title="$t('otherAccount.title')">
     <template v-if="asked" #description>
       {{
         $t(

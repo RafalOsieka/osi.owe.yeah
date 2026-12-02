@@ -15,7 +15,7 @@ const model = defineModel<T>({ required: true });
   <div
     role="group"
     :aria-label="label"
-    class="inline-flex min-h-11 rounded-full bg-elevated p-1 dark:ring dark:ring-neutral-700/60"
+    class="inline-flex min-h-11 rounded-full bg-elevated p-1 dark:ring dark:ring-muted/60"
   >
     <button
       v-for="option in options"

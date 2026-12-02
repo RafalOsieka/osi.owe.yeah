@@ -84,7 +84,7 @@ export default defineAppConfig({
       defaultVariants: { size: 'xl' },
     },
     // Sheets open from the bottom of the app's centered column, not the whole window, with
-    // rounder top corners than the cards on the page.
+    // rounder top corners than the cards on the page, and their buttons close to the bottom.
     drawer: {
       slots: {
         overlay: 'bg-stone-950/15 dark:bg-black/60',
@@ -92,6 +92,7 @@ export default defineAppConfig({
         container: 'gap-5 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]',
         title: 'text-lg',
         description: 'text-pretty',
+        footer: 'pb-2',
       },
     },
     modal: {

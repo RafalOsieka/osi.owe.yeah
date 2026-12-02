@@ -183,8 +183,7 @@ function remove(index: number): void {
 // The neutral draft tint of a pending line, so it can't pass for one on the Receipt.
 const pendingRow = 'space-y-3 border-t border-default bg-elevated/70 px-4 pt-3 pb-4';
 // A folded add form.
-const addRow =
-  'flex min-h-14 w-full cursor-pointer items-center gap-3 border-t border-default px-4 text-start font-medium text-primary transition-colors hover:bg-elevated/50';
+const addRow = 'card-row border-t border-default font-medium text-primary';
 </script>
 
 <template>
