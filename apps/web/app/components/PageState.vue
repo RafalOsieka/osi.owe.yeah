@@ -5,31 +5,38 @@
 // a final period, a muted line (`help`, or `#help` for one with markup), then the action
 // (`#default`): one solid primary `size="xl"` with its icon, and at most a `ghost` second. The
 // primary tile gets a faint ring in dark mode, so it doesn't sink into the canvas. `heading`
-// makes the title the page's `h1` where the layout shows none.
+// makes the title the page's `h1` where the layout shows none. `top` anchors the tile at one
+// offset from the top instead of centring it, so states that replace each other (signing in
+// and its refusals) keep the tile in place.
 const {
   icon,
   title,
   help = null,
   tone = 'primary',
   heading = 'p',
+  top = false,
 } = defineProps<{
   icon: string;
   title: string;
   help?: string | null;
   tone?: 'primary' | 'neutral' | 'warning';
   heading?: 'h1' | 'p';
+  top?: boolean;
 }>();
 
 const TONES = {
   primary: 'bg-primary/10 text-primary dark:ring-1 dark:ring-primary/25 dark:ring-inset',
-  // The card's surface and hairline: `bg-elevated` is the canvas's own shade in light mode.
-  neutral: 'bg-default text-muted ring-1 ring-default ring-inset',
+  // One step darker than the canvas, whose own shade `bg-elevated` is in light mode.
+  neutral: 'bg-accented text-toned dark:bg-elevated',
   warning: 'bg-attention text-warning',
 } as const;
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
+  <div
+    class="flex flex-1 flex-col items-center px-4 pb-10 text-center"
+    :class="top ? 'pt-[12dvh]' : 'justify-center pt-10'"
+  >
     <span
       class="grid size-20 place-items-center rounded-3xl"
       :class="TONES[tone]"

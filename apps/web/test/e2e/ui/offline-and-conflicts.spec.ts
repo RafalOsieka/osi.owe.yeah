@@ -142,8 +142,8 @@ test('a Receipt entered offline at the till, Line item by Line item, reaches a s
   await page.getByRole('button', { name: 'Save Expense' }).click();
   const row = page.getByRole('link', { name: /Lidl Rovinj/ });
   await expect(row).toContainText('not synced');
-  await expect(row).toContainText('1 item unassigned');
-  await expect(row).toContainText('Kasia paid');
+  await expect(row).toContainText('1 Line item unassigned');
+  await expect(row).toContainText('You paid');
 
   await context.setOffline(false);
   await expect(row).not.toContainText('not synced');
@@ -155,7 +155,7 @@ test('a Receipt entered offline at the till, Line item by Line item, reaches a s
   // Kasia paid 5.12, and her share is a third of the bread and three waters (0.83 + 0.87), with
   // the unassigned chocolate hers for now.
   await expect(otherRow).toContainText('you lent €2.53');
-  await expect(otherRow).toContainText('1 item unassigned');
+  await expect(otherRow).toContainText('1 Line item unassigned');
   await otherRow.click();
   const items = otherPage.getByRole('region', { name: 'Line items' }).getByRole('listitem');
   await expect(items).toHaveCount(3);

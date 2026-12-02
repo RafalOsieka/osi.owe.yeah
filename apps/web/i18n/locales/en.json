@@ -27,7 +27,7 @@
     "title": "My Trips",
     "empty": "No Trips yet",
     "welcome": "Split a Trip's Expenses among its Participants",
-    "emptyHelp": "Make a Trip, add who's coming, then add what everyone paid.",
+    "emptyHelp": "Make a Trip, add who's coming, then log what everyone paid.",
     "create": "New Trip",
     "noExpenses": "No Expenses yet",
     "settledHeading": "Settled",
@@ -45,7 +45,7 @@
     "continueWith": "Continue with {provider}",
     "noPassword": "No password needed. Your Trips follow you to every device.",
     "offline": "Signing in needs a connection. Once you're signed in, Owe Yeah works offline.",
-    "rateLimited": "Too many sign-ins from this network. Try again in a few minutes.",
+    "rateLimited": "Too many sign-ins from this network.",
     "anotherAccount": "Sign in with another email",
     "notAllowed": {
       "title": "This email can't create an Account yet",
@@ -65,7 +65,8 @@
       "title": "Work and school accounts can't sign in yet",
       "body": "Owe Yeah takes personal Microsoft accounts, such as outlook.com or hotmail.com, for now. Nothing was saved."
     },
-    "readOnly": "You can still see {trip} as {name}, read-only."
+    "readOnly": "You can still see {trip} as {name}, read-only.",
+    "rateLimitedRetry": "Try again in a few minutes."
   },
   "trip": {
     "create": {
@@ -80,7 +81,7 @@
       "removeParticipant": "Remove Participant",
       "submit": "Create Trip",
       "me": "Your name",
-      "meHelp": "Shown as \"you\" on Expenses and Balances.",
+      "meHelp": "Shown as “you” on Expenses and Balances.",
       "mePlaceholder": "e.g. Ania",
       "othersPlaceholder": "e.g. Kasia",
       "others": "Who else is coming?",
@@ -127,7 +128,7 @@
     "removeHelp": "Their name stays on older Revisions and deleted Expenses. An Expense that includes them again brings them back.",
     "onExpenses": "On no Expenses | On 1 Expense | On {count} Expenses",
     "blockedTitle": "{name} can't be removed yet",
-    "blockedHelp": "{name} is on no Expenses. | {name} is on 1 Expense. Take them off it first. | {name} is on {count} Expenses. Take them off those Expenses first."
+    "blockedHelp": "{name} is on no Expenses. | {name} is on 1 Expense. A Participant can be removed only while they're on no Expense. | {name} is on {count} Expenses. A Participant can be removed only while they're on no Expense."
   },
   "invite": {
     "action": "Invite",
@@ -274,7 +275,7 @@
     "lineItems": "Line items",
     "shares": "Shares",
     "summary": "Receipt · no items | Receipt · 1 item | Receipt · {count} items",
-    "unassignedBadge": "{count} items unassigned | {count} item unassigned | {count} items unassigned",
+    "unassignedBadge": "{count} Line items unassigned | {count} Line item unassigned | {count} Line items unassigned",
     "notAssigned": "{amount} not assigned yet",
     "nobodyYet": "nobody yet",
     "unnamed": "Line item {position}",
@@ -407,7 +408,8 @@
     "recordOne": "Record a Repayment",
     "recordWhenPaid": "After you've paid, record it here.",
     "repaymentsMade": "Repayments made {amount}",
-    "repaymentsReceived": "Repayments received {amount}"
+    "repaymentsReceived": "Repayments received {amount}",
+    "recordAnother": "Record another Repayment"
   },
   "reminder": {
     "remind": "Remind",
@@ -421,20 +423,20 @@
     "copied": "Reminder copied. Paste it into a message.",
     "copyFailed": "The Reminder couldn't be copied. Try again.",
     "unreachable": {
-      "share": "{names} can't get Notifications, so Remind shares a message for you to send.",
-      "copy": "{names} can't get Notifications, so Remind copies a message for you to send."
+      "share": "Remind lets you share a message with {names}, who can't get Notifications.",
+      "copy": "Remind lets you copy a message for {names}, who can't get Notifications."
     },
     "offline": {
-      "share": "You're offline, so Remind shares a message for you to send.",
-      "copy": "You're offline, so Remind copies a message for you to send."
+      "share": "Remind lets you share a message while you're offline.",
+      "copy": "Remind lets you copy a message while you're offline."
     }
   },
   "breakdown": {
     "title": "{name}'s Share",
-    "paid": "Paid",
+    "paid": "Paid towards Expenses",
     "repaymentsMade": "Repayments made",
     "repaymentsReceived": "Repayments received",
-    "share": "Share",
+    "share": "{name}'s Share",
     "rounded": "≈ rounded to the cent. The exact Shares add up to the total.",
     "part": {
       "expenses": "Plain Expenses",
@@ -710,7 +712,7 @@
     "turnOn": "Turn on Notifications",
     "turnOff": "Turn off Notifications",
     "failed": "Notifications couldn't be turned on. Check your connection and try again.",
-    "blockedStep1": "Find the Notification settings:",
+    "blockedStep1": "Find the notification settings:",
     "unblock": "To unblock them:",
     "inBrowser": {
       "label": "In the browser",
@@ -724,11 +726,11 @@
       "label": "Installed app on iPhone or iPad",
       "how": "Open Settings, then Notifications, then Owe Yeah."
     },
-    "blockedStep2": "Allow Notifications.",
+    "blockedStep2": "Allow notifications.",
     "blockedStep3": "Come back here and tap Check again.",
     "siteIcon": "the site settings icon",
     "checkAgain": "Check again",
-    "stillBlocked": "Still blocked. Allow Notifications in the settings, then check again.",
+    "stillBlocked": "Still blocked. Allow notifications in the settings, then check again.",
     "onThisDevice": "On this device"
   },
   "push": {
@@ -753,7 +755,7 @@
   "privacy": {
     "title": "Privacy notice",
     "updated": "Last updated on 30 November 2026.",
-    "intro": "Owe Yeah keeps track of what a group of people spends together and works out who owes whom. This notice says what personal data it processes, why, for how long, and what your rights are. This is a test environment: don't enter anything sensitive.",
+    "intro": "Owe Yeah keeps track of what a group of people spends together and works out who owes whom. This notice says what personal data it processes, why, for how long, and what your rights are.",
     "controller": {
       "title": "Who is responsible",
       "who": "The controller of your personal data is {name} ({business}), NIP {nip}.",
@@ -767,8 +769,8 @@
       "invitations": "Invitations: the Participant each one is for, the email an Admin gave it, if any, and when it was made.",
       "allowlist": "The Allowlist: the emails that may create an Account while this is a test environment, and when each was added.",
       "notifications": "If you turn Notifications on: your browser's push subscription (its address at your browser's push service and the keys that encrypt messages for it), with the Trip and the session it belongs to.",
-      "reminders": "When one Participant last sent a Reminder to another.",
-      "ip": "Your IP address, which every request to the server carries.",
+      "reminders": "Reminders: when one Participant last sent a Reminder to another.",
+      "ip": "Your IP address: every request to the server carries it.",
       "none": "There is no analytics, advertising or profiling, and no decision about you is made automatically."
     },
     "namedByOthers": {
@@ -831,7 +833,8 @@
     "changes": {
       "title": "Changes",
       "body": "If this notice changes, the new version is published here with its date."
-    }
+    },
+    "introNote": "This is a test environment: don't enter anything sensitive."
   },
   "terms": {
     "title": "Terms of service",

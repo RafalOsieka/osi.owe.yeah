@@ -8,7 +8,8 @@ import type { VNode } from 'vue';
 // and the amount trailing right; under them, in line with the names, Record Repayment, which
 // opens the Repayment form filled with it, then the `action` slot (a labelled button, e.g.
 // Remind). Record Repayment is solid only on what you pay, your own to-do, and tinted
-// otherwise. Without `recordable` (a Trip seen read-only), there is no Record Repayment. The suggestion `highlight`
+// otherwise, and small (`compact`) where the suggestions are someone else's. Without
+// `recordable` (a Trip seen read-only), there is no Record Repayment. The suggestion `highlight`
 // names (`payerId→recipientId`, as `suggestionKey` writes it), e.g. the one a tapped Reminder
 // is about, is marked and scrolled to. Bare rows: the caller puts them on a card.
 const {
@@ -19,6 +20,7 @@ const {
   you = null,
   highlight = null,
   recordable = true,
+  compact = false,
 } = defineProps<{
   suggestions: readonly SuggestedRepayment[];
   participants: readonly Participant[];
@@ -27,6 +29,7 @@ const {
   you?: string | null;
   highlight?: string | null;
   recordable?: boolean;
+  compact?: boolean;
 }>();
 defineSlots<{ action?: (props: { suggestion: SuggestedRepayment }) => VNode[] }>();
 
@@ -105,6 +108,7 @@ watch(
           v-if="recordable"
           :to="row.record"
           :variant="row.yours ? 'solid' : 'soft'"
+          :size="compact ? 'sm' : undefined"
           :label="$t('balances.record')"
           :aria-label="$t('balances.recordLabel', { what: row.text, amount: row.money })"
         />

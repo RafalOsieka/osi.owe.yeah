@@ -65,7 +65,7 @@ const newExpense = computed(() => `/trips/${trip.value.id}/expenses/new`);
         <template v-if="canInvite">
           <UButton
             icon="i-lucide-send"
-            :label="$t('invite.action')"
+            :label="$t('invite.toTrip')"
             :to="online ? `/trips/${trip.id}/invite` : undefined"
             :disabled="!online"
             :aria-describedby="online ? undefined : 'invite-offline'"

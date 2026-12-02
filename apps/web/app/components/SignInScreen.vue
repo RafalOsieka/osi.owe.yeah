@@ -37,6 +37,7 @@ function anotherAccount(): void {
       :tone="refused.refused === 'emailTaken' ? 'neutral' : 'warning'"
       :title="$t(`signIn.${refused.refused}.title`)"
       heading="h1"
+      top
     >
       <template #help>
         <i18n-t
@@ -115,18 +116,13 @@ function anotherAccount(): void {
       :title="$t('myTrips.welcome')"
       :help="$t('signIn.help')"
       heading="h1"
+      top
     >
       <div class="w-full max-w-80">
         <AttentionNote v-if="!online" icon="i-lucide-wifi-off" class="mb-5 text-start">
           {{ $t('signIn.offline') }}
         </AttentionNote>
-        <AttentionNote
-          v-else-if="refusal?.refused === 'rateLimited'"
-          icon="i-lucide-hourglass"
-          class="mb-5 text-start"
-        >
-          {{ $t('signIn.rateLimited') }}
-        </AttentionNote>
+        <RateLimitNote v-else-if="refusal?.refused === 'rateLimited'" class="mb-5 text-start" />
         <div class="space-y-2.5">
           <ProviderButton
             v-for="provider in providers"

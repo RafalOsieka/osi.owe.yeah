@@ -2,11 +2,11 @@
 import type { BrowserSubscription } from '~/sync/db';
 
 // The explanation before the browser's permission prompt (#41): what notifications tell (the
-// page's header says they are for this Trip, on this device). "Turn on" asks the browser and
+// page's header says they are for this Trip, on this device). "Turn on Notifications" asks the browser and
 // gives its subscription. Where the browser can't ask, it says why instead: blocked, with
-// neutral steps to unblock (where the setting is, labelled by platform: the browser, the
-// installed app on Android, on iPhone or iPad) and "Check again", which asks once more; iOS
-// outside the installed app; or no web push.
+// neutral steps to unblock first (where the setting is, labelled by platform: the browser, the
+// installed app on Android, on iPhone or iPad), what they tell under them, and "Check again",
+// which asks once more; iOS outside the installed app; or no web push.
 const emit = defineEmits<{ subscribed: [subscription: BrowserSubscription] }>();
 
 const { support, subscribe } = usePushNotifications();
@@ -32,15 +32,9 @@ async function turnOn(): Promise<void> {
 
 <template>
   <div class="space-y-4">
-    <p class="text-sm text-toned">{{ $t('notifications.what') }}</p>
-
-    <!-- The card's second section, under a divider as wide as the card. The page's header
-         already says they're blocked. -->
-    <section
-      v-if="support === 'denied'"
-      aria-labelledby="unblock-heading"
-      class="-mx-4 border-t border-default px-4 pt-4 text-sm"
-    >
+    <!-- Blocked, the way out comes first, right under the page's header, which already says
+         they're blocked; what they tell follows, quieter, under a divider as wide as the card. -->
+    <section v-if="support === 'denied'" aria-labelledby="unblock-heading" class="text-sm">
       <h2 id="unblock-heading" class="font-semibold text-highlighted">
         {{ $t('notifications.unblock') }}
       </h2>
@@ -49,7 +43,7 @@ async function turnOn(): Promise<void> {
           {{ $t('notifications.blockedStep1') }}
           <ul class="mt-2 space-y-3">
             <li v-for="where in places" :key="where">
-              <span class="block font-semibold text-highlighted">
+              <span class="block font-medium text-highlighted">
                 {{ $t(`notifications.${where}.label`) }}
               </span>
               <i18n-t :keypath="`notifications.${where}.how`" tag="span" scope="global">
@@ -69,8 +63,16 @@ async function turnOn(): Promise<void> {
         <li>{{ $t('notifications.blockedStep3') }}</li>
       </ol>
     </section>
+    <p
+      class="text-sm"
+      :class="
+        support === 'denied' ? '-mx-4 border-t border-default px-4 pt-4 text-muted' : 'text-toned'
+      "
+    >
+      {{ $t('notifications.what') }}
+    </p>
     <UAlert
-      v-else-if="support === 'homeScreen'"
+      v-if="support === 'homeScreen'"
       color="neutral"
       variant="subtle"
       icon="i-lucide-smartphone"

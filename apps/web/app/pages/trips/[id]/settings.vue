@@ -64,7 +64,7 @@ const chevron = 'size-5 shrink-0 text-dimmed';
         <template v-if="admin && !full">
           <NuxtLink v-if="online" :to="`/trips/${trip.id}/invite`" class="card-action">
             <UIcon name="i-lucide-send" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
+            {{ $t('invite.toTrip') }}
           </NuxtLink>
           <button
             v-else
@@ -74,7 +74,7 @@ const chevron = 'size-5 shrink-0 text-dimmed';
             aria-describedby="invite-offline"
           >
             <UIcon name="i-lucide-send" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
+            {{ $t('invite.toTrip') }}
           </button>
         </template>
       </div>

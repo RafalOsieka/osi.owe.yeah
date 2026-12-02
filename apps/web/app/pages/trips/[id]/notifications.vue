@@ -73,6 +73,7 @@ useHead({ title: () => t('notifications.title') });
           variant="subtle"
           size="lg"
           class="shrink-0 rounded-full"
+          :class="{ 'ring-default': state.color === 'neutral' }"
         />
       </div>
       <div v-if="on" class="space-y-4">

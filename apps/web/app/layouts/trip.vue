@@ -2,9 +2,9 @@
 // The Trip's tabs (Expenses · Balances · Trip): the Trip header on top with the sync status
 // (the list's mark while something isn't synced, or the server failed the last sync, as what
 // was pulled may be stale: a cloud with an amber dot; its popover, a card floating just under
-// the header with the canvas showing between them, says whether the connection or the server holds sync up), what sync has
-// to tell (`TripNotices`) above the tab, the tab bar at the bottom and an optional `#action`
-// floating just above it. Pulling a tab down syncs the Trip. While the session is expired
+// the header on a band of the canvas, says whether the connection or the server holds sync
+// up), what sync has to tell (`TripNotices`) above the tab, the tab bar at the bottom and an
+// optional `#action` floating just above it. Pulling a tab down syncs the Trip. While the session is expired
 // (#317 B-14), the sync status is an amber cloud with an alert, its popover says the device's
 // changes wait for signing in again, and a strip under the header says so too. Seen read-only
 // through an Invitation (#317 A-05), there is no sync status, a card on top of every tab says
@@ -78,9 +78,10 @@ const tabs = computed(() => {
         />
       </UButton>
     </div>
-    <!-- The sync status floats as a card just under the header, over the page; a band of the
-         canvas above it covers the gap, so no clipped text shows between the two. -->
-    <div v-if="syncOpen" class="absolute inset-x-0 top-full border-t-8 border-canvas px-4">
+    <!-- The sync status floats as a card just under the header, over the page, on a band of the
+         canvas reaching a little past it, so no clipped text or hairline behind shows at its
+         edges. -->
+    <div v-if="syncOpen" class="absolute inset-x-0 top-full bg-canvas px-4 py-2">
       <div
         id="sync-status"
         class="flex gap-3 rounded-xl border border-default bg-default px-4 py-3 shadow-float"

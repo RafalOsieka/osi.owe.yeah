@@ -156,7 +156,7 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
   await expect(sheet).toContainText('Deposits€0.83');
   await expect(sheet).toContainText('Deposit refunds−€0.33');
   await expect(sheet).toContainText('Receipt discount−€0.18');
-  await expect(sheet).toContainText('Share€2.09');
+  await expect(sheet).toContainText("Ania's Share€2.09");
   await expect(sheet).toContainText('rounded to the cent');
 
   // System back closes the sheet first, then leaves the Expense.
@@ -169,8 +169,8 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
     .getByRole('button', { name: /Kasia/ })
     .click();
   const kasia = page.getByRole('dialog', { name: "Kasia's Balance" });
-  await expect(kasia).toContainText('Paid€6.27');
-  await expect(kasia).toContainText('Share€2.09');
+  await expect(kasia).toContainText('Paid towards Expenses−€6.27');
+  await expect(kasia).toContainText("Kasia's Share€2.09");
   // Kasia is who you are.
   await expect(kasia).toContainText("You're owed€4.18");
 });
@@ -433,7 +433,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
 
   await page.getByRole('link', { name: 'Expenses' }).click();
   const repayment = page.getByRole('link', { name: /Repayment/ }).filter({ hasText: '€10.00' });
-  await expect(repayment).toContainText('Ola → Kasia');
+  await expect(repayment).toContainText('Ola → you');
   await expect(repayment).toContainText('you received €10.00');
   await repayment.click();
   await page.getByRole('link', { name: 'Edit Repayment' }).click();
@@ -613,7 +613,7 @@ test('an edit changed back closes at once, while a changed edit, a Line item not
   // A new Repayment, untouched, closes at once; with an amount, back asks.
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('link', { name: 'Balances' }).click();
-  const record = page.getByRole('link', { name: 'Record a Repayment' });
+  const record = page.getByRole('link', { name: /^Record (a|another) Repayment$/ });
   await expect(record).toBeVisible();
   const balancesUrl = page.url();
   await record.click();

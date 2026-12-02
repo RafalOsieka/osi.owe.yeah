@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // A legal page's text, set for reading: its title large (the layout keeps its own for screen
-// readers), `<doc>.updated` and `<doc>.intro`, an "On this page" card linking every section (in
-// the link colour, with an arrow down), then each section in its own card, titled by
-// `<doc>.<section>.title`, with its blocks in order: paragraphs, and lists of items, each by its
-// key under `<doc>.<section>`; a list with `lead` sets each item's lead-in apart (`LegalText`).
-// A link back to the contents closes the page. The links scroll in place rather than navigate,
-// so back still leaves the page. Used by `/privacy` and `/terms`, app routes like any other, so
-// the service worker's precache opens them offline.
+// readers), `<doc>.updated`, `<doc>.intro`, then `<doc>.introNote` in semibold if there is one,
+// an "On this page" card linking every section (in the link colour, with an arrow down), then
+// each section in its own card, titled by `<doc>.<section>.title`, with its blocks in order:
+// paragraphs, and lists of items, each by its key under `<doc>.<section>`; a list with `lead`
+// sets each item's lead-in apart (`LegalText`). A link back to the contents closes the page. The
+// links scroll in place rather than navigate, so back still leaves the page. Used by `/privacy`
+// and `/terms`, app routes like any other, so the service worker's precache opens them offline.
 type Block = { p: string } | { ul: readonly string[]; lead?: boolean };
 
 const { doc } = defineProps<{
@@ -34,6 +34,9 @@ function jump(id: string): void {
       </p>
       <p class="mt-1.5 text-sm text-muted">{{ $t(`${doc}.updated`) }}</p>
       <p class="mt-4 text-pretty text-default">{{ $t(`${doc}.intro`) }}</p>
+      <p v-if="$te(`${doc}.introNote`)" class="mt-3 font-semibold text-pretty text-highlighted">
+        {{ $t(`${doc}.introNote`) }}
+      </p>
     </header>
 
     <nav

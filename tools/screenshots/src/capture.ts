@@ -158,12 +158,12 @@ const SCREENS = {
   ],
   'a24-trip-tab': [
     'Trip tab',
-    'The Trip tab: the People card with the first faces, the counts and Invite, name and Trip currency, Recently deleted, notifications.',
+    'The Trip tab: the People card with the first faces, the counts and Invite to Trip, name and Trip currency, Recently deleted, notifications.',
     'both',
   ],
   'a30-people': [
     'People',
-    'The People page of an Admin: you with an Account, the Owner; the Participants without an Account, each with Invite; Add Participant and Invite at the bottom.',
+    'The People page of an Admin: you with an Account, the Owner; the Participants without an Account, each with Invite; Add Participant and Invite to Trip at the bottom.',
     'both',
   ],
   'a33-person': [

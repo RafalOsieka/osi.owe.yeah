@@ -116,26 +116,26 @@ useHead({ title: () => t('people.title') });
     </section>
 
     <template v-if="!readOnly" #action>
-      <div class="flex gap-2">
+      <!-- Labels first: no icons beside two actions, and where both labels don't fit on one line
+           (Polish), they stack full width. -->
+      <div class="flex flex-wrap gap-2">
         <UButton
           :variant="admin ? 'soft' : 'solid'"
           size="xl"
-          icon="i-lucide-user-plus"
           :label="$t('participants.addParticipant')"
           :disabled="full"
           :aria-describedby="full ? 'people-full' : undefined"
-          class="min-w-0 flex-1 justify-center"
+          class="flex-auto justify-center whitespace-nowrap"
           @click="adding = true"
         />
         <UButton
           v-if="admin"
           size="xl"
-          icon="i-lucide-send"
           :label="$t('invite.toTrip')"
           :to="online && !full ? `/trips/${trip.id}/invite` : undefined"
           :disabled="!online || full"
           :aria-describedby="!online ? 'people-offline' : undefined"
-          class="shrink-0 justify-center px-6"
+          class="flex-auto justify-center whitespace-nowrap"
         />
       </div>
       <p v-if="full" id="people-full" class="mt-2 text-center text-sm text-muted">

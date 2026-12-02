@@ -75,9 +75,7 @@ test('a sign-in again the server refused says why', async ({ page, context }) =>
 
   await page.goto('/trips/new#refused=emailTaken&email=alex%40example.com&provider=google');
   const main = page.getByRole('main');
-  await expect(main).toContainText(
-    'alex@example.com already signs in with Google. Sign in with Google instead.',
-  );
+  await expect(main).toContainText('alex@example.com already signs in with Google.');
   await main.getByRole('link', { name: 'Continue with Google' }).click();
 
   await expect(page.getByLabel('Trip name')).toBeVisible();

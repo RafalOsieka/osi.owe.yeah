@@ -45,7 +45,7 @@
     "continueWith": "Kontynuuj z {provider}",
     "noPassword": "Bez hasła. Twoje podróże są z tobą na każdym urządzeniu.",
     "offline": "Do wejścia potrzebne jest połączenie. Potem Owe Yeah działa też offline.",
-    "rateLimited": "Zbyt wiele prób z tej sieci. Spróbuj ponownie za kilka minut.",
+    "rateLimited": "Zbyt wiele prób z tej sieci.",
     "anotherAccount": "Wejdź z innym adresem e-mail",
     "notAllowed": {
       "title": "Z tym adresem nie można jeszcze założyć konta",
@@ -65,7 +65,8 @@
       "title": "Konta służbowe i szkolne nie mogą jeszcze wejść",
       "body": "Na razie Owe Yeah przyjmuje osobiste konta Microsoft, np. outlook.com lub hotmail.com. Nic nie zostało zapisane."
     },
-    "readOnly": "Nadal możesz zobaczyć podróż {trip} jako {name}, tylko do odczytu."
+    "readOnly": "Nadal możesz zobaczyć podróż {trip} jako {name}, tylko do odczytu.",
+    "rateLimitedRetry": "Spróbuj ponownie za kilka minut."
   },
   "trip": {
     "create": {
@@ -127,7 +128,7 @@
     "removeHelp": "Imię zostaje w starszych wersjach i usuniętych wydatkach. Wydatek, który znowu go obejmie, przywróci uczestnika.",
     "onExpenses": "Nie ma go w żadnym wydatku | Wydatki z tym uczestnikiem: 1 | Wydatki z tym uczestnikiem: {count}",
     "blockedTitle": "Jeszcze nie można usunąć uczestnika {name}",
-    "blockedHelp": "Uczestnik {name} nie jest w żadnym wydatku. | Uczestnik {name} jest w 1 wydatku. Najpierw usuń go z niego. | Uczestnik {name} jest w {count} wydatkach. Najpierw usuń go z tych wydatków. | Uczestnik {name} jest w {count} wydatkach. Najpierw usuń go z tych wydatków."
+    "blockedHelp": "Uczestnik {name} nie jest w żadnym wydatku. | Uczestnik {name} jest w 1 wydatku. Uczestnika można usunąć tylko wtedy, gdy nie jest w żadnym wydatku. | Uczestnik {name} jest w {count} wydatkach. Uczestnika można usunąć tylko wtedy, gdy nie jest w żadnym wydatku. | Uczestnik {name} jest w {count} wydatkach. Uczestnika można usunąć tylko wtedy, gdy nie jest w żadnym wydatku."
   },
   "invite": {
     "action": "Zaproś",
@@ -274,7 +275,7 @@
     "lineItems": "Pozycje",
     "shares": "Udziały",
     "summary": "Paragon · pozycje: {count}",
-    "unassignedBadge": "nieprzypisane pozycje: {count}",
+    "unassignedBadge": "{count} nieprzypisanych pozycji | {count} nieprzypisana pozycja | {count} nieprzypisane pozycje | {count} nieprzypisanych pozycji",
     "notAssigned": "{amount} jeszcze nieprzypisane",
     "nobodyYet": "jeszcze nikt",
     "unnamed": "Pozycja {position}",
@@ -407,7 +408,8 @@
     "recordOne": "Zapisz spłatę",
     "recordWhenPaid": "Gdy już zapłacisz, zapisz to tutaj.",
     "repaymentsMade": "Przekazane spłaty {amount}",
-    "repaymentsReceived": "Otrzymane spłaty {amount}"
+    "repaymentsReceived": "Otrzymane spłaty {amount}",
+    "recordAnother": "Zapisz inną spłatę"
   },
   "reminder": {
     "remind": "Przypomnij",
@@ -421,20 +423,20 @@
     "copied": "Skopiowano przypomnienie. Wklej je do wiadomości.",
     "copyFailed": "Nie udało się skopiować przypomnienia. Spróbuj ponownie.",
     "unreachable": {
-      "share": "Bez powiadomień: {names}. Przypomnij udostępni wiadomość, którą wyślesz.",
-      "copy": "Bez powiadomień: {names}. Przypomnij skopiuje wiadomość, którą wyślesz."
+      "share": "Przypomnij udostępni wiadomość, którą wyślesz. Bez powiadomień: {names}.",
+      "copy": "Przypomnij skopiuje wiadomość, którą wyślesz. Bez powiadomień: {names}."
     },
     "offline": {
-      "share": "Jesteś offline, więc Przypomnij udostępni wiadomość, którą wyślesz.",
-      "copy": "Jesteś offline, więc Przypomnij skopiuje wiadomość, którą wyślesz."
+      "share": "Przypomnij udostępni wiadomość, którą wyślesz, bo jesteś offline.",
+      "copy": "Przypomnij skopiuje wiadomość, którą wyślesz, bo jesteś offline."
     }
   },
   "breakdown": {
     "title": "Udział: {name}",
-    "paid": "Zapłacone",
+    "paid": "Zapłacone za wydatki",
     "repaymentsMade": "Przekazane spłaty",
     "repaymentsReceived": "Otrzymane spłaty",
-    "share": "Udział",
+    "share": "Udział: {name}",
     "rounded": "≈ po zaokrągleniu. Dokładne udziały sumują się do całości.",
     "part": {
       "expenses": "Zwykłe wydatki",
@@ -753,7 +755,7 @@
   "privacy": {
     "title": "Polityka prywatności",
     "updated": "Ostatnia aktualizacja: 30 listopada 2026 r.",
-    "intro": "Owe Yeah zapisuje, ile kilka osób wydaje wspólnie, i wylicza, kto komu ile oddaje. Tu opisujemy, jakie dane osobowe przetwarza, po co, jak długo i jakie masz prawa. To środowisko testowe: nie wpisuj niczego wrażliwego.",
+    "intro": "Owe Yeah zapisuje, ile kilka osób wydaje wspólnie, i wylicza, kto komu ile oddaje. Tu opisujemy, jakie dane osobowe przetwarza, po co, jak długo i jakie masz prawa.",
     "controller": {
       "title": "Kto odpowiada za dane",
       "who": "Administratorem Twoich danych osobowych jest {name} ({business}), NIP {nip}.",
@@ -767,8 +769,8 @@
       "invitations": "Zaproszenia: uczestnika, dla którego jest każde z nich, adres e-mail, który podał w nim administrator, jeśli go podał, oraz to, kiedy zostało utworzone.",
       "allowlist": "Listę dopuszczonych: adresy e-mail, z którymi można założyć konto, dopóki to jest środowisko testowe, oraz to, kiedy każdy z nich został dodany.",
       "notifications": "Jeśli włączysz powiadomienia: subskrypcję powiadomień Twojej przeglądarki (jej adres w usłudze powiadomień przeglądarki i klucze, którymi szyfrowane są wiadomości dla niej) wraz z podróżą i sesją, do których należy.",
-      "reminders": "Kiedy jeden uczestnik ostatnio wysłał przypomnienie drugiemu.",
-      "ip": "Twój adres IP, który niesie każde zapytanie do serwera.",
+      "reminders": "Przypomnienia: kiedy jeden uczestnik ostatnio wysłał przypomnienie drugiemu.",
+      "ip": "Twój adres IP: niesie go każde zapytanie do serwera.",
       "none": "Nie ma analityki, reklam ani profilowania, a żadna decyzja w Twojej sprawie nie zapada automatycznie."
     },
     "namedByOthers": {
@@ -831,7 +833,8 @@
     "changes": {
       "title": "Zmiany",
       "body": "Jeśli ta polityka się zmieni, nowa wersja pojawi się tutaj razem z datą."
-    }
+    },
+    "introNote": "To środowisko testowe: nie wpisuj niczego wrażliwego."
   },
   "terms": {
     "title": "Regulamin",

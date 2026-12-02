@@ -14,8 +14,9 @@ import { z } from 'zod';
 // The Balances tab: your balance, with your own Suggested Repayments ("To settle") on its
 // card, then everyone's balance as diverging bars, headed by what the Trip spent, the other
 // Suggested Repayments (all of them while it isn't known who you are), and a quiet Record a
-// Repayment for one nobody suggested. "To settle" says first when to record what you pay, and
-// for what you're owed, under the rows, how Remind reaches whom it can't notify. Once the Trip
+// Repayment (another, once suggestions show) for one nobody suggested. Under "To settle"'s
+// actions, a help line says when to record what you pay, or, for what you're owed, how Remind
+// reaches whom it can't notify. Once the Trip
 // is Settled, "All settled" replaces the balance and the suggestions, with what you paid and
 // your share when you have one, and everyone's row keeps only the name and the zero. Balances
 // are worked out exactly and rounded with the largest remainder method, as settling up uses
@@ -120,11 +121,12 @@ const reminderNote = computed(() => {
   return t(`reminder.unreachable.${how}`, { names });
 });
 
-// The line opening "To settle", when to record what you pay; Record beside money coming in
-// needs no cue (`reminderNote` closes it instead).
+// The help line under "To settle"'s actions, in line with the names: when to record what you
+// pay, or, for money coming in, how Remind reaches whom it can't notify.
 const settleNote = computed(() => {
+  if (readOnly.value) return null;
   const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === you.value?.id);
-  return readOnly.value || creditor ? null : t('balances.recordWhenPaid');
+  return creditor ? reminderNote.value : t('balances.recordWhenPaid');
 });
 </script>
 
@@ -155,7 +157,6 @@ const settleNote = computed(() => {
             <h2 id="to-settle-heading" class="px-4 text-sm font-medium text-muted">
               {{ $t('balances.toSettle') }}
             </h2>
-            <p v-if="settleNote" class="px-4 pt-1 pb-1 text-sm text-muted">{{ settleNote }}</p>
             <SuggestedRepaymentList
               :suggestions="suggestions.own"
               :participants="trip.participants"
@@ -174,11 +175,9 @@ const settleNote = computed(() => {
                 />
               </template>
             </SuggestedRepaymentList>
-            <p
-              v-if="remindable.size > 0 && reminderNote"
-              class="-mt-1 px-4 pb-3 text-sm text-balance text-muted"
-            >
-              {{ reminderNote }}
+            <!-- In line with the names: past the avatar (`size-8`) and its gap. -->
+            <p v-if="settleNote" class="-mt-1 ps-15 pe-4 pb-3 text-sm text-balance text-muted">
+              {{ settleNote }}
             </p>
           </section>
         </template>
@@ -219,6 +218,7 @@ const settleNote = computed(() => {
         :you="you?.id"
         :highlight="highlight"
         :recordable="!readOnly"
+        compact
       />
     </section>
 
@@ -228,7 +228,11 @@ const settleNote = computed(() => {
       <UButton
         :to="`/trips/${trip.id}/repayments/new`"
         icon="i-lucide-plus"
-        :label="$t('balances.recordOne')"
+        :label="
+          !settled && suggestions.own.length + suggestions.others.length > 0
+            ? $t('balances.recordAnother')
+            : $t('balances.recordOne')
+        "
         color="neutral"
         variant="soft"
         class="bg-default ring-1 ring-default ring-inset"

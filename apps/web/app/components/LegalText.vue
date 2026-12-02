@@ -76,7 +76,9 @@ const message = computed(() => {
   return { lead: partsOf(text.slice(0, end + 1)), rest: partsOf(text.slice(end + 1)) };
 });
 
-const code = 'rounded-md bg-elevated px-1 py-0.5 font-mono text-sm text-highlighted';
+// Regular weight even in a bold lead-in; the punctuation after it sits right against it (an
+// element, so no space comes between them).
+const code = 'rounded-md bg-elevated px-1 py-0.5 font-mono text-sm font-normal text-highlighted';
 </script>
 
 <template>
@@ -86,7 +88,7 @@ const code = 'rounded-md bg-elevated px-1 py-0.5 font-mono text-sm text-highligh
         <LegalLink v-if="part.kind === 'placeholder'" :name="part.name" />
         <span v-else-if="part.kind === 'code'" class="whitespace-nowrap">
           <code :class="code">{{ part.text }}</code>
-          {{ part.after }}
+          <span>{{ part.after }}</span>
         </span>
         <span v-else-if="part.kind === 'whole'" class="whitespace-nowrap">{{ part.text }}</span>
         <template v-else>{{ part.text }}</template>
@@ -96,7 +98,7 @@ const code = 'rounded-md bg-elevated px-1 py-0.5 font-mono text-sm text-highligh
       <LegalLink v-if="part.kind === 'placeholder'" :name="part.name" />
       <span v-else-if="part.kind === 'code'" class="whitespace-nowrap">
         <code :class="code">{{ part.text }}</code>
-        {{ part.after }}
+        <span>{{ part.after }}</span>
       </span>
       <span v-else-if="part.kind === 'whole'" class="whitespace-nowrap">{{ part.text }}</span>
       <template v-else>{{ part.text }}</template>

@@ -52,7 +52,7 @@ function submit(): void {
     <UFormField
       name="name"
       :label="label"
-      :ui="labelHidden ? { label: 'sr-only' } : undefined"
+      :ui="labelHidden ? { label: 'sr-only', container: 'mt-0' } : undefined"
       class="grow"
     >
       <UInput

@@ -90,7 +90,7 @@ test('an Admin invites someone new, who joins as them by signing in with its ema
 }) => {
   const address = await tripFor(page, 'Hel 2026', ['Alex', 'Ania']);
   await page.goto(`${address}/settings`);
-  await page.getByRole('link', { name: 'Invite' }).click();
+  await page.getByRole('link', { name: 'Invite to Trip' }).click();
 
   await page.getByLabel('Their name in this Trip').fill('Bartek');
   await expect(page.getByRole('main')).toContainText(
@@ -405,7 +405,7 @@ test('someone who is not an Admin sees no Invitations, no Invite on the People p
   const address = await tripFor(page, 'Rewa 2026', ['Alex', 'Kasia', 'Ola']);
   // An Admin's empty Expenses tab offers Invite.
   await page.goto(address);
-  await expect(page.getByRole('main').getByRole('link', { name: 'Invite' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Invite to Trip' })).toBeVisible();
   await page.goto(`${address}/people`);
   const kasiasPage = await page
     .getByRole('region', { name: 'Without an Account' })

@@ -4,7 +4,8 @@
 // as the money fields it sits beside. Each option is a toggle button (`aria-pressed`), named by
 // its label, with an optional icon before it, in a group named by `label`. On the canvas
 // (`onCanvas`, Appearance on Your Account) the track is the card surface with its hairline, so
-// it is the one frame, and the chosen option sits on `bg-elevated`.
+// it is the one frame, and the chosen option sits on `bg-elevated` with a hairline, in semibold,
+// so the choice reads outdoors too.
 const {
   options,
   label,
@@ -35,7 +36,7 @@ const model = defineModel<T>({ required: true });
       class="flex flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-primary aria-pressed:text-highlighted"
       :class="
         onCanvas
-          ? 'aria-pressed:bg-elevated'
+          ? 'aria-pressed:bg-elevated aria-pressed:font-semibold aria-pressed:ring-1 aria-pressed:ring-default'
           : 'aria-pressed:bg-default aria-pressed:shadow-sm dark:aria-pressed:bg-accented'
       "
       @click="model = option.value"

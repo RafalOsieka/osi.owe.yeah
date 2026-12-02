@@ -22,7 +22,7 @@ import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 // glyph on a Receipt, and a cloud with an amber dot, as in the header, on a row not synced yet.
 // The second line says who paid ("you" when it was you) and for how many, after a short amber
 // flag (a Conflict, a Provisional rate or none yet); Line items not fully assigned yet get a
-// third, amber line of their own ("1 item unassigned"), so the payer stays in sight, and the
+// third, amber line of their own ("1 Line item unassigned"), so the payer stays in sight, and the
 // avatar stays by the first two. The Expense `highlightId` names, e.g. the one a tapped
 // notification was about, is scrolled to and marked.
 const {

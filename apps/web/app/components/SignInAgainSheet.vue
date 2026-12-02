@@ -27,9 +27,7 @@ watch(rateLimited, (limited) => limited && (sheetOpen.value = true), { immediate
       <AttentionNote v-if="!online" icon="i-lucide-wifi-off" class="mb-3">
         {{ $t('signIn.offline') }}
       </AttentionNote>
-      <AttentionNote v-else-if="rateLimited" icon="i-lucide-hourglass" class="mb-3">
-        {{ $t('signIn.rateLimited') }}
-      </AttentionNote>
+      <RateLimitNote v-else-if="rateLimited" class="mb-3" />
       <div class="space-y-2.5">
         <ProviderButton
           v-for="provider in providers"

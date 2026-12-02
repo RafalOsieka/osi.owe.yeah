@@ -201,7 +201,7 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
         <div
           class="mt-1 flex justify-between gap-3 border-t border-default pt-2.5 pb-1.5 font-semibold text-highlighted"
         >
-          <dt>{{ $t('breakdown.share') }}</dt>
+          <dt>{{ $t('breakdown.share', { name: participant.name }) }}</dt>
           <dd class="shrink-0">{{ sheet.share }}</dd>
         </div>
         <template v-if="sheet.outcome">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Removing someone without an Account from the Trip. While they are on any Expenses
 // (`referencing`), removing is refused: "Tomek can't be removed yet", how many Expenses they are
-// on and what to do, ending with Done. On none, it says so and what removing means, with the
+// on and the rule, ending with Done. On none, it says so and what removing means, with the
 // red confirm (`remove`).
 const { name, referencing } = defineProps<{ name: string; referencing: number }>();
 const open = defineModel<boolean>('open', { required: true });

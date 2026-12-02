@@ -98,7 +98,7 @@ test("a Trip's address, an old Trip link's too, opens it for its Account, and te
   const header = page.getByRole('banner');
   await expect(header).toContainText('You are Kasia · EUR');
   await header.getByRole('button', { name: 'Back to My Trips' }).click();
-  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText('Kasia is owed');
+  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText("You're owed");
 
   // Signed in with another Account, the address shows nothing of the Trip.
   const ewas = await signedInAs(browser, {
@@ -244,7 +244,9 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
 
   // No device of Ania's can be notified: the list says so once, and Remind shares a message
   // with the Trip's address.
-  await expect(toSettle).toContainText("Ania can't get Notifications, so Remind shares a message");
+  await expect(toSettle).toContainText(
+    "Remind lets you share a message with Ania, who can't get Notifications.",
+  );
   await row.getByRole('button', { name: 'Remind Ania with a message you share' }).click();
   const shared = await page.evaluate(() => window.shared?.text);
   expect(shared).toBe(
