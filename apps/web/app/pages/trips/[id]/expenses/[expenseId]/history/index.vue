@@ -6,7 +6,8 @@ import { findExpense } from '~/sync/local-trip';
 // what it did, for an edit what it changed, and the total after it, with what it was
 // before when the change moved it; the version the
 // Expense is at is marked Current. Read-only; each Revision opens (chevron) as the whole old
-// Expense, where it can be restored (except in a Trip seen read-only). Needs a connection.
+// Expense, where it can be restored (except in a Trip seen read-only). Needs a connection: a
+// spinner shows while it loads, and a failed load offers Try again.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, everyone } = useOpenTrip();
@@ -17,7 +18,7 @@ const expenseId = String(route.params.expenseId);
 const detail = computed(() => `/trips/${trip.value.id}/expenses/${expenseId}`);
 const expense = computed(() => findExpense(trip.value, expenseId));
 
-const { data, status } = useRevisions(expenseId);
+const { data, status, refresh } = useRevisions(expenseId);
 
 // The Revision the Expense is at, unless this device has changed it since.
 const currentVersion = computed(() => {
@@ -104,6 +105,14 @@ useHead({ title: () => t('history.title') });
       icon="i-lucide-cloud-off"
       variant="naked"
       :title="$t('history.offline')"
+      :actions="[
+        {
+          label: $t('form.tryAgain'),
+          color: 'neutral',
+          variant: 'outline',
+          onClick: () => refresh(),
+        },
+      ]"
     />
     <UEmpty
       v-else-if="status === 'success'"
@@ -111,5 +120,12 @@ useHead({ title: () => t('history.title') });
       variant="naked"
       :title="$t('history.empty')"
     />
+    <div v-else class="flex justify-center py-16">
+      <UIcon
+        name="i-lucide-loader-circle"
+        class="size-6 animate-spin text-muted"
+        :aria-label="$t('history.loading')"
+      />
+    </div>
   </NuxtLayout>
 </template>

@@ -43,7 +43,6 @@ watch(rateLimited, (limited) => limited && (sheetOpen.value = true), { immediate
       <UButton
         color="neutral"
         variant="ghost"
-        size="xl"
         block
         :label="$t('expired.notNow')"
         @click="sheetOpen = false"

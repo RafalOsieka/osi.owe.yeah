@@ -131,7 +131,7 @@ useHead({ title: () => t('invitation.title') });
       icon="i-lucide-cloud-off"
       :title="$t('invitation.loadFailed')"
       :actions="[
-        { label: $t('invitation.tryAgain'), color: 'neutral', variant: 'outline', onClick: load },
+        { label: $t('form.tryAgain'), color: 'neutral', variant: 'outline', onClick: load },
       ]"
     />
     <template v-else-if="shown.is === 'invitation' && you">

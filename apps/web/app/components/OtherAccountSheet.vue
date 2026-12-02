@@ -47,7 +47,6 @@ async function answer(choice: () => Promise<void>): Promise<void> {
         variant="ghost"
         color="neutral"
         block
-        size="xl"
         :label="$t('form.cancel')"
         :disabled="answering"
         @click="answer(keepPreviousAccount)"

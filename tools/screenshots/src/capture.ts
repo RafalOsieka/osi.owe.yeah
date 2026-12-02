@@ -1,8 +1,8 @@
 // The app's screenshot set for design reviews (the council skill's design branch): seeds three
 // Trips through the sync API of a running app, then walks every page and its options at phone
 // size (390 px, 2x), light and dark, into `<outDir>/{light,dark}-<id>.png`, with
-// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 68
-// screens walked, 47 captured (12 of them in dark too), in three review groups: a (signing in,
+// `<outDir>/screens.json` saying what each screen shows and in which themes (`SCREENS`). 69
+// screens walked, 48 captured (13 of them in dark too), in three review groups: a (signing in,
 // the app, the Trip tabs and Trip settings), b (an Expense's detail, its History and
 // Conflict) and c (the Expense, Receipt and Repayment forms).
 //

@@ -60,9 +60,8 @@ function focusKeep(event: Event): void {
       <UButton
         id="discard-keep"
         color="neutral"
-        variant="outline"
+        variant="ghost"
         block
-        size="xl"
         icon="i-lucide-pencil"
         :label="$t('discard.keep')"
         @click="open = false"

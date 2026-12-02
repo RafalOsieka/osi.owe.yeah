@@ -88,7 +88,6 @@ watch(rateLimited, (limited) => limited && (joining.value = true), { immediate: 
       <UButton
         color="neutral"
         variant="ghost"
-        size="xl"
         block
         :label="$t('readOnly.notNow')"
         @click="joining = false"
