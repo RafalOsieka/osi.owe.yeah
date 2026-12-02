@@ -7,6 +7,16 @@ export default defineAppConfig({
       warning: 'amber',
       neutral: 'stone',
     },
+    // The theme's own sizes (`main.css` `@theme`), so the class merging of Nuxt UI's components
+    // keeps them: unknown, `text-caption` would pass for a colour and lose to `text-highlighted`.
+    // A new `--text-*`, `--radius-*` or `--shadow-*` token is added here too.
+    tv: {
+      twMergeConfig: {
+        extend: {
+          theme: { text: ['caption', 'micro', 'amount'], radius: ['tile'], shadow: ['float'] },
+        },
+      },
+    },
     // One corner scale: pill buttons, 12px fields, 18px cards (`card` in `main.css`), and
     // touch-sized fields everywhere; a page can still ask for a smaller one. Buttons from md up
     // are touch-sized too: 40, 44 and 48 px, and the default is 44.
