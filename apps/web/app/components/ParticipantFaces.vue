@@ -9,7 +9,7 @@ const {
   participants,
   max,
   size = 'xs',
-  colors = undefined,
+  colors,
 } = defineProps<{
   participants: readonly Participant[];
   /** How many faces to show before "+N". */
@@ -17,6 +17,12 @@ const {
   size?: 'xs' | 'sm';
   colors?: Map<string, AvatarColor>;
 }>();
+
+// How much each face overlaps the one before, and the "+N" bubble, per size.
+const SIZES = {
+  xs: { overlap: '-ms-1', more: 'h-6 min-w-6 px-1 text-micro' },
+  sm: { overlap: '-ms-1.5', more: 'size-8 text-xs' },
+} as const;
 
 const faces = computed(() => participants.slice(0, max));
 const more = computed(() => Math.max(0, participants.length - max));
@@ -31,12 +37,12 @@ const more = computed(() => Math.max(0, participants.length - max));
       :color="colors?.get(person.id)"
       :size="size"
       class="ring-2 ring-(--ui-bg)"
-      :class="{ '-ms-1': index > 0 && size === 'xs', '-ms-1.5': index > 0 && size === 'sm' }"
+      :class="{ [SIZES[size].overlap]: index > 0 }"
     />
     <span
       v-if="more > 0"
       class="grid place-items-center rounded-full bg-elevated font-semibold text-toned ring-2 ring-(--ui-bg)"
-      :class="size === 'xs' ? '-ms-1 h-6 min-w-6 px-1 text-micro' : '-ms-1.5 size-8 text-xs'"
+      :class="[SIZES[size].overlap, SIZES[size].more]"
     >
       +{{ more }}
     </span>

@@ -216,7 +216,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
   >
     <button
       type="button"
-      class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3.5 text-start leading-snug transition-colors hover:bg-elevated/50"
+      class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3.5 text-start leading-snug transition-colors hover:bg-elevated/60 active:bg-elevated"
       :class="{ 'bg-elevated/60': open }"
       :aria-expanded="open"
       :aria-controls="editorId"

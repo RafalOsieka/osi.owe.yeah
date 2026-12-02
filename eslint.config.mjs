@@ -14,6 +14,9 @@ const COLOUR_UTILITY =
   '^(?:.*:)?!?(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|outline|shadow|inset-shadow|divide|fill|stroke|from|via|to|decoration|accent|caret|placeholder)';
 const COLOUR_MESSAGE =
   'A colour outside the theme: use a token (docs/agents/ui-guidelines.md, Styles).';
+// Tailwind's palette and Nuxt UI's colour names, whose numbered shades are hardcoded colours.
+const PALETTE =
+  'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|primary|secondary|success|info|warning|error';
 const COLOUR_RULE = 'better-tailwindcss/no-restricted-classes';
 
 // `eslint-comments/no-restricted-disable` sees only script comments; this reports the template's
@@ -139,12 +142,17 @@ export default withNuxt()
         {
           restrict: [
             {
-              pattern: `${COLOUR_UTILITY}-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|primary|secondary|success|info|warning|error)-\\d{2,3}(?:/\\d+)?$`,
+              pattern: `${COLOUR_UTILITY}-(?:${PALETTE})-\\d{2,3}(?:/\\d+)?$`,
               message: COLOUR_MESSAGE,
             },
             { pattern: `${COLOUR_UTILITY}-(?:black|white)(?:/\\d+)?$`, message: COLOUR_MESSAGE },
             {
               pattern: `${COLOUR_UTILITY}-\\[[^\\]]*(?:#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|oklch\\(|color-mix\\()`,
+              message: COLOUR_MESSAGE,
+            },
+            // A shade through its variable: `bg-(--color-red-500)`, `bg-[var(--ui-color-neutral-400)]`.
+            {
+              pattern: `${COLOUR_UTILITY}-[[(][^\\])]*--(?:ui-)?color-(?:${PALETTE})-\\d`,
               message: COLOUR_MESSAGE,
             },
           ],

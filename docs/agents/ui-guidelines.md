@@ -51,11 +51,11 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 
 ## How to choose
 
-- Rows: a `card-row` link with a chevron (`size-5 shrink-0 text-dimmed`) opens a page; a `card-row` button acts. No other height or hover.
+- Rows: a `card-row` link with a chevron (`size-5 shrink-0 text-dimmed`) opens a page; a `card-row` button acts. A new row takes no other height or hover; the rows with a shape of their own (a Balance with its bar, a Receipt's Line item, the Trip tab's Invite under the People card) stay as they are.
 - Buttons:
   - Main action: solid primary `block size="xl"` in `#action`; a list's add button floats as in `pages/index.vue` (`shadow-float`).
   - Secondary: `variant="soft"` (Edit, Restore). Icon buttons and Cancel: `neutral` `ghost`, Cancel `block` at the default size. Retry: `neutral` `outline`. Done in a sheet: `neutral` `soft` `xl`.
-  - Size: the default (44 px), or `xl` for main actions and a sheet's action.
+  - Size: the default (touch-sized), or `xl` for main actions and a sheet's action.
   - Red: only a sheet's confirm (`error` solid `xl`; a lesser destructive choice under it `error` `soft`). The row that opens the sheet is a plain row; only the confirm is red.
 - A disabled action (offline, a limit) stays visible and says why: `aria-describedby` on a muted line under it (Invite in `pages/trips/[id]/settings.vue`), or an `AttentionNote` above a disabled Save (`components/ExpenseForm.vue`).
 
@@ -66,10 +66,10 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 - Meaning:
   - `primary` (deep green): the main action, links and selection. `success`: what is in your favour (you are owed, you lent).
   - `error` (red): what you owe, a field's or the server's refusal, and a destructive confirm; your Share is neutral.
-  - `warning` (amber): only "needs attention": `AttentionNote`, `bg-attention` for an amber surface, `text-warning` for a flag, the dot of `SyncMark`.
+  - `warning` (amber): what needs attention or is held up: `AttentionNote`, `bg-attention` for an amber surface, `text-warning` for a flag or a Line item's problem, a `warning` badge (a Conflict, blocked Notifications), the dot of `SyncMark`, the test environment's banner.
   - No other hues but the Participants' identity tints in `utils/avatar.ts`.
-- Colours come only from these tokens: no palette shade (`bg-stone-200`), black, white, hex value or `color-mix` in a class. ESLint (`better-tailwindcss/no-restricted-classes`) fails them and any disable comment for it; only `utils/avatar.ts`, `components/QrCode.vue` and `components/ProviderButton.vue` are exempt.
-- Sizes come from the Tailwind scale and the theme's own: `text-caption` (13 px chips and labels), `text-micro`, `text-amount` (the one large amount), `rounded-tile`, `shadow-float`. In new code an arbitrary value (`text-[...]`) is only for layout (safe areas, `calc` heights, grid tracks); a few one-offs remain in old code.
+- Colours come only from these tokens, or a theme variable such as `ring-(--ui-bg)`: no palette shade (`bg-stone-200`, `bg-(--color-red-500)`), black, white, hex value or `color-mix` in a class. ESLint (`better-tailwindcss/no-restricted-classes`) fails them and any disable comment for it; only `utils/avatar.ts`, `components/QrCode.vue` and `components/ProviderButton.vue` are exempt.
+- Sizes come from the Tailwind scale and the theme's own: `text-caption` (the chips after a name, the tab labels), `text-micro`, `text-amount` (the one large amount), `rounded-tile`, `shadow-float`. In new code an arbitrary value (`text-[...]`) is only for layout (safe areas, `calc` heights, grid tracks); a few one-offs remain in old code.
 - Don't repeat what `app.config.ts` sets: button corners, the disabled look, field heights, sheet description and footer.
 - Numbers that line up use `tabular-nums`. Icons are Lucide (`i-lucide-*`) only.
 
@@ -80,7 +80,7 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 - Long form: `components/ExpenseForm.vue`, only for the `useDiscardConfirm` wiring and the refusal above the submit.
 - List: `pages/trips/[id]/expenses/[expenseId]/history/index.vue` (one card of `card-row`s, with loading, failed and empty states). Grouped: `components/ExpenseList.vue`, a card and a `section-heading` per day; departs: inset dividers instead of `divide-y`.
 - Detail: `pages/trips/[id]/expenses/[expenseId]/index.vue`. Edit in `#actions`, a footer card with related pages, Delete last.
-- Sheet: `ConfirmSheet` to ask before one action; anything more is a `*Sheet.vue` with `defineModel<boolean>('open')`, a `UDrawer` with `title` and `description`, buttons in `#footer`. The owner of `open` calls `useCloseOnBack(open)`. Models: the sheets in `pages/trips/[id]/people/[participantId].vue`, and `components/SignOutSheet.vue` with `pages/account.vue`.
+- Sheet: `ConfirmSheet` to ask before one action; anything more is a `*Sheet.vue` with `defineModel<boolean>('open')`, a `UDrawer` with `title` and `description`, buttons in `#footer`. The owner of `open` calls `useCloseOnBack(open)`. Models: `components/InvitationEmailSheet.vue` (a form) and `components/LeaveTripSheet.vue` (steps), opened from `pages/trips/[id]/people/[participantId].vue`.
 - Delete: a plain row opens a `ConfirmSheet destructive` naming what goes (Revoke Invitation in `pages/trips/[id]/people/[participantId].vue`). An Expense's Delete, a red row with Undo in a toast and no confirm, is the exception: Recently deleted keeps it.
 - Loading: local data renders its empty or welcome state only once `useLiveQuery` has a value (`pages/index.vue`); server data shows a centred `i-lucide-loader-circle` `animate-spin` with an `aria-label` (`history/index.vue`); an action in progress is `:loading` on its button.
 - Empty: `UEmpty` with an icon and a title (`pages/trips/[id]/deleted.vue`); first use: `WelcomeState`, the main action first and at most a `ghost` second (`pages/trips/[id]/index.vue`). No filters or search exist yet; ask before adding one.

@@ -94,7 +94,7 @@ useHead({ title: () => t('history.title') });
           </span>
           <UIcon
             name="i-lucide-chevron-right"
-            class="-me-1 size-4 shrink-0 text-dimmed"
+            class="size-5 shrink-0 text-dimmed"
             aria-hidden="true"
           />
         </NuxtLink>
