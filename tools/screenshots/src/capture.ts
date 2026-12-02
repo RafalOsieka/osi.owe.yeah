@@ -773,10 +773,15 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
 
   /** How a phone is driven: to a page, captured, and offline. */
   function walk(context: BrowserContext, page: Page) {
-    // The Nuxt devtools overlay isn't part of the app, and it takes clicks.
+    // The Nuxt devtools overlay and the Vite DevTools dock (with its "Unauthorized" toast) aren't
+    // part of the app, and they take clicks.
     const hideDevtools = () =>
       page.evaluate(() =>
-        document.querySelectorAll('[id^="nuxt-devtools"]').forEach((element) => element.remove()),
+        document
+          .querySelectorAll(
+            '[id^="nuxt-devtools"], devframes-dock-embedded, devframes-dock-standalone',
+          )
+          .forEach((element) => element.remove()),
       );
     const go = async (url: string) => {
       await page.goto(url);
