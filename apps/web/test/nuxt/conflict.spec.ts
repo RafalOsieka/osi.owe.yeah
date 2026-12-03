@@ -115,7 +115,7 @@ describe('a Conflict with your own change from another device', () => {
     expect(here).toContain("The other device's change stays in History.");
     expect(here).toContain("Keep this device's change");
     expect(there).toContain("Other device's change");
-    expect(there).toContain("This device's change is dropped for good.");
+    expect(there).toContain("This device's change is dropped for good. It won't be in History.");
     expect(there).toContain("Keep the other device's change");
     expect(page.text()).not.toContain('Kasia');
   });
@@ -127,5 +127,6 @@ describe('a Conflict with your own change from another device', () => {
     });
 
     expect(page.text()).toContain('You changed this Expense on another device too.');
+    expect(page.text()).toContain("Below is this device's change, not synced yet.");
   });
 });

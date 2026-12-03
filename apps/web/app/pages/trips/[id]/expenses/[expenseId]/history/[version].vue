@@ -63,12 +63,13 @@ const now = computed(() => {
   // The amount moves the payer's part and the shares with it, as marked below; said last, so
   // the sentence ends on what that moves.
   const others = fields.filter((field) => field !== 'amount');
-  return t('history.differsFromNow', {
+  const differs = t('history.differsFromNow', {
     fields: new Intl.ListFormat(locale.value).format([
       ...others.map((field) => t(`history.differsIn.${field}`)),
       ...(fields.includes('amount') ? [t('history.amountAndShares')] : []),
     ]),
   });
+  return `${differs} ${t('history.highlighted')}`;
 });
 
 const canRestore = computed(

@@ -623,7 +623,7 @@ async function seedTrips(request: APIRequestContext) {
             discount: { kind: 'percent', basisPoints: 2500 },
             split: units({ Ania: 1, Kasia: 1, Tomek: 1 }),
           },
-          { name: 'Bottle return', unitPrice: -195, quantity: 1, split: even() },
+          { name: 'Deposit voucher', unitPrice: -195, quantity: 1, split: even() },
         ],
       },
       // Tomek left cash for his part of the bill.

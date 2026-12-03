@@ -70,8 +70,11 @@ const other = computed(() => {
 // The one marker for what differs, a neutral highlight, as the Conflict screen uses it: on the
 // header's title and total as on the rows.
 const MARK = 'rounded-sm bg-accented box-decoration-clone px-1.5';
+// The hero's total is large, so its mark takes a wider pad.
+const HERO_TOTAL_MARK = 'rounded-sm bg-accented box-decoration-clone px-3';
 const marked = (...fields: ExpenseField[]) =>
   fields.some((field) => other.value?.fields.includes(field)) ? MARK : '';
+const totalMarked = () => (marked('amount', 'currency') ? HERO_TOTAL_MARK : '');
 // A payer's part or a share marked where the other version has a different one.
 const markedAmount = (amount: Rational, theirs: Rational | undefined) =>
   other.value && (!theirs || compare(amount, theirs) !== 0) ? MARK : '';
@@ -293,9 +296,10 @@ function openBreakdown(participantId: string): void {
         <span :class="marked('title')">{{ expense.title }}</span>
       </p>
       <p
-        class="mt-1 text-amount leading-none font-semibold tracking-tight text-highlighted tabular-nums"
+        class="text-amount leading-none font-semibold tracking-tight text-highlighted tabular-nums"
+        :class="totalMarked() ? 'mt-2' : 'mt-1'"
       >
-        <span :class="marked('amount', 'currency')">{{ money(details.total) }}</span>
+        <span :class="totalMarked()">{{ money(details.total) }}</span>
       </p>
       <p
         v-if="other && marked('amount', 'currency')"
@@ -436,7 +440,7 @@ function openBreakdown(participantId: string): void {
             <dd class="shrink-0">{{ money(details.refunds) }}</dd>
           </div>
           <div
-            class="mt-1 flex justify-between gap-3 border-t border-default pt-2 pb-1 font-semibold text-highlighted"
+            class="mt-1 flex justify-between gap-3 border-t border-default pt-2 dark:border-accented pb-1 font-semibold text-highlighted"
           >
             <dt>{{ $t('receipt.total') }}</dt>
             <dd class="shrink-0">{{ money(details.total) }}</dd>

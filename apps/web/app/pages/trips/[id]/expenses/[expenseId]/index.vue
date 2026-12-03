@@ -71,11 +71,14 @@ const conflict = computed(() => {
   const author = whoMadeIt(unsynced.current.edited?.by, you.value, everyone.value);
   switch (author.is) {
     case 'you':
-      return { title: t('sync.conflictByYou') };
+      return { title: t('sync.conflictByYou'), shown: t('sync.conflictShownYou') };
     case 'named':
-      return { title: t('sync.conflictBy', { name: author.participant.name }) };
+      return {
+        title: t('sync.conflictBy', { name: author.participant.name }),
+        shown: t('sync.conflictShown'),
+      };
     case 'nobody':
-      return { title: t('sync.conflictBySomeone') };
+      return { title: t('sync.conflictBySomeone'), shown: t('sync.conflictShown') };
   }
 });
 
@@ -145,7 +148,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
     <template v-if="expense">
       <AttentionNote v-if="conflict" icon="i-lucide-triangle-alert" class="mb-4">
         <p class="font-medium">{{ conflict.title }}</p>
-        <p class="mt-0.5 text-toned">{{ $t('sync.conflictShown') }}</p>
+        <p class="mt-0.5 text-toned">{{ conflict.shown }}</p>
         <template #action>
           <UButton block :label="$t('sync.choose')" :to="`${page}/conflict`" />
         </template>

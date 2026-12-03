@@ -39,7 +39,7 @@ const conflict = computed(() => {
     words,
     // When the other version was made, by the server's clock.
     theirsWhen: at
-      ? t('conflict.changedWhen', {
+      ? t(author.is === 'you' ? 'conflict.changedElsewhereWhen' : 'conflict.changedWhen', {
           when: formatTimeAgo(at, new Date(), locale.value, t('history.justNow')),
         })
       : undefined,
@@ -66,7 +66,7 @@ useHead({ title: () => t('conflict.title') });
   <NuxtLayout name="form" :title="$t('conflict.title')" :parent="detail">
     <template v-if="conflict">
       <p class="mb-4 px-4 text-toned">{{ conflict.words('help') }}</p>
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-4">
         <ExpenseVersion
           :heading="conflict.words('mine')"
           :subtitle="$t('conflict.mineWhen')"

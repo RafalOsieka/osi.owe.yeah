@@ -343,8 +343,9 @@
     "unitsUnassigned": "{unassigned} of {quantity} units unassigned",
     "subtotal": "Subtotal",
     "depositRefunds": "Deposit refunds",
-    "includesUnassigned": "including {amount} unassigned",
+    "includesUnassigned": "{amount} unassigned",
     "percentOff": "{percent} off ({amount})",
+    "percentOffLine": "{amount} off ({percent})",
     "unitsUnassignedTotal": "{count} units unassigned | {count} unit unassigned | {count} units unassigned",
     "amountUnassigned": "{amount} unassigned",
     "countedAs": "in {name}'s Share",
@@ -454,7 +455,7 @@
     "owes": "{name} owes",
     "isOwed": "{name} is owed",
     "isEven": "{name} is even",
-    "roundedParts": "Parts are rounded to the cent, so they may not add up to the Share exactly.",
+    "roundedParts": "Parts are rounded to the cent, so they may not add up exactly.",
     "provisional": "≈ Provisional rate: some of these amounts are converted at a rate that isn't final yet. They update by themselves once it is.",
     "unassignedRule": "Unassigned value counts towards the Main payer's Share until it's assigned.",
     "unassignedRuleYours": "Unassigned value counts towards your Share, as the Main payer, until it's assigned.",
@@ -530,7 +531,8 @@
     },
     "pullToRefresh": "Pull to sync",
     "releaseToRefresh": "Release to sync",
-    "conflictShown": "Below is your change, not synced yet."
+    "conflictShown": "Below is your change, not synced yet.",
+    "conflictShownYou": "Below is this device's change, not synced yet."
   },
   "expired": {
     "strip": "Not syncing | Not syncing · 1 change waits | Not syncing · {count} changes wait",
@@ -578,31 +580,31 @@
     "title": "Conflict",
     "by": {
       "named": {
-        "help": "You and {name} changed this Expense before it synced. Pick whose change to keep; what differs is highlighted.",
+        "help": "You and {name} changed this Expense before it synced. Choose whose change to keep; what differs is highlighted.",
         "mine": "Your change",
         "theirs": "{name}'s change",
         "keepMine": "Keep your change",
         "keepTheirs": "Keep {name}'s change",
         "keepMineHelp": "{name}'s change stays in History.",
-        "keepTheirsHelp": "Your change is dropped for good."
+        "keepTheirsHelp": "Your change is dropped for good. It won't be in History."
       },
       "nobody": {
-        "help": "You and someone else changed this Expense before it synced. Pick whose change to keep; what differs is highlighted.",
+        "help": "You and someone else changed this Expense before it synced. Choose whose change to keep; what differs is highlighted.",
         "mine": "Your change",
         "theirs": "Their change",
         "keepMine": "Keep your change",
         "keepTheirs": "Keep their change",
         "keepMineHelp": "Their change stays in History.",
-        "keepTheirsHelp": "Your change is dropped for good."
+        "keepTheirsHelp": "Your change is dropped for good. It won't be in History."
       },
       "you": {
-        "help": "You changed this Expense on two devices before it synced. Pick which change to keep; what differs is highlighted.",
+        "help": "You changed this Expense on two devices before it synced. Choose which change to keep; what differs is highlighted.",
         "mine": "This device's change",
         "theirs": "Other device's change",
         "keepMine": "Keep this device's change",
         "keepTheirs": "Keep the other device's change",
         "keepMineHelp": "The other device's change stays in History.",
-        "keepTheirsHelp": "This device's change is dropped for good."
+        "keepTheirsHelp": "This device's change is dropped for good. It won't be in History."
       }
     },
     "paidBy": "Paid by {name}",
@@ -612,6 +614,7 @@
     "deleted": "Deleted",
     "alsoDiffers": "Also differs: {fields}",
     "changedWhen": "Changed {when}",
+    "changedElsewhereWhen": "Changed on the other device · {when}",
     "forAll": "For all {count}",
     "mineWhen": "Changed on this device, not synced yet"
   },
@@ -693,6 +696,7 @@
     "restoreHelp": "Restoring adds it as a new Revision. The current one stays in History.",
     "earlierRevision": "Earlier Revision",
     "currentRevision": "Current Revision",
+    "highlighted": "What differs is highlighted.",
     "sameAsNow": "Same as the Expense now.",
     "nowAmount": "now {amount}",
     "amountAndShares": "the amount, which moves the Main payer's part and the Shares"

@@ -180,8 +180,8 @@ export function useLineItemName() {
 /**
  * A discount as the Receipt reads it, on its form as on its detail page: "25% off (−€1.49)",
  * or "−€1.00" for an amount, as a summary row's value; `asLine` says it as a Line item's fact,
- * one shape for both kinds: that it includes what is off ("Includes €1.00 off", "Includes 25%
- * off (−€1.49)").
+ * one shape for both kinds, leading with the money: that it includes what is off ("Includes
+ * €1.00 off", "Includes €1.49 off (25%)").
  */
 export function useDiscountText() {
   const { t, locale } = useI18n();
@@ -197,7 +197,11 @@ export function useDiscountText() {
       style: 'percent',
       maximumFractionDigits: 2,
     }).format(discount.basisPoints / 10_000);
-    const text = t('receipt.percentOff', { percent, amount });
-    return asLine ? t('receipt.discountIncluded', { discount: text }) : text;
+    if (!asLine) return t('receipt.percentOff', { percent, amount });
+    const what = t('receipt.percentOffLine', {
+      percent,
+      amount: formatMoney(off, currency, locale.value),
+    });
+    return t('receipt.discountIncluded', { discount: what });
   };
 }

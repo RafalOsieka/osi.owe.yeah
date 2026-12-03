@@ -74,9 +74,11 @@ useHead({ title: () => t('history.title') });
           <ParticipantAvatar v-if="row.author" :participant="row.author" size="md" />
           <UIcon v-else name="i-lucide-user-round" class="size-8 shrink-0 text-dimmed" />
           <span class="min-w-0 flex-1 leading-snug">
-            <!-- The title never cuts short: Current moves under it when both don't fit. -->
-            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="font-medium text-highlighted">{{ row.title }}</span>
+            <!-- The title, then the byline with Current after it; nothing cuts short: Current
+            moves under the byline when both don't fit. -->
+            <span class="block font-medium text-highlighted">{{ row.title }}</span>
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              <span>{{ row.byline }}</span>
               <UBadge
                 v-if="row.current"
                 :label="$t('history.current')"
@@ -86,7 +88,6 @@ useHead({ title: () => t('history.title') });
                 class="shrink-0 text-caption text-toned ring ring-default ring-inset"
               />
             </span>
-            <span class="block truncate text-sm text-muted">{{ row.byline }}</span>
           </span>
           <span class="shrink-0 text-end leading-snug tabular-nums">
             <span class="block font-medium text-highlighted">{{ row.total }}</span>

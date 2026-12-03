@@ -343,8 +343,9 @@
     "unitsUnassigned": "Nieprzypisane sztuki: {unassigned} z {quantity}",
     "subtotal": "Suma pozycji",
     "depositRefunds": "Zwroty kaucji",
-    "includesUnassigned": "w tym {amount} nieprzypisane",
+    "includesUnassigned": "{amount} nieprzypisane",
     "percentOff": "rabat {percent} ({amount})",
+    "percentOffLine": "rabat {amount} ({percent})",
     "unitsUnassignedTotal": "nieprzypisane sztuki: {count} | nieprzypisana sztuka: {count} | nieprzypisane sztuki: {count}",
     "amountUnassigned": "{amount} nieprzypisane",
     "countedAs": "w udziale: {name}",
@@ -454,7 +455,7 @@
     "owes": "{name}: do oddania",
     "isOwed": "{name}: do odebrania",
     "isEven": "{name}: na zero",
-    "roundedParts": "Części są zaokrąglone do grosza, więc ich suma może się nieco różnić od udziału.",
+    "roundedParts": "Części są zaokrąglone do grosza, więc ich suma może się nieco różnić.",
     "provisional": "≈ Kurs wstępny: część tych kwot przeliczono po kursie, który nie jest jeszcze ostateczny. Zaktualizują się same, gdy będzie znany.",
     "unassignedRule": "Nieprzypisana wartość liczy się do udziału głównego płatnika, dopóki nie zostanie przypisana.",
     "unassignedRuleYours": "Nieprzypisana wartość liczy się do twojego udziału jako głównego płatnika, dopóki nie zostanie przypisana.",
@@ -530,7 +531,8 @@
     },
     "pullToRefresh": "Pociągnij, aby zsynchronizować",
     "releaseToRefresh": "Puść, aby zsynchronizować",
-    "conflictShown": "Poniżej twoja zmiana, jeszcze niezsynchronizowana."
+    "conflictShown": "Poniżej twoja zmiana, jeszcze niezsynchronizowana.",
+    "conflictShownYou": "Poniżej zmiana z tego urządzenia, jeszcze niezsynchronizowana."
   },
   "expired": {
     "strip": "Brak synchronizacji | Brak synchronizacji · czekające zmiany: 1 | Brak synchronizacji · czekające zmiany: {count}",
@@ -584,7 +586,7 @@
         "keepMine": "Zachowaj swoją zmianę",
         "keepTheirs": "Zachowaj zmianę: {name}",
         "keepMineHelp": "Zmiana ({name}) zostanie w historii.",
-        "keepTheirsHelp": "Twoja zmiana przepadnie na dobre."
+        "keepTheirsHelp": "Twoja zmiana przepadnie na dobre. Nie będzie w historii."
       },
       "nobody": {
         "help": "Ty i ktoś inny zmieniliście ten wydatek przed synchronizacją. Wybierz, którą zmianę zachować; różnice są podświetlone.",
@@ -593,7 +595,7 @@
         "keepMine": "Zachowaj swoją zmianę",
         "keepTheirs": "Zachowaj drugą zmianę",
         "keepMineHelp": "Druga zmiana zostanie w historii.",
-        "keepTheirsHelp": "Twoja zmiana przepadnie na dobre."
+        "keepTheirsHelp": "Twoja zmiana przepadnie na dobre. Nie będzie w historii."
       },
       "you": {
         "help": "Ten wydatek został zmieniony na dwóch twoich urządzeniach przed synchronizacją. Wybierz, którą zmianę zachować; różnice są podświetlone.",
@@ -602,7 +604,7 @@
         "keepMine": "Zachowaj zmianę z tego urządzenia",
         "keepTheirs": "Zachowaj zmianę z innego urządzenia",
         "keepMineHelp": "Zmiana z innego urządzenia zostanie w historii.",
-        "keepTheirsHelp": "Zmiana z tego urządzenia przepadnie na dobre."
+        "keepTheirsHelp": "Zmiana z tego urządzenia przepadnie na dobre. Nie będzie w historii."
       }
     },
     "paidBy": "Kto zapłacił: {name}",
@@ -612,6 +614,7 @@
     "deleted": "Usunięty",
     "alsoDiffers": "Różni się też: {fields}",
     "changedWhen": "Zmiana: {when}",
+    "changedElsewhereWhen": "Zmiana na innym urządzeniu: {when}",
     "forAll": "Za wszystkich ({count})",
     "mineWhen": "Zmiana na tym urządzeniu, jeszcze niezsynchronizowana"
   },
@@ -693,6 +696,7 @@
     "restoreHelp": "Przywrócenie zapisze ją jako nową wersję. Obecna zostanie w historii.",
     "earlierRevision": "Wcześniejsza wersja",
     "currentRevision": "Aktualna wersja",
+    "highlighted": "Różnice są podświetlone.",
     "sameAsNow": "Tak samo jak teraz.",
     "nowAmount": "teraz {amount}",
     "amountAndShares": "kwota, a z nią część głównego płatnika i udziały"

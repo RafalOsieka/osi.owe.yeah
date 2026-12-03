@@ -92,7 +92,7 @@ Components not listed belong to a feature (`ExpenseList`, `BalanceCard`, the Exp
 - Long form: `components/ExpenseForm.vue`, only for the `useDiscardConfirm` wiring and the refusal above the submit.
 - List: `pages/trips/[id]/expenses/[expenseId]/history/index.vue` (one card of `card-row`s, with loading, failed and empty states). Grouped: `components/ExpenseList.vue`, a card and a `section-heading` per day; departs: inset dividers instead of `divide-y`.
 - Detail: `pages/trips/[id]/expenses/[expenseId]/index.vue`. Edit in `#actions`, a footer card with related pages, Delete last.
-- What differs between two versions of an Expense (an earlier Revision against now, the two sides of a Conflict) has one marker: the neutral highlight on the value, `rounded-sm bg-accented box-decoration-clone px-1.5`, the hero's title and total included; the hero's total says what it is now under it (`components/ExpenseDetails.vue`, `components/ExpenseVersion.vue`).
+- What differs between two versions of an Expense (an earlier Revision against now, the two sides of a Conflict) has one marker: the neutral highlight on the value, `rounded-sm bg-accented box-decoration-clone px-1.5`, the hero's title included; the hero's total takes a wider pad (`px-3`) and `mt-2` under the title; it says what it is now under it (`components/ExpenseDetails.vue`, `components/ExpenseVersion.vue`).
 - A Receipt's summary and a Share's breakdown (`ShareBreakdownSheet`) list their parts in one order: the goods, the Receipt discount, the Deposits, the Deposit refunds.
 - Sheet: `ConfirmSheet` to ask before one action; anything more is a `*Sheet.vue` with `defineModel<boolean>('open')`, a `UDrawer` with `title` and `description`, buttons in `#footer`. The owner of `open` calls `useCloseOnBack(open)`. Models: `components/InvitationEmailSheet.vue` (a form) and `components/LeaveTripSheet.vue` (steps), opened from `pages/trips/[id]/people/[participantId].vue`.
 - Delete: a plain row opens a `ConfirmSheet destructive` naming what goes (Revoke Invitation in `pages/trips/[id]/people/[participantId].vue`). An Expense's Delete, a red row with Undo in a toast and no confirm, is the exception: Recently deleted keeps it.
@@ -120,6 +120,7 @@ Not to copy:
 - A Notice leads with a sentence of its own saying what happened ("Bartek wasn't removed."), then why.
 - Every amount carries its currency through `formatMoney` (true minus, "≈" when not exact or at a Provisional rate). Sums add up on screen; a breakdown rounded to the cent says so once.
 - "You": `YouBadge` after your own name, "you" in copy instead of the name; Balances read from your side ("Kasia → you"). A sheet about you says so in its title, "Your Share", "Your Balance", with no `YouBadge` there.
+- A choice that loses a change says it won't be in History ("Your change is dropped for good. It won't be in History.").
 - A Conflict whose other change is yours too, made on another device, names the devices ("This device's change", "Other device's change"), never you by name.
 - Icon-only buttons get an `aria-label` through `$t`.
 
