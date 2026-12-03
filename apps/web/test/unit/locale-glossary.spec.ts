@@ -13,8 +13,11 @@ interface Catalog {
 
 const glossary = readFileSync(new URL('../../../../GLOSSARY.md', import.meta.url), 'utf8');
 
+// A term's field, e.g. `_Polish_: Podróż`: everything after its label up to the next field's
+// label or the end of the term's line.
 function glossaryLines(label: string): string[] {
-  return [...glossary.matchAll(new RegExp(`^${label}: (.+)$`, 'gm'))].map(([, list]) => list ?? '');
+  const field = new RegExp(`(?<=^|\\s)${label}: (.+?)(?=\\s_[^_]+_:|$)`, 'gm');
+  return [...glossary.matchAll(field)].map(([, list]) => list ?? '');
 }
 
 // Every canonical Polish name, e.g. "Zwrot kaucji", and the Split mode names in parentheses.
