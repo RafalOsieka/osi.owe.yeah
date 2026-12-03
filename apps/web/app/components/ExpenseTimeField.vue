@@ -2,14 +2,17 @@
 // When an Expense happened, as the forms take it: one chip with the local date, time and zone
 // city until tapped, then a `datetime-local` field (its icon on the left, as the zone's) with
 // the zone picker under it, listing each zone by its city and UTC offset, and Done to fold it
-// back into the chip. The native picker button stays where the browser puts it, unseen. Times follow the
-// device's 12- or 24-hour clock, as the field does. Sits inside a `UForm`, as its `local` field.
-// A Trip rule the time breaks (`error`) unfolds the field and shows under it, with no Done.
+// back into the chip. The native picker button stays where the browser puts it, unseen. Under
+// the open fields, the chip's own wording ("Today, 1:09 PM · Warsaw time"), as the native field's
+// date alone can be read two ways. Times follow the device's 12- or 24-hour clock, as the field
+// does. Sits inside a `UForm`, as its `local` field. A Trip rule the time breaks (`error`)
+// unfolds the field and shows under it, with no Done.
 const local = defineModel<string>('local', { required: true });
 const zone = defineModel<string>('zone', { required: true });
-const { error = '' } = defineProps<{ error?: string }>();
+// No empty-string default: `UFormField` would cast `''` to `true` and outline the fields in red.
+const { error = undefined } = defineProps<{ error?: string }>();
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
 
 const open = ref(false);
 watch(
@@ -51,6 +54,9 @@ const time = computed(() => {
   });
   return `${day.charAt(0).toLocaleUpperCase(locale.value)}${day.slice(1)}, ${clock.format(at)}`;
 });
+const settled = computed(() =>
+  t('expense.timeInZone', { time: time.value, zone: zoneName(zone.value) }),
+);
 </script>
 
 <template>
@@ -59,7 +65,8 @@ const time = computed(() => {
     name="local"
     :label="$t('expense.when')"
     :error="error"
-    :ui="{ hint: 'flex' }"
+    :help="settled"
+    :ui="{ label: 'text-highlighted', hint: 'flex' }"
   >
     <template v-if="!error" #hint>
       <UButton variant="link" :label="$t('form.done')" class="-my-3 -me-4" @click="open = false" />
@@ -69,7 +76,10 @@ const time = computed(() => {
       type="datetime-local"
       icon="i-lucide-calendar-clock"
       class="w-full dark:scheme-dark"
-      :ui="{ base: '[&::-webkit-calendar-picker-indicator]:opacity-0' }"
+      :ui="{
+        base: '[&::-webkit-calendar-picker-indicator]:opacity-0',
+        leadingIcon: 'size-5 text-muted',
+      }"
     />
     <USelectMenu
       v-model="zone"
@@ -81,7 +91,7 @@ const time = computed(() => {
       icon="i-lucide-globe"
       class="mt-2 w-full"
       :content="{ align: 'start' }"
-      :ui="{ content: 'min-w-72' }"
+      :ui="{ content: 'min-w-72', leadingIcon: 'size-5 text-muted' }"
     />
   </UFormField>
   <div v-else>
@@ -96,7 +106,7 @@ const time = computed(() => {
       <UIcon name="i-lucide-calendar-clock" class="size-4 shrink-0 text-muted" />
       <span class="sr-only">{{ $t('expense.when') }}:</span>
       <span class="min-w-0 truncate">
-        {{ $t('expense.timeInZone', { time, zone: zoneName(zone) }) }}
+        {{ settled }}
       </span>
       <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-dimmed" />
     </button>

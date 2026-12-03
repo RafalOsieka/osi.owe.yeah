@@ -4,6 +4,7 @@ import {
   conversionRate,
   deviceTimeZone,
   multiply,
+  negate,
   rational,
   type Rational,
   type SplitExpense,
@@ -29,18 +30,20 @@ import {
 // Income has none) and "Itemise as a Receipt", which grows the one Line item into the Till list
 // on the same page: the amount becomes the computed Receipt total, each Line item has its own
 // split, Line discount and Deposit, and Deposit refunds come off it. The Till list closes with
-// the Receipt's sums as the detail page shows them: Subtotal (the goods after their Line
-// discounts), Deposit refunds, the Receipt discount (typed there, its one place), Deposits (to
-// check against the paper Receipt) and the Receipt total. Under the total on top, what is not
-// assigned yet, headed as on the detail page (in units where it can be, and whose it is for
-// now: the Main payer's), then each line it is on, with a link to it. The total may go negative. A line typed
-// into the Till list's add form but not added greys out Save, saying why, until it is added or
-// discarded. Under "Paid by", any Expense but Income takes Contributions from others; the Main
-// payer covers the rest, so a price edit changes only their part, and someone with a
-// Contribution can't be picked as Main payer. The Expense has its own currency, any in
-// circulation: a new one starts in the currency of the Expense saved last on this device, or
-// else the Trip currency. Every amount is entered in it, and under the amount shows what the
-// total comes to in the Trip currency, at a Manual rate if one is typed (`ExpenseCurrency`).
+// the Receipt's sums in the detail page's order, a column that adds up: Subtotal (the goods
+// after their Line discounts), the Receipt discount (typed there, its one place, with what it
+// takes off in the column), Deposits (to check against the paper Receipt), Deposit refunds and
+// the Receipt total. Under the total on top, what is not assigned yet, headed as on the detail
+// page (in units where it can be, and whose it is for now: the Main payer's), then each line it
+// is on, with a link to it. The total may go negative. A line typed into the Till list's add
+// form but not added greys out Save, saying why (naming it when it has a name), until it is
+// added or discarded. Under "Paid by" ("Main payer" once there are any), any Expense but Income
+// takes Contributions from others; the Main payer covers the rest, so a price edit changes only
+// their part, and someone with a Contribution can't be picked as Main payer. The Expense has its
+// own currency, any in circulation: a new one starts in the currency of the Expense saved last
+// on this device, or else the Trip currency. Every amount is entered in it, and under the amount
+// shows what the total comes to in the Trip currency, at a Manual rate if one is typed
+// (`ExpenseCurrency`).
 // What is typed is read as an Expense draft (`readDraft`): a Trip rule the Expense would break
 // shows at its field while the form is filled in. Saving keeps the Expense's full new state on
 // the device, to sync later, and returns to `parent`'s screen, or wherever the form was opened
@@ -56,7 +59,6 @@ const { trip, you, lastCurrency, saveExpense } = useOpenTrip();
 const { t, locale } = useI18n();
 const back = useBack();
 const { draftReason, formErrors, problemAt } = useDraftReasons();
-const discountText = useDiscountText();
 const unassignedHeadline = useUnassignedHeadline();
 const lineItemName = useLineItemName();
 
@@ -138,9 +140,16 @@ function pickPayer(participantId: string): void {
   Object.assign(state, picked);
 }
 
-// The Till list's open line, and whether its add form holds a line not on the Receipt yet.
+// The Till list's open line, and whether its add form holds a line not on the Receipt yet, and
+// the name typed for it; why Save is off then names it when it can.
 const openLine = ref<string | null>(null);
 const pendingLine = ref(false);
+const pendingName = ref('');
+const pendingRefused = computed(() =>
+  pendingName.value
+    ? t('receipt.pendingRefusedNamed', { name: pendingName.value })
+    : t('receipt.pendingRefused'),
+);
 
 // The amount typed so far becomes the Receipt's first Line item.
 function itemiseReceipt(): void {
@@ -212,7 +221,7 @@ useHead({ title: () => texts.value.heading });
 function validate(): FormError[] {
   const errors = formErrors(reading.value.reasons, state);
   return pendingLine.value
-    ? [...errors, { name: 'lineItems', message: t('receipt.pendingRefused') }]
+    ? [...errors, { name: 'lineItems', message: pendingRefused.value }]
     : errors;
 }
 
@@ -316,6 +325,7 @@ async function submit(): Promise<void> {
           v-model="state.lineItems"
           v-model:open-key="openLine"
           v-model:pending="pendingLine"
+          v-model:pending-name="pendingName"
           :participants="trip.participants"
           :currency="state.currency"
           :unassigned-after="unassignedAfter"
@@ -326,27 +336,12 @@ async function submit(): Promise<void> {
               <dt class="text-muted">{{ $t('receipt.subtotal') }}</dt>
               <dd>{{ money(reading.receipt.subtotal) }}</dd>
             </dl>
-            <dl
-              v-if="reading.receipt.depositRefunds.numerator !== 0n"
-              class="flex justify-between gap-3 text-sm"
-            >
-              <dt class="text-muted">{{ $t('receipt.depositRefunds') }}</dt>
-              <dd>{{ money(reading.receipt.depositRefunds) }}</dd>
-            </dl>
             <DiscountField
               v-model="state.discount"
               :label="$t('receipt.receiptDiscount')"
               :currency="state.currency"
               :error="discountError"
-              :help="
-                reading.receipt.discount?.kind === 'percent'
-                  ? discountText(
-                      reading.receipt.discount,
-                      reading.receipt.discountOff,
-                      state.currency,
-                    )
-                  : undefined
-              "
+              :effect="reading.receipt.discount ? money(negate(reading.receipt.discountOff)) : null"
             />
             <dl
               v-if="reading.receipt.deposits.numerator !== 0n"
@@ -354,6 +349,13 @@ async function submit(): Promise<void> {
             >
               <dt class="text-muted">{{ $t('receipt.deposits') }}</dt>
               <dd>{{ money(reading.receipt.deposits) }}</dd>
+            </dl>
+            <dl
+              v-if="reading.receipt.depositRefunds.numerator !== 0n"
+              class="flex justify-between gap-3 text-sm"
+            >
+              <dt class="text-muted">{{ $t('receipt.depositRefunds') }}</dt>
+              <dd>{{ money(reading.receipt.depositRefunds) }}</dd>
             </dl>
             <dl
               class="flex justify-between gap-3 border-t border-default pt-3 font-semibold text-highlighted"
@@ -383,7 +385,13 @@ async function submit(): Promise<void> {
             <ParticipantPicker
               :model-value="state.mainPayerId"
               :participants="trip.participants"
-              :label="state.received ? $t('expense.receivedBy') : $t('expense.paidBy')"
+              :label="
+                state.received
+                  ? $t('expense.receivedBy')
+                  : state.contributions.length > 0
+                    ? $t('contribution.mainPayer')
+                    : $t('expense.paidBy')
+              "
               name="mainPayerId"
               @update:model-value="pickPayer"
             />
@@ -454,6 +462,7 @@ async function submit(): Promise<void> {
               : $t('expense.moneyReceivedHelp')
           "
           class="px-4 py-3.5"
+          :ui="{ root: 'opacity-100' }"
         />
         <button
           v-if="!state.lineItems && !state.received"
@@ -461,7 +470,11 @@ async function submit(): Promise<void> {
           class="card-row font-medium text-primary"
           @click="itemiseReceipt"
         >
-          <UIcon name="i-lucide-list-plus" class="size-5 shrink-0" />
+          <span
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 dark:ring-1 dark:ring-primary/25 dark:ring-inset"
+          >
+            <UIcon name="i-lucide-list-plus" class="size-4" />
+          </span>
           {{ $t('receipt.itemise') }}
         </button>
       </div>
@@ -477,7 +490,7 @@ async function submit(): Promise<void> {
 
     <template #action>
       <AttentionNote v-if="pendingLine" role="status" class="mb-3">
-        {{ $t('receipt.pendingRefused') }}
+        {{ pendingRefused }}
       </AttentionNote>
       <UAlert
         v-if="refusals.length > 0"

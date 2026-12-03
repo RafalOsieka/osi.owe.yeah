@@ -87,12 +87,12 @@ export function useSplitText() {
 /**
  * What of a Line item is not assigned yet, as the Receipt's form and detail page say it on the
  * line: the units for a Units split ("1 of 4 units unassigned"), the amount otherwise; `null`
- * once all of it is. With `withValue`, the units are followed by what they come to, and
- * `after`, when given, by what the line's unassigned value comes to after the Receipt
- * discount, so the lines add up to the Main payer's share ("1 of 4 units unassigned · ≈ €1.12
- * (≈ €1.06 after the Receipt discount)"), as the form says it. With `afterOnly`, as the detail
- * page says it, `after` replaces the value instead, one figure that is what the Main payer's
- * share holds ("1 of 4 units unassigned · ≈ €1.06").
+ * once all of it is. With `withValue`, the units are followed by what they come to ("1 of 4
+ * units unassigned · ≈ €1.12"), or, given `after`, by the one figure the Main payer's share
+ * holds, what the line's unassigned value comes to after the Receipt discount, so the lines add
+ * up: "1 of 4 units unassigned · ≈ €1.06 after the Receipt discount" as the form says it, the
+ * bare figure with `afterOnly`, as the detail page says it. An amount, not in units, says `after`
+ * beside its own ("€10.00 not assigned yet (€9.00 after the Receipt discount)").
  */
 export function useUnassignedText() {
   const { t, locale } = useI18n();
@@ -109,7 +109,7 @@ export function useUnassignedText() {
   ): string | null => {
     if (shares.unassigned.numerator === 0n) return null;
     const money = (amount: Rational) => formatMoney(amount, currency, locale.value);
-    // The value said, and what it comes to after the Receipt discount when said beside it.
+    // The value said, and what it comes to after the Receipt discount when said with its words.
     const value = money(afterOnly && after ? after : shares.unassigned);
     const discounted =
       !afterOnly && after && t('receipt.afterReceiptDiscount', { amount: money(after) });
@@ -122,7 +122,7 @@ export function useUnassignedText() {
       quantity: item.quantity,
     });
     if (!withValue) return text;
-    return `${text} · ${discounted ? `${value} (${discounted})` : value}`;
+    return `${text} · ${discounted || value}`;
   };
 }
 

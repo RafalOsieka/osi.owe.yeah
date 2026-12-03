@@ -43,7 +43,8 @@ test('a Line discount follows the Units and a Receipt discount is shared by what
     .getByRole('button', { name: '%' })
     .click();
   await expect(total).toHaveText('€8.10');
-  await expect(page.getByRole('main')).toContainText('10% off (−€0.90)');
+  // What the discount takes off stands in the summary's column, so the column adds up.
+  await expect(page.getByRole('main')).toContainText(/Receipt discount\s*−€0\.90/);
   await page.getByRole('button', { name: 'Save Expense' }).click();
   const row = page.getByRole('link', { name: /Konoba/ });
   await expect(row).not.toContainText('not synced');
@@ -78,6 +79,7 @@ test('a Deposit is never discounted, and a Deposit refund comes off the Receipt 
   await adding.getByLabel('New Line item unit price').fill('0,53');
   await adding.getByLabel('New Line item quantity').fill('10');
   await adding.getByLabel('New Line item name').fill('Mineral water');
+  await adding.getByRole('button', { name: 'Line discount and Deposit' }).click();
   await adding.getByLabel('New Line item Deposit per unit').fill('0,25');
   await adding.getByRole('button', { name: 'Add' }).click();
 
@@ -135,6 +137,7 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
   const adding = page.getByRole('group', { name: 'Add a Line item' });
   await adding.getByLabel('New Line item unit price').fill('0,53');
   await adding.getByLabel('New Line item quantity').fill('10');
+  await adding.getByRole('button', { name: 'Line discount and Deposit' }).click();
   await adding.getByLabel('New Line item Deposit per unit').fill('0,25');
   await adding.getByRole('button', { name: 'Add' }).click();
   await page.getByRole('textbox', { name: 'Receipt discount' }).fill('10');
@@ -506,7 +509,7 @@ test('leaving a half-entered Receipt asks first, and Keep editing returns to it 
   ] as const) {
     await adding.getByLabel('New Line item unit price').fill(price);
     await adding.getByLabel('New Line item name').fill(name);
-    await adding.getByRole('button', { name: 'Add to Receipt' }).click();
+    await adding.getByRole('button', { name: 'Add Line item' }).click();
   }
   await page.getByRole('textbox', { name: 'Receipt discount' }).focus();
   const scrolled = await page.evaluate(() => window.scrollY);

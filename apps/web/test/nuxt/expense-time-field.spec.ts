@@ -17,6 +17,16 @@ describe('ExpenseTimeField', () => {
     expect(wrapper.find('input[type="datetime-local"]').exists()).toBe(false);
   });
 
+  it('unfolds into fields that are not marked invalid, saying the time as the chip did', async () => {
+    const wrapper = await mountWith();
+
+    await wrapper.find('button').trigger('click');
+
+    const field = wrapper.find('input[type="datetime-local"]');
+    expect(field.attributes('aria-invalid')).toBe('false');
+    expect(wrapper.text()).toContain('Zagreb time');
+  });
+
   it('shows the rule the time breaks under the unfolded field', async () => {
     const wrapper = await mountWith('The date must be between 4 January 1999 and a year from now.');
 

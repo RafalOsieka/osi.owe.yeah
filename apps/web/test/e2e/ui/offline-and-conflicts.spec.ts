@@ -102,7 +102,7 @@ test('a Receipt entered offline at the till, Line item by Line item, reaches a s
     await adding.getByLabel('New Line item unit price').fill(price);
     await adding.getByLabel('New Line item quantity').fill(quantity);
     await adding.getByLabel('New Line item name').fill(name);
-    await adding.getByRole('button', { name: 'Add to Receipt' }).click();
+    await adding.getByRole('button', { name: 'Add Line item' }).click();
   };
   const lines = page.getByRole('region', { name: 'Line items' }).getByRole('listitem');
   const line = (name: string) => lines.filter({ hasText: name }).first();

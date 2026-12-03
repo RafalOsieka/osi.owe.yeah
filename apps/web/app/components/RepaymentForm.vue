@@ -16,12 +16,12 @@ import {
 // The full-screen Repayment form, for a new Repayment or to edit one, in the Expense form's
 // order: amount with its currency beside it and a Manual rate if needed (`ExpenseCurrency`),
 // closed by who pays whom ("Ania → Marta", "you" marked), then who paid, who got the money
-// (never who paid: picking them as payer swaps the two) and when, and last an optional note.
-// The note is the title, "Repayment" when left empty. A new one is in the Trip currency until
-// another is picked, and may start from a Suggested Repayment (`suggested`), which it says it
-// settles ("what you owe Marta" where it is yours) while it still matches; its amount stays
-// editable for a partial Repayment. Otherwise who paid defaults to you. Reading and
-// saving work like the Expense form's. The rules live in the Expense draft (`pickMainPayer`,
+// (never who paid, greyed out with why: picking them as payer swaps the two) and when, and last
+// an optional note. The note is the title, "Repayment" when left empty. A new one is in the Trip
+// currency until another is picked, and may start from a Suggested Repayment (`suggested`),
+// which it says it covers, under who pays whom, while it still matches; its amount stays
+// editable for a partial Repayment. Otherwise who paid defaults to you. Reading and saving work
+// like the Expense form's. The rules live in the Expense draft (`pickMainPayer`,
 // `RepaymentDraft`, `stillSuggested`); the form only renders and forwards. Leaving it changed
 // asks first (`useDiscardConfirm`).
 const {
@@ -145,15 +145,7 @@ async function submit(): Promise<void> {
               <YouBadge v-if="recipient.id === you?.id" />
             </span>
           </p>
-          <p v-if="settles" class="mt-1 text-sm text-muted">
-            {{
-              payer.id === you?.id
-                ? $t('repayment.settlesYours', { recipient: recipient.name })
-                : recipient.id === you?.id
-                  ? $t('repayment.settlesToYou', { payer: payer.name })
-                  : $t('repayment.settles', { payer: payer.name, recipient: recipient.name })
-            }}
-          </p>
+          <p v-if="settles" class="mt-1 text-sm text-muted">{{ $t('repayment.settles') }}</p>
         </div>
       </div>
 
@@ -174,6 +166,7 @@ async function submit(): Promise<void> {
             :participants="trip.participants"
             :label="$t('repayment.paidTo')"
             :unavailable-id="state.mainPayerId"
+            :unavailable-reason="$t('repayment.notToSelf')"
             name="recipientId"
           />
         </UFormField>

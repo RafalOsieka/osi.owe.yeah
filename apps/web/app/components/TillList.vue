@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import {
-  fromMinor,
   MAX_UNITS,
+  lineItemShares,
   minorUnits,
   newLineItemSplit,
-  parseMoney,
   type Participant,
   type Rational,
 } from '@osi/owe-yeah-domain';
 import {
   draftLineItem,
+  noDiscount,
   readLineItem,
   type DraftLineItem,
   type LineItemReason,
@@ -17,11 +17,13 @@ import {
 
 // A Receipt's Line items as the Till list enters them, at the till, as one card under its
 // heading: one line after the other, each opened in place to edit it (one at a time, `openKey`),
-// then the add forms, each folded into a row until tapped: one for goods, with an optional
-// Deposit per unit, and one for a Deposit refund. An open add form is a pending line, tinted,
-// showing the split it will get and saying it isn't on the Receipt until "Add to Receipt" (or
-// Discard, which clears it); `pending` tells the form while either has something typed, and
-// such a form stays open when the other one opens. Whatever the slot holds
+// then the add forms, each folded into a row until tapped: one for goods, shaped as an open
+// Line item (its header "New Line item" with the line's total, the optional Line discount and
+// Deposit per unit folded until wanted), and one for a Deposit refund. An open add form is a
+// pending line, tinted, showing the split it will get and saying it isn't on the Receipt until
+// it is added (or discarded, which clears it); `pending` tells the form while either has
+// something typed, and `pendingName` the goods' name, if typed, for the form to name what is
+// pending. Such a form stays open when the other one opens. Whatever the slot holds
 // (the Receipt's sums) closes the card. New goods copy the previous goods' split when it was
 // Even, and otherwise start Even across all Participants; a Deposit refund always starts Even
 // across all Participants.
@@ -43,6 +45,8 @@ const lineItems = defineModel<DraftLineItem[]>({ required: true });
 const openKey = defineModel<string | null>('openKey', { default: null });
 /** Whether an add form holds a line that isn't on the Receipt yet. */
 const pending = defineModel<boolean>('pending', { default: false });
+/** The name typed for pending goods; empty while there is none. */
+const pendingName = defineModel<string>('pendingName', { default: '' });
 
 const { t, locale } = useI18n();
 const { lineItemReason } = useDraftReasons();
@@ -65,21 +69,19 @@ function addRefusal(line: DraftLineItem): string | null {
   return t('expense.amountInvalid', { decimals }, decimals);
 }
 
-const blankGoods = () => ({ name: '', price: '', quantity: 1, deposit: '' });
+const blankGoods = () => ({
+  name: '',
+  price: '',
+  quantity: 1,
+  discount: noDiscount(),
+  deposit: '',
+});
 const adding = reactive(blankGoods());
 const addError = ref<string | null>(null);
+// The Line discount and Deposit per unit, folded as on an open Line item.
+const extrasOpen = ref(false);
+const extrasId = useId();
 
-// What the line being typed comes to, Deposits included; `null` before its price reads.
-const draftTotal = computed(() => {
-  const price = parseMoney(adding.price, currency);
-  if (price === null) return null;
-  const deposit = parseMoney(adding.deposit, currency) ?? 0;
-  return formatMoney(
-    fromMinor((price + deposit) * adding.quantity, currency),
-    currency,
-    locale.value,
-  );
-});
 const priceInput = useTemplateRef('price');
 
 // The split new goods get, shown before they are added.
@@ -90,17 +92,38 @@ const goodsSplit = computed(() =>
   ),
 );
 
+// The goods as they would be added.
+const goodsLine = () =>
+  draftLineItem({
+    name: adding.name.trim(),
+    price: adding.price,
+    quantity: adding.quantity,
+    discount: { ...adding.discount },
+    deposit: adding.deposit.trim(),
+    split: goodsSplit.value,
+  });
+
+// What the goods being typed come to, as an open Line item's header says it; `null` while they
+// can't be read.
+const draftTotal = computed(() => {
+  const item = readLineItem(goodsLine(), currency).lineItem;
+  return item && formatMoney(lineItemShares(item, currency).net, currency, locale.value);
+});
+
 const refundAmount = ref('');
 const refundError = ref<string | null>(null);
 
 type AddForm = 'goods' | 'refund';
 // Whether each add form holds a line that isn't on the Receipt yet.
 const typed = computed<Record<AddForm, boolean>>(() => ({
-  goods: [adding.name, adding.price, adding.deposit].some((field) => field.trim() !== ''),
+  goods: [adding.name, adding.price, adding.discount.value, adding.deposit].some(
+    (field) => field.trim() !== '',
+  ),
   refund: refundAmount.value.trim() !== '',
 }));
 watchEffect(() => {
   pending.value = typed.value.goods || typed.value.refund;
+  pendingName.value = typed.value.goods ? adding.name.trim() : '';
 });
 
 // Which add forms are open. Each stays folded into one row until tapped, so the Receipt leads;
@@ -121,6 +144,7 @@ function discard(form: AddForm): void {
   if (form === 'goods') {
     Object.assign(adding, blankGoods());
     addError.value = null;
+    extrasOpen.value = false;
   } else {
     refundAmount.value = '';
     refundError.value = null;
@@ -128,13 +152,7 @@ function discard(form: AddForm): void {
 }
 
 function add(): void {
-  const line = draftLineItem({
-    name: adding.name.trim(),
-    price: adding.price,
-    quantity: adding.quantity,
-    deposit: adding.deposit.trim(),
-    split: goodsSplit.value,
-  });
+  const line = goodsLine();
   addError.value = addRefusal(line);
   if (addError.value) return;
   lineItems.value = [...lineItems.value, line];
@@ -181,7 +199,8 @@ function remove(index: number): void {
 }
 
 // The neutral draft tint of a pending line, so it can't pass for one on the Receipt.
-const pendingRow = 'space-y-3 border-t border-default bg-elevated/70 px-4 pt-3 pb-4';
+const pendingRow =
+  'space-y-3 border-t border-default bg-elevated/70 px-4 pt-3 pb-4 dark:bg-elevated';
 // A folded add form.
 const addRow = 'card-row border-t border-default font-medium text-primary';
 </script>
@@ -217,7 +236,9 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
         :class="[addRow, { 'border-t-0': lineItems.length === 0 }]"
         @click="compose('goods')"
       >
-        <span class="grid size-8 place-items-center rounded-full bg-primary/10">
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 dark:ring-1 dark:ring-primary/25 dark:ring-inset"
+        >
           <UIcon name="i-lucide-plus" class="size-4" />
         </span>
         {{ $t('receipt.addLineItem') }}
@@ -228,20 +249,17 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
         :aria-label="$t('receipt.addLineItem')"
         :class="[pendingRow, { 'border-t-0': lineItems.length === 0 }]"
       >
-        <div class="flex items-center justify-between">
+        <!-- Headed as an open Line item: its name, then the total it would add. -->
+        <div class="flex items-start justify-between gap-3 leading-snug">
           <div class="min-w-0">
-            <p class="font-semibold text-highlighted">{{ $t('receipt.newLineItem') }}</p>
-            <p class="text-sm text-muted">
+            <p class="font-medium text-highlighted">{{ $t('receipt.newLineItem') }}</p>
+            <p class="mt-0.5 text-sm text-muted">
               {{ splitText(goodsSplit, participants, { currency }) }}
             </p>
           </div>
-          <UButton
-            color="neutral"
-            variant="link"
-            :label="$t('receipt.closeAdding')"
-            class="-me-3"
-            @click="discard('goods')"
-          />
+          <p class="shrink-0 font-semibold text-highlighted tabular-nums">
+            {{ draftTotal ?? '–' }}
+          </p>
         </div>
         <UFormField :label="$t('receipt.name')">
           <UInput
@@ -267,6 +285,9 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
             />
           </UFormField>
           <UFormField :label="$t('receipt.quantity')" class="w-36 shrink-0">
+            <template #hint>
+              <HelpTip :label="$t('receipt.quantity')" :text="$t('receipt.weighedHelp')" />
+            </template>
             <UInputNumber
               v-model="adding.quantity"
               :min="1"
@@ -278,35 +299,69 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
             />
           </UFormField>
         </div>
-        <div class="flex items-end gap-2">
-          <UFormField
-            :label="$t('receipt.depositPerUnit')"
-            :hint="$t('form.optional')"
-            class="min-w-0 flex-1"
-          >
-            <MoneyInput
-              v-model="adding.deposit"
-              :currency="currency"
-              :aria-label="$t('receipt.newDeposit')"
-              class="w-full"
-              enterkeyhint="next"
-              @keydown.enter="onEnter($event, add)"
-            />
+        <button
+          type="button"
+          class="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-default text-start text-sm font-medium text-default"
+          :aria-expanded="extrasOpen"
+          :aria-controls="extrasId"
+          @click="extrasOpen = !extrasOpen"
+        >
+          <span class="flex-1">{{ $t('receipt.extras') }}</span>
+          <span class="font-normal text-muted">{{ $t('form.optional') }}</span>
+          <UIcon
+            name="i-lucide-chevron-down"
+            class="size-4 text-dimmed transition-transform"
+            :class="{ 'rotate-180': extrasOpen }"
+          />
+        </button>
+        <div v-if="extrasOpen" :id="extrasId" class="-mt-1 space-y-3">
+          <DiscountField
+            v-model="adding.discount"
+            :label="$t('receipt.lineDiscount')"
+            :currency="currency"
+            :help="adding.quantity > 1 ? $t('receipt.perUnitDiscountHelp') : undefined"
+            :optional="false"
+          />
+          <UFormField :label="$t('receipt.depositPerUnit')">
+            <template #hint>
+              <HelpTip :label="$t('receipt.depositPerUnit')" :text="$t('receipt.depositHelp')" />
+            </template>
+            <!-- In the Line discount's column: as wide as its field beside the €/% control. -->
+            <div class="flex gap-2">
+              <MoneyInput
+                v-model="adding.deposit"
+                :currency="currency"
+                :aria-label="$t('receipt.newDeposit')"
+                class="min-w-0 flex-1"
+                enterkeyhint="next"
+                @keydown.enter="onEnter($event, add)"
+              />
+              <span class="w-32 shrink-0" aria-hidden="true" />
+            </div>
           </UFormField>
-          <div class="w-36 shrink-0 pb-2.5 text-end">
-            <p class="text-sm text-muted">{{ $t('receipt.lineTotal') }}</p>
-            <p class="text-lg font-semibold text-highlighted tabular-nums">
-              {{ draftTotal ?? '–' }}
-            </p>
-          </div>
         </div>
         <p v-if="addError" class="text-sm text-error">{{ addError }}</p>
-        <UButton icon="i-lucide-plus" :label="$t('receipt.add')" block @click="add" />
-        <p class="text-center text-sm text-muted">{{ $t('receipt.pendingHelp') }}</p>
+        <p class="flex gap-2 text-sm text-muted">
+          <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {{ $t('receipt.pendingHelp') }}
+        </p>
+        <div class="border-t border-default pt-3">
+          <div class="-ms-2 flex items-center gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              :label="$t('receipt.closeAdding')"
+              @click="discard('goods')"
+            />
+            <UButton :label="$t('receipt.addLine')" class="ms-auto" @click="add" />
+          </div>
+        </div>
       </div>
 
       <button v-if="!open.refund" type="button" :class="addRow" @click="compose('refund')">
-        <span class="grid size-8 place-items-center rounded-full bg-primary/10">
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 dark:ring-1 dark:ring-primary/25 dark:ring-inset"
+        >
           <UIcon name="i-lucide-undo-2" class="size-4" />
         </span>
         {{ $t('receipt.addDepositRefund') }}
@@ -339,7 +394,7 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
           />
         </UFormField>
         <p v-if="refundError" class="text-sm text-error">{{ refundError }}</p>
-        <UButton icon="i-lucide-plus" :label="$t('receipt.add')" block @click="addRefund" />
+        <UButton :label="$t('receipt.addRefund')" block @click="addRefund" />
         <p class="text-center text-sm text-muted">{{ $t('receipt.pendingHelp') }}</p>
       </div>
 

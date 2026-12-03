@@ -7,8 +7,9 @@ const { label, text } = defineProps<{ label: string; text: string }>();
 
 <template>
   <UPopover :content="{ side: 'top', align: 'end' }">
-    <!-- No taller than the label's line, so a field with a tip lines up with its neighbours;
-         the invisible overlay keeps a 44 px tap area. -->
+    <!-- No taller than the label's line, so a field with a tip lines up with its neighbours:
+         centred on the text rather than sitting on its baseline, which would push the line
+         down. The invisible overlay keeps a 44 px tap area. -->
     <UButton
       icon="i-lucide-info"
       color="neutral"
@@ -16,7 +17,7 @@ const { label, text } = defineProps<{ label: string; text: string }>();
       size="xs"
       square
       :aria-label="$t('form.moreInfo', { label })"
-      class="relative -my-1 -me-1 text-muted before:absolute before:-inset-2.5 before:content-['']"
+      class="relative -my-1 -me-1 align-middle text-muted before:absolute before:-inset-2.5 before:content-['']"
     />
     <template #content>
       <p class="max-w-64 p-3 text-sm text-default">{{ text }}</p>
