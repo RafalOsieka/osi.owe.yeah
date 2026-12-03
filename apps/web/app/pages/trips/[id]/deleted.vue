@@ -64,7 +64,7 @@ useHead({ title: () => t('deleted.title') });
       <ul class="card divide-y divide-default">
         <!-- Title and total on top, the total at the row's right edge as in every list; who
              deleted it and Restore under them. -->
-        <li v-for="row in rows" :key="row.expense.id" class="px-4 pt-3 pb-2.5">
+        <li v-for="row in rows" :key="row.expense.id" class="px-4 py-3">
           <span class="flex items-baseline gap-3">
             <span class="min-w-0 flex-1 truncate font-medium text-highlighted">
               {{ row.expense.title }}
@@ -73,7 +73,7 @@ useHead({ title: () => t('deleted.title') });
               {{ row.total }}
             </span>
           </span>
-          <span class="flex items-center gap-3">
+          <span class="mt-2 flex items-center gap-3">
             <span class="min-w-0 flex-1 text-sm text-muted">
               <NuxtLink
                 v-if="row.conflict"

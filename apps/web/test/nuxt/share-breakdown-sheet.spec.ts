@@ -76,8 +76,8 @@ describe('the share breakdown sheet', () => {
     expect(rows).toEqual([
       'Plain Expenses: ≈ €4.50',
       'Income: −€2.00',
-      'Share: ≈ €2.50',
-      'Paid: ≈ €9.00',
+      "Ania's Share: ≈ €2.50",
+      'Paid towards Expenses: ≈ −€9.00',
       'Ania is owed: ≈ €6.50',
     ]);
     expect(notes).toContain('Provisional rate');
@@ -96,8 +96,8 @@ describe('the share breakdown sheet', () => {
 
     expect(rows).toEqual([
       'Plain Expenses: €3.33',
-      'Share: ≈ €3.33',
-      'Paid: €0.00',
+      "Ania's Share: ≈ €3.33",
+      'Paid towards Expenses: €0.00',
       'Ania owes: €3.33',
     ]);
     expect(notes).toContain('rounded');
@@ -115,14 +115,14 @@ describe('the share breakdown sheet', () => {
 
     expect(rows).toEqual([
       'Plain Expenses: €127.00',
-      'Share: €127.00',
-      'Paid: €252.03',
+      "Ania's Share: €127.00",
+      'Paid towards Expenses: −€252.03',
       'Repayments received: €81.30',
       'Ania is owed: €43.73',
     ]);
   });
 
-  it('lists the Repayments she made beside what she paid towards Expenses', async () => {
+  it('takes what she paid towards Expenses and the Repayments she made off her share', async () => {
     const { rows } = await sheet(
       {
         share: rational(12250n, 100n),
@@ -133,9 +133,9 @@ describe('the share breakdown sheet', () => {
 
     expect(rows).toEqual([
       'Plain Expenses: €122.50',
-      'Share: €122.50',
-      'Paid: €91.20',
-      'Repayments made: €31.30',
+      "Ania's Share: €122.50",
+      'Paid towards Expenses: −€91.20',
+      'Repayments made: −€31.30',
       'Ania is even: €0.00',
     ]);
   });

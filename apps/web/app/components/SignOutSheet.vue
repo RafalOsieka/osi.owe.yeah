@@ -39,7 +39,8 @@ const { phase, held, confirm, resolve } = useHeldChanges({
     :title="phase === 'held' ? $t('heldChanges.title', held.length) : $t('account.signOut.title')"
     :description="phase === 'held' ? $t('account.signOut.heldHelp') : $t('account.signOut.body')"
   >
-    <template #body>
+    <!-- No body while there is nothing to add to the question, so no gap is left for one. -->
+    <template v-if="!online || phase !== 'confirm' || unsynced > 0" #body>
       <AttentionNote v-if="!online" icon="i-lucide-wifi-off">
         {{ $t('account.signOut.offline', unsynced) }}
       </AttentionNote>

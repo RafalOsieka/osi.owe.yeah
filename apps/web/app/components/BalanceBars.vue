@@ -52,7 +52,7 @@ const rows = computed(() => {
   <div class="card overflow-hidden">
     <p
       v-if="bars"
-      class="flex justify-between px-4 pt-3 text-sm font-medium text-toned"
+      class="flex justify-between border-b border-default px-4 py-2.5 text-sm font-medium text-toned"
       aria-hidden="true"
     >
       <span class="flex items-center gap-1.5">

@@ -151,12 +151,12 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
   // 6.27 split Even by three is 2.09 each, exactly; its parts each round to the cent.
   await page.getByRole('link', { name: /Lidl Rovinj/ }).click();
   await page.getByRole('region', { name: 'Shares' }).getByRole('button', { name: /Ania/ }).click();
-  const sheet = page.getByRole('dialog', { name: "Ania's share" });
+  const sheet = page.getByRole('dialog', { name: "Ania's Share" });
   await expect(sheet).toContainText('Goods at full price€1.77');
   await expect(sheet).toContainText('Deposits€0.83');
   await expect(sheet).toContainText('Deposit refunds−€0.33');
   await expect(sheet).toContainText('Receipt discount−€0.18');
-  await expect(sheet).toContainText('Share€2.09');
+  await expect(sheet).toContainText("Ania's Share€2.09");
   await expect(sheet).toContainText('rounded to the cent');
 
   // System back closes the sheet first, then leaves the Expense.
@@ -168,9 +168,9 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
     .getByRole('region', { name: 'Everyone' })
     .getByRole('button', { name: /Kasia/ })
     .click();
-  const kasia = page.getByRole('dialog', { name: "Kasia's balance" });
-  await expect(kasia).toContainText('Paid€6.27');
-  await expect(kasia).toContainText('Share€2.09');
+  const kasia = page.getByRole('dialog', { name: "Kasia's Balance" });
+  await expect(kasia).toContainText('Paid towards Expenses−€6.27');
+  await expect(kasia).toContainText("Kasia's Share€2.09");
   // Kasia is who you are.
   await expect(kasia).toContainText("You're owed€4.18");
 });
@@ -263,7 +263,7 @@ test('a Manual rate: the amount the card charged in the Trip currency', async ({
   const row = page.getByRole('link', { name: /Dinner in USD/ });
   await expect(row).toContainText('$100.00');
   await page.getByRole('link', { name: 'Balances' }).click();
-  await expect(page.getByRole('main')).toContainText('Trip total €92.00');
+  await expect(page.getByRole('main')).toContainText('Trip spending €92.00');
 
   await page.getByRole('link', { name: 'Expenses' }).click();
   await row.click();
@@ -305,7 +305,7 @@ test('record a plain Expense, read it, edit it, and see the balances', async ({ 
   // The year shows only when it isn't this one.
   await expect(page.getByRole('heading', { name: /^Tuesday, July 14(, 2026)?$/ })).toBeVisible();
   const row = page.getByRole('link', { name: /Lidl Rovinj/ });
-  await expect(row).toContainText('Kasia paid · for all 3');
+  await expect(row).toContainText('You paid · for all 3');
   await expect(row).toContainText('€10.00');
   // 10.00 for three doesn't split into whole cents.
   await expect(row).toContainText('you lent ≈ €6.67');
@@ -317,12 +317,12 @@ test('record a plain Expense, read it, edit it, and see the balances', async ({ 
   // Balances are rounded so they add up to zero: the cent left over goes to Ola, the
   // Participant added last, on the tie.
   await expect(main).toContainText('€6.67');
-  await expect(main).toContainText('You paid €10.00 · your share ≈ €3.33');
+  await expect(main).toContainText('You paid €10.00 · your Share ≈ €3.33');
   const bars = page.getByRole('region', { name: 'Everyone' }).getByRole('listitem');
   await expect(bars.filter({ hasText: 'Kasia' })).toContainText('+€6.67');
   await expect(bars.filter({ hasText: 'Ania' })).toContainText('−€3.33');
   await expect(bars.filter({ hasText: 'Ola' })).toContainText('−€3.34');
-  await expect(main).toContainText('Trip total €10.00');
+  await expect(main).toContainText('Trip spending €10.00');
 
   // The detail page shows the Expense in full; edit from there.
   await page.getByRole('link', { name: 'Expenses' }).click();
@@ -397,7 +397,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   const main = page.getByRole('main');
   await expect(page.getByRole('heading', { name: "You're owed" })).toBeVisible();
   await expect(main).toContainText('€22.00');
-  await expect(main).toContainText('Trip total €24.00');
+  await expect(main).toContainText('Trip spending €24.00');
   const toSettle = page.getByRole('region', { name: 'To settle' }).getByRole('listitem');
   await expect(toSettle).toHaveCount(2);
   await expect(toSettle.nth(0)).toContainText(/Ola → you\s*€14\.00/);
@@ -421,7 +421,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   await expect(toSettle).toHaveCount(2);
   await expect(toSettle.nth(0)).toContainText(/Ania → you\s*€8\.00/);
   await expect(toSettle.nth(1)).toContainText(/Ola → you\s*€4\.00/);
-  await expect(main).toContainText('Trip total €24.00');
+  await expect(main).toContainText('Trip spending €24.00');
 
   await toSettle.first().getByRole('link', { name: 'Record Repayment' }).click();
   await page.getByRole('button', { name: 'Save Repayment' }).click();
@@ -433,7 +433,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
 
   await page.getByRole('link', { name: 'Expenses' }).click();
   const repayment = page.getByRole('link', { name: /Repayment/ }).filter({ hasText: '€10.00' });
-  await expect(repayment).toContainText('Ola → Kasia');
+  await expect(repayment).toContainText('Ola → you');
   await expect(repayment).toContainText('you received €10.00');
   await repayment.click();
   await page.getByRole('link', { name: 'Edit Repayment' }).click();
@@ -445,7 +445,7 @@ test('settle up: Income, then the suggested Repayments, until the Trip is Settle
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   await page.getByRole('link', { name: /Name and Trip currency/ }).click();
   await expect(page.getByRole('button', { name: 'Trip currency' })).toBeDisabled();
-  await expect(page.getByRole('main')).toContainText('delete the Repayments first');
+  await expect(page.getByRole('main')).toContainText('only while the Trip has no Repayments');
   await page.getByLabel('Name').fill('Alps 2026 hut');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: /Name and Trip currency/ })).toContainText(
@@ -613,7 +613,7 @@ test('an edit changed back closes at once, while a changed edit, a Line item not
   // A new Repayment, untouched, closes at once; with an amount, back asks.
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('link', { name: 'Balances' }).click();
-  const record = page.getByRole('link', { name: 'Record a Repayment' });
+  const record = page.getByRole('link', { name: /^Record (a|another) Repayment$/ });
   await expect(record).toBeVisible();
   const balancesUrl = page.url();
   await record.click();

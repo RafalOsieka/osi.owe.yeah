@@ -29,9 +29,7 @@ test("a Trip's address opened signed out shows the sign-in screen, and signing i
   await expect(
     main.getByRole('heading', { name: "Split a Trip's Expenses among its Participants" }),
   ).toBeVisible();
-  await expect(main).toContainText(
-    'No password: sign in with an account you already have. Your Trips follow you to every device.',
-  );
+  await expect(main).toContainText('No password needed. Your Trips follow you to every device.');
   await expect(page).toHaveURL(link);
   await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeVisible();
   await main.getByRole('link', { name: 'Continue with Google' }).click();
@@ -91,8 +89,9 @@ test("an email not on the Allowlist can't create an Account, and another account
   await expect(
     main.getByRole('heading', { name: "This email can't create an Account yet" }),
   ).toBeVisible();
+  await expect(main).toContainText('kasia.nowak@o2.pl');
   await expect(main).toContainText(
-    "Owe Yeah is open to a few people while it's being tested. You signed in as kasia.nowak@o2.pl, and nothing was saved.",
+    "Owe Yeah is open to a few people while it's being tested. Nothing was saved.",
   );
   await expect(main.getByRole('link', { name: 'owe-yeah@osieka.dev' })).toHaveAttribute(
     'href',
@@ -108,7 +107,7 @@ test("an email not on the Allowlist can't create an Account, and another account
 
   // The default person is on the Allowlist.
   await context.clearCookies({ domain: '127.0.0.1' });
-  await main.getByRole('button', { name: 'Sign in with another account' }).click();
+  await main.getByRole('button', { name: 'Sign in with another email' }).click();
   await main.getByRole('link', { name: 'Continue with Google' }).click();
   await expect(page.getByLabel('Trip name')).toBeVisible();
 });
@@ -127,9 +126,7 @@ test('a sign-in whose email another Account has names the provider to sign in wi
   await expect(
     main.getByRole('heading', { name: 'This email already has an Account' }),
   ).toBeVisible();
-  await expect(main).toContainText(
-    'alex@example.com already signs in with Google. Sign in with Google instead.',
-  );
+  await expect(main).toContainText('alex@example.com already signs in with Google.');
   await expect(main.getByRole('link', { name: 'Continue with Microsoft' })).toBeHidden();
   await expect(page).toHaveURL('/trips/new');
   expect(await context.cookies('http://localhost:3100')).toEqual([]);

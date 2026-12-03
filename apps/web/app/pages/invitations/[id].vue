@@ -188,13 +188,7 @@ useHead({ title: () => t('invitation.title') });
             }}
           </AttentionNote>
           <template v-else>
-            <AttentionNote
-              v-if="refusal?.refused === 'rateLimited'"
-              icon="i-lucide-hourglass"
-              class="mb-3"
-            >
-              {{ $t('signIn.rateLimited') }}
-            </AttentionNote>
+            <RateLimitNote v-if="refusal?.refused === 'rateLimited'" class="mb-3" />
             <div class="space-y-2.5">
               <ProviderButton v-for="provider in providers" :key="provider" :provider />
             </div>

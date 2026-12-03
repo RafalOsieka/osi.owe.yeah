@@ -8,12 +8,14 @@ useHead({ title: () => t('notFound.title') });
 
 <template>
   <NuxtLayout name="default">
-    <UEmpty
-      icon="i-lucide-map-pin-off"
-      :as="{ title: 'h1' }"
+    <PageState
+      icon="i-lucide-file-search"
+      tone="neutral"
+      heading="h1"
       :title="$t('notFound.title')"
-      :description="$t('notFound.help')"
-      :actions="[{ label: $t('myTrips.title'), to: '/', icon: 'i-lucide-house' }]"
-    />
+      :help="$t('notFound.help')"
+    >
+      <UButton icon="i-lucide-house" :label="$t('myTrips.title')" to="/" size="xl" class="px-6" />
+    </PageState>
   </NuxtLayout>
 </template>

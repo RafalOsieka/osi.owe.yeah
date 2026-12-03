@@ -1,5 +1,5 @@
 import { SIGNED_OUT } from '../harness/signed-in';
-import { expect, test, tripFor } from './fixtures';
+import { expect, test } from './fixtures';
 
 // Journeys of the privacy notice, the terms and the licenses, the app's icons, its language,
 // and its cookies.
@@ -113,19 +113,23 @@ for (const [doc, path, title] of [
     await context.setOffline(false);
   });
 
-  test(`My Trips, New Trip and the Trip tab link the ${doc}`, async ({ page }) => {
+  test(`the sign-in screen and Your Account link the ${doc}`, async ({ browser, page }) => {
     const heading = page.getByRole('heading', { name: title, level: 1 });
 
+    // Signed out, the sign-in screen links it, and the link opens it in place of the screen.
+    const signedOut = await browser.newContext({ storageState: SIGNED_OUT });
+    const signInPage = await signedOut.newPage();
+    await signInPage.goto('/');
+    await signInPage.getByRole('link', { name: title }).click();
+    await expect(signInPage).toHaveURL(path);
+    await expect(signInPage.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(signInPage.getByRole('link', { name: 'Continue with Google' })).toHaveCount(0);
+    await signedOut.close();
+
+    // Signed in, Your Account does; My Trips no longer does.
     await page.goto('/');
-    await page.getByRole('link', { name: title }).click();
-    await expect(heading).toBeVisible();
-
-    await page.goto('/trips/new');
-    await page.getByRole('link', { name: title }).click();
-    await expect(heading).toBeVisible();
-
-    await page.goto(await tripFor(page, 'Hel 2026', ['Ania', 'Kasia']));
-    await page.getByRole('link', { name: 'Trip', exact: true }).click();
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+    await page.goto('/account');
     await page.getByRole('link', { name: title }).click();
     await expect(heading).toBeVisible();
   });

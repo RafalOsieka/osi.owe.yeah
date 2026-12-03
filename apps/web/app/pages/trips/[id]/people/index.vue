@@ -5,10 +5,11 @@ import { v7 as uuidv7 } from 'uuid';
 // People (#315 B-04), from the Trip tab's People card: With an Account (the Owner, then Admins,
 // then everyone else, with their badges and "you"), then Without an Account. For Admins online,
 // each row without an Account shows its Invitation ("Invited · kasia@gmail.com", "Invited ·
-// read-only link"), or Invite for someone who has none. Each row opens the person's page.
+// read-only link"), or a compact Invite before its chevron for someone who has none. Each row
+// opens the person's page.
 // Fixed at the bottom: Add Participant, which queues offline too (none once the Trip has as
-// many as it can, saying why), and for Admins Invite someone new (online only: offline it is
-// disabled, saying why). Seen read-only, nothing is at the bottom.
+// many as it can, saying why), and for Admins Invite to Trip, for someone new (online only:
+// offline it is disabled, saying why). Seen read-only, nothing is at the bottom.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
 
 const { trip, you, addParticipant, readOnly } = useOpenTrip();
@@ -93,13 +94,14 @@ useHead({ title: () => t('people.title') });
           <UButton
             v-if="invitations && !invitationOf(participant.id)"
             :to="`/trips/${trip.id}/invite?for=${participant.id}`"
+            color="neutral"
             variant="soft"
-            icon="i-lucide-send"
+            size="sm"
             :label="$t('invite.action')"
             :aria-label="$t('invite.titleFor', { name: participant.name })"
-            class="me-3 shrink-0"
+            class="-ms-1 me-2 shrink-0"
           />
-          <UIcon v-else name="i-lucide-chevron-right" :class="chevron" />
+          <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </li>
       </ul>
       <p class="mt-2 px-4 text-sm text-muted">
@@ -114,26 +116,26 @@ useHead({ title: () => t('people.title') });
     </section>
 
     <template v-if="!readOnly" #action>
-      <div class="flex gap-2">
+      <!-- Labels first: no icons beside two actions, and where both labels don't fit on one line
+           (Polish), they stack full width. -->
+      <div class="flex flex-wrap gap-2">
         <UButton
           :variant="admin ? 'soft' : 'solid'"
           size="xl"
-          icon="i-lucide-user-plus"
           :label="$t('participants.addParticipant')"
           :disabled="full"
           :aria-describedby="full ? 'people-full' : undefined"
-          class="min-w-0 flex-1 justify-center"
+          class="flex-auto justify-center whitespace-nowrap"
           @click="adding = true"
         />
         <UButton
           v-if="admin"
           size="xl"
-          icon="i-lucide-send"
-          :label="$t('invite.action')"
+          :label="$t('invite.toTrip')"
           :to="online && !full ? `/trips/${trip.id}/invite` : undefined"
           :disabled="!online || full"
           :aria-describedby="!online ? 'people-offline' : undefined"
-          class="shrink-0 justify-center px-6"
+          class="flex-auto justify-center whitespace-nowrap"
         />
       </div>
       <p v-if="full" id="people-full" class="mt-2 text-center text-sm text-muted">
@@ -154,13 +156,17 @@ useHead({ title: () => t('people.title') });
       :description="$t('participants.addHelp')"
     >
       <template #body>
-        <ParticipantNameForm
-          :label="$t('participants.name')"
-          :submit-label="$t('participants.add')"
-          @submit="add"
-        />
+        <ParticipantNameForm id="add-participant" :label="$t('participants.name')" @submit="add" />
       </template>
       <template #footer>
+        <UButton
+          type="submit"
+          form="add-participant"
+          block
+          size="xl"
+          icon="i-lucide-user-plus"
+          :label="$t('participants.add')"
+        />
         <UButton
           variant="ghost"
           color="neutral"

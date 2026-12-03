@@ -31,13 +31,16 @@ useAppUpdatePrompt();
 // pages, and the sheet to sign in again; a sign-in again the server refused shows the sign-in
 // screen saying why, until dismissed (a rate limit says so in the sheet instead). A different
 // Account signing in over another's unsent changes is asked what to do with them first.
+// The router's own route, not `useRoute()`: Nuxt moves that one on only once `<NuxtPage>`
+// renders the new page, which it never does while the sign-in screen stands in for it, so a
+// link from the sign-in screen to an open path would change the address and nothing else.
 const OPEN_PATHS = new Set(['/privacy', '/terms']);
 const { status, refusal } = useSignIn();
-const route = useRoute();
+const route = useRouter().currentRoute;
 const shown = computed(() => {
-  const readOnly =
-    route.path.startsWith('/trips/') && readOnlyViewOf(String(route.params.id)) !== null;
-  const open = OPEN_PATHS.has(route.path) || route.path.startsWith('/invitations/') || readOnly;
+  const { path, params } = route.value;
+  const readOnly = path.startsWith('/trips/') && readOnlyViewOf(String(params.id)) !== null;
+  const open = OPEN_PATHS.has(path) || path.startsWith('/invitations/') || readOnly;
   if (open || status.value === 'signedIn') return 'page';
   if (status.value !== 'expired') return status.value;
   return refusal.value && refusal.value.refused !== 'rateLimited' ? 'signedOut' : 'page';

@@ -248,14 +248,19 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </p>
       </div>
 
-      <div v-if="!readOnly" class="card p-4">
-        <ParticipantNameForm
-          :name="person.name"
-          :label="$t('people.nameInTrip')"
-          :submit-label="$t('people.saveName')"
-          icon="i-lucide-check"
-          @submit="rename"
-        />
+      <!-- Not a labelled region, so the heading's words name only the field (its hidden label). -->
+      <div v-if="!readOnly">
+        <h2 class="section-heading">{{ $t('people.nameInTrip') }}</h2>
+        <div class="card p-4">
+          <ParticipantNameForm
+            :name="person.name"
+            :label="$t('people.nameInTrip')"
+            label-hidden
+            :submit-label="$t('people.saveName')"
+            icon="i-lucide-check"
+            @submit="rename"
+          />
+        </div>
       </div>
 
       <section v-if="admin && !hasAccount" aria-labelledby="invitation-heading" class="mt-7">
@@ -331,10 +336,10 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             </p>
             <NuxtLink
               :to="`/trips/${trip.id}/invite?for=${person.id}`"
-              class="card-row border-t border-default"
+              class="card-action border-t border-default"
             >
-              <UIcon name="i-lucide-send" class="size-5 shrink-0 text-primary" />
-              <span class="flex-1 text-highlighted">{{ $t('invite.action') }}</span>
+              <UIcon name="i-lucide-send" class="size-5 shrink-0" />
+              {{ $t('invite.action') }}
             </NuxtLink>
           </template>
         </div>
@@ -408,11 +413,11 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
         </div>
       </section>
 
-      <!-- Last and quiet, like any row: only the sheet's confirmation is red. -->
+      <!-- Last and quiet, like any row: only the sheet's confirmation is red. A button row, as
+           it opens a sheet, not a page. -->
       <div v-if="admin && !hasAccount && !readOnly" class="card mt-7 overflow-hidden">
         <button type="button" class="card-row" @click="askRemove">
           <span class="flex-1 text-highlighted">{{ $t('participants.remove') }}</span>
-          <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
       </div>
       <div
@@ -429,7 +434,6 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
             {{ yours ? $t('people.leave.action') : $t('participants.remove') }}
           </span>
           <span v-if="!online" class="text-sm text-muted">{{ $t('people.role.offline') }}</span>
-          <UIcon v-else name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
         </button>
       </div>
 
@@ -485,6 +489,7 @@ useHead({ title: () => person.value?.name ?? t('people.title') });
       <LeaveTripSheet v-model:open="leaving" :name="person.name" :blocked="leaveBlocked" />
       <RemoveParticipantSheet
         v-model:open="removing"
+        :name="person.name"
         :referencing="referencing"
         @remove="remove(person)"
       />

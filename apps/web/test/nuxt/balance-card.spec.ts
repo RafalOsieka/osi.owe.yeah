@@ -6,12 +6,15 @@ import BalanceCard from '../../app/components/BalanceCard.vue';
 const cents = (amount: bigint) => rational(amount, 100n);
 const none = { amount: rational(0n), provisional: false };
 
-/** The line under the balance on the card, every space read as a plain one. */
+/** The lines under the balance on the card, joined by " / ", every space read as a plain one. */
 async function line(balance: ParticipantBalance) {
   const card = await mountSuspended(BalanceCard, {
     props: { balance, total: rational(0n), currency: 'EUR' },
   });
-  return card.find('p.text-sm').text().replace(/\s/g, ' ');
+  return card
+    .findAll('div.text-sm > p')
+    .map((row) => row.text().replace(/\s+/g, ' '))
+    .join(' / ');
 }
 
 describe('the balance card', () => {
@@ -29,7 +32,7 @@ describe('the balance card', () => {
       repaymentsReceived: none,
     });
 
-    expect(text).toBe('You paid €10.00 · your share ≈ €3.33');
+    expect(text).toBe('You paid €10.00 · your Share ≈ €3.33');
   });
 
   it('shows the Repayments handed to you apart from your Share of spending', async () => {
@@ -46,10 +49,10 @@ describe('the balance card', () => {
       repaymentsReceived: { amount: cents(8130n), provisional: false },
     });
 
-    expect(text).toBe('You paid €252.03 · your share €127.00 · repaid to you €81.30');
+    expect(text).toBe('You paid €252.03 · your Share €127.00 / Repayments received €81.30');
   });
 
-  it('shows the Repayments you handed over beside what you paid', async () => {
+  it('shows the Repayments you handed over on a line of their own', async () => {
     // Celina paid €91.20 of Expenses and repaid €31.30; her exact Share is a cent more than
     // what the rounded balance leaves.
     const text = await line({
@@ -64,6 +67,6 @@ describe('the balance card', () => {
       repaymentsReceived: none,
     });
 
-    expect(text).toBe('You paid €91.20 · you repaid €31.30 · your share ≈ €122.50');
+    expect(text).toBe('You paid €91.20 · your Share ≈ €122.50 / Repayments made €31.30');
   });
 });

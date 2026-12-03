@@ -31,12 +31,12 @@ const notify = (message: PushMessage, shown: number, locale: NotificationLocale)
   notificationFor(pushMessage(JSON.stringify(message)), shown, locale);
 
 describe('notificationFor', () => {
-  it('says who changed which Expense and how it moved your share, tagged with the Trip', () => {
+  it('says who changed which Expense and how it moved your Share, tagged with the Trip', () => {
     expect(notify(message, 0, 'en')).toEqual({
       title: 'Croatia 2026',
       options: {
         tag: `trip:${message.tripId}`,
-        body: 'Kasia added “Lidl Rovinj”\nYour share +€15.00',
+        body: 'Kasia added “Lidl Rovinj”\nYour Share +€15.00',
         data: { url: `/trips/${message.tripId}?highlight=${message.latest.expenseId}`, count: 1 },
       },
     });
@@ -60,7 +60,7 @@ describe('notificationFor', () => {
     } satisfies ActivityMessage;
 
     expect(notify(edited, 0, 'en').options.body).toBe(
-      'Kasia changed “Lidl Rovinj”\nYour share +€15.00',
+      'Kasia changed “Lidl Rovinj”\nYour Share +€15.00',
     );
   });
 

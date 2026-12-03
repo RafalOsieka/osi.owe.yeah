@@ -2,15 +2,16 @@
 import { roundMoney, type Participant, type SuggestedRepayment } from '@osi/owe-yeah-domain';
 import type { VNode } from 'vue';
 
-// Suggested Repayments, one compact row each wherever they show: the avatars, who pays whom
-// with an arrow ("Kasia → Marta"; "You → Kasia" and "Marek → you" from your side, with the
-// other's avatar) over the amount, then the `action` slot (an icon button, e.g. Remind) and
-// Record, which opens the Repayment form filled with it. Record is solid only on what you pay,
-// your own to-do, and tinted otherwise. With `amountShown` off, where the amount is already
-// the headline just above, it is read out but not shown. Without `recordable` (a Trip seen
-// read-only), there is no Record. The suggestion `highlight` names (`payerId→recipientId`, as
-// `suggestionKey` writes it), e.g. the one a tapped Reminder is about, is marked and scrolled
-// to. Bare rows: the caller puts them on a card.
+// Suggested Repayments, one settlement row each wherever they show: the avatars (a second one
+// overlapping the first, cut out by a ring in the card colour), who pays whom with an arrow
+// ("Kasia → Marta"; "You → Kasia" and "Marek → you" from your side, with the other's avatar)
+// and the amount trailing right; under them, in line with the names, Record Repayment, which
+// opens the Repayment form filled with it, then the `action` slot (a labelled button, e.g.
+// Remind). Record Repayment is solid only on what you pay, your own to-do, and tinted
+// otherwise, and small (`compact`) where the suggestions are someone else's. Without
+// `recordable` (a Trip seen read-only), there is no Record Repayment. The suggestion `highlight`
+// names (`payerId→recipientId`, as `suggestionKey` writes it), e.g. the one a tapped Reminder
+// is about, is marked and scrolled to. Bare rows: the caller puts them on a card.
 const {
   suggestions,
   participants,
@@ -18,8 +19,8 @@ const {
   currency,
   you = null,
   highlight = null,
-  amountShown = true,
   recordable = true,
+  compact = false,
 } = defineProps<{
   suggestions: readonly SuggestedRepayment[];
   participants: readonly Participant[];
@@ -27,8 +28,8 @@ const {
   currency: string;
   you?: string | null;
   highlight?: string | null;
-  amountShown?: boolean;
   recordable?: boolean;
+  compact?: boolean;
 }>();
 defineSlots<{ action?: (props: { suggestion: SuggestedRepayment }) => VNode[] }>();
 
@@ -83,40 +84,36 @@ watch(
       v-for="row in rows"
       :id="rowId(row.key)"
       :key="row.key"
-      class="flex items-center gap-3 border-b border-default px-4 py-3 last:border-b-0"
+      class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-default px-4 py-3 last:border-b-0"
       :class="{ 'bg-primary/8': row.key === highlight }"
       :aria-current="row.key === highlight ? 'true' : undefined"
     >
-      <span class="flex shrink-0 items-center">
-        <!-- The second avatar overlaps the first, set apart by a rim in the card colour. -->
+      <span class="flex items-center">
         <template v-for="(avatar, index) in row.avatars" :key="index">
-          <span
+          <ParticipantAvatar
             v-if="avatar"
-            class="flex rounded-full"
-            :class="{ 'relative -ms-2.5 bg-(--ui-bg) p-0.5': index > 0 }"
-          >
-            <ParticipantAvatar :participant="avatar" size="md" />
-          </span>
+            :participant="avatar"
+            size="md"
+            :class="{ 'relative -ms-2 ring-2 ring-(--ui-bg)': index > 0 }"
+          />
         </template>
       </span>
-      <span class="min-w-0 flex-1 leading-snug">
-        <span class="block text-highlighted wrap-anywhere">{{ row.text }}</span>
-        <span
-          class="block font-semibold text-highlighted tabular-nums"
-          :class="{ 'sr-only': !amountShown }"
-        >
-          {{ row.money }}
-        </span>
+      <span class="text-highlighted wrap-anywhere">{{ row.text }}</span>
+      <span class="font-semibold text-highlighted tabular-nums">{{ row.money }}</span>
+      <span
+        v-if="recordable || $slots.action"
+        class="col-span-2 col-start-2 mt-2.5 flex flex-wrap items-center gap-2"
+      >
+        <UButton
+          v-if="recordable"
+          :to="row.record"
+          :variant="row.yours ? 'solid' : 'soft'"
+          :size="compact ? 'sm' : undefined"
+          :label="$t('balances.record')"
+          :aria-label="$t('balances.recordLabel', { what: row.text, amount: row.money })"
+        />
+        <slot name="action" :suggestion="row.suggestion" />
       </span>
-      <slot name="action" :suggestion="row.suggestion" />
-      <UButton
-        v-if="recordable"
-        :to="row.record"
-        :variant="row.yours ? 'solid' : 'soft'"
-        :label="$t('balances.record')"
-        :aria-label="$t('balances.recordLabel', { what: row.text, amount: row.money })"
-        class="shrink-0 px-5"
-      />
     </li>
   </ul>
 </template>

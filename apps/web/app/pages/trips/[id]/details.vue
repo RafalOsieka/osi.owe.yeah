@@ -11,8 +11,9 @@ import type { FormError } from '@nuxt/ui';
 // screen, and the page says who made it and when. A new Trip currency rewrites no Expense:
 // each is converted at the rate for the new pair (ADR 0003), which the field says once another
 // currency is picked. Once the Trip has a Repayment the Trip currency can't change
-// (`tripCurrencyLocked`): the field is disabled and says why. Save waits for a change. Only
-// Admins change them: anyone else, or an Admin no longer one, leaves for the Trip tab.
+// (`tripCurrencyLocked`): the field is a muted value with a lock and says why. Save waits for a
+// change. Only Admins change them: anyone else, or an Admin no longer one, leaves for the Trip
+// tab.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] } });
 
 const { trip, you, everyone, saveTripDetails } = useOpenTrip();
@@ -99,16 +100,24 @@ useHead({ title: () => t('trip.details.title') });
               : $t('trip.details.currencyChange', { currency: state.currency })
         "
       >
+        <!-- Locked, it reads as a value, not a field: a muted fill with a lock. -->
         <USelectMenu
           v-model="state.currency"
           :items="currencies"
           value-key="value"
           :disabled="locked"
+          :variant="locked ? 'subtle' : 'outline'"
+          :trailing-icon="locked ? 'i-lucide-lock' : undefined"
+          :ui="
+            locked
+              ? { base: 'text-muted ring-0 disabled:opacity-100', trailingIcon: 'size-4' }
+              : undefined
+          "
           class="w-full"
         />
       </UFormField>
     </UForm>
-    <p v-if="lastChanged" class="mt-3 px-4 text-sm text-muted">{{ lastChanged }}</p>
+    <FactLines v-if="lastChanged" :text="lastChanged" class="mt-3 px-4 text-sm text-muted" />
 
     <template #action>
       <UButton

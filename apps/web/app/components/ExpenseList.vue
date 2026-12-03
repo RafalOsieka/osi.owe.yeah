@@ -15,15 +15,16 @@ import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 // The Trip's Expenses, newest first, under a heading for each Expense's own local day with
 // what was spent that day in the Trip currency ("spent €54.00": net of Income, without
 // Repayments; "≈" when an Expense of the day uses a Provisional rate). Each row shows the
-// Expense in its own currency (Income as the money received, without a minus), with its
-// payer's avatar (a Repayment, which is not spending, a quiet arrow instead), opens its detail
-// page and, when it knows who you are (`you`), says what the Expense means for you. The title
-// is cut short if need be; the second line says who paid and for how many, after a small
-// receipt glyph on a Receipt and a short amber flag (a Conflict, a Provisional rate or none
-// yet); Line items not fully assigned yet get a third, amber line of their own ("1 item
-// unassigned"), so the payer stays in sight. A cloud with an amber dot by the amount, as in
-// the header, marks a row not synced yet. The Expense `highlightId` names, e.g. the one a
-// tapped notification was about, is scrolled to and marked.
+// Expense in its own currency (Income as the money received, without a minus), every amount in
+// one column, with its payer's avatar (a Repayment, which is not spending, a quiet arrow
+// instead), opens its detail page and, when it knows who you are (`you`), says what the Expense
+// means for you. The title is cut short if need be, followed by its marks: a small receipt
+// glyph on a Receipt, and a cloud with an amber dot, as in the header, on a row not synced yet.
+// The second line says who paid ("you" when it was you) and for how many, after a short amber
+// flag (a Conflict, a Provisional rate or none yet); Line items not fully assigned yet get a
+// third, amber line of their own ("1 Line item unassigned"), so the payer stays in sight, and the
+// avatar stays by the first two. The Expense `highlightId` names, e.g. the one a tapped
+// notification was about, is scrolled to and marked.
 const {
   trip,
   you = null,
@@ -75,19 +76,28 @@ function flagOf(expense: LocalExpense): string | null {
   return rate.provisional ? t('rate.provisionalBadge') : null;
 }
 
-// A row's summary by the Expense's kind, e.g. "Kasia paid · for all 4" or "Kasia → Marta".
-function summaryOf(expense: LocalExpense, payer: string, forWhom: string): string {
+// A row's summary by the Expense's kind, e.g. "Kasia paid · for all 4", "You paid · for 2" or
+// "Kasia → Marta", saying "you" in place of your own name.
+function summaryOf(expense: LocalExpense, forWhom: string): string {
+  const nameOf = (id: string) => participants.value.get(id)?.name ?? '?';
+  const paidByYou = expense.mainPayerId === you;
   const kinded = expenseKind(expense);
   switch (kinded.kind) {
     case 'repayment': {
-      const recipient = participants.value.get(kinded.expense.recipientId)?.name ?? '?';
-      return t('repayment.fromTo', { payer, recipient });
+      const { mainPayerId, recipientId } = kinded.expense;
+      if (paidByYou) return t('balances.youPay', { name: nameOf(recipientId) });
+      if (recipientId === you) return t('balances.paysYou', { name: nameOf(mainPayerId) });
+      return t('repayment.fromTo', { payer: nameOf(mainPayerId), recipient: nameOf(recipientId) });
     }
     case 'income':
-      return t('expense.receivedFor', { name: payer, forWhom });
+      return paidByYou
+        ? t('expense.youReceivedFor', { forWhom })
+        : t('expense.receivedFor', { name: nameOf(expense.mainPayerId), forWhom });
     case 'plain':
     case 'receipt':
-      return t('expense.paidFor', { name: payer, forWhom });
+      return paidByYou
+        ? t('expense.youPaidFor', { forWhom })
+        : t('expense.paidFor', { name: nameOf(expense.mainPayerId), forWhom });
   }
 }
 
@@ -97,7 +107,6 @@ const days = computed(() =>
       const { total, shares, lineItems } = expenseShares(expense);
       const count = shares.size;
       const unassigned = lineItems.filter(({ unassigned }) => unassigned.numerator !== 0n).length;
-      const payer = participants.value.get(expense.mainPayerId)?.name ?? '?';
       const forWhom =
         count === trip.participants.length
           ? t('expense.forAll', { count })
@@ -109,7 +118,7 @@ const days = computed(() =>
         payer: participants.value.get(expense.mainPayerId),
         repayment: expenseKind(expense).kind === 'repayment',
         receipt: expenseKind(expense).kind === 'receipt',
-        summary: summaryOf(expense, payer, forWhom),
+        summary: summaryOf(expense, forWhom),
         unassigned,
         flag: flagOf(expense),
         notSynced: !!expense.unsynced && expense.unsynced.status !== 'conflict',
@@ -174,23 +183,34 @@ function dayHeading(day: string): string {
             >
               <UIcon name="i-lucide-arrow-right-left" class="size-4.5" />
             </span>
-            <ParticipantAvatar v-else-if="row.payer" :participant="row.payer" size="lg" />
+            <!-- Centred on the first two lines when a third follows. -->
+            <ParticipantAvatar
+              v-else-if="row.payer"
+              :participant="row.payer"
+              size="lg"
+              :class="{ 'mt-1.25 self-start': row.unassigned > 0 }"
+            />
             <!-- Two lanes: the title against the amount, the summary against what it means
                  for you, so neither line squeezes the other. -->
             <span class="min-w-0 flex-1">
               <span class="flex items-baseline gap-3">
-                <span class="min-w-0 flex-1 truncate font-medium text-highlighted">
-                  {{ row.expense.title }}
-                </span>
-                <span
-                  class="flex shrink-0 items-center gap-1.5 self-center font-semibold tabular-nums"
-                  :class="row.repayment ? 'text-muted' : 'text-highlighted'"
-                >
-                  <!-- The header's not-synced cloud, in small. -->
+                <!-- After the title, its marks: a Receipt's glyph, and the header's not-synced
+                     cloud in small, so the amounts keep one column. -->
+                <span class="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span class="truncate font-medium text-highlighted">{{ row.expense.title }}</span>
+                  <UIcon
+                    v-if="row.receipt"
+                    name="i-lucide-receipt-text"
+                    class="size-3.5 shrink-0 text-muted"
+                    role="img"
+                    :aria-label="$t('receipt.kind')"
+                  />
                   <template v-if="row.notSynced">
-                    <SyncMark small class="text-muted" />
+                    <SyncMark small class="shrink-0 text-muted" />
                     <span class="sr-only">{{ $t('sync.notSynced') }}</span>
                   </template>
+                </span>
+                <span class="shrink-0 font-semibold text-highlighted tabular-nums">
                   {{ money(row.total, row.expense.currency) }}
                 </span>
               </span>
@@ -199,15 +219,6 @@ function dayHeading(day: string): string {
                 <span
                   class="min-w-0 flex-1 truncate text-muted [&>span+span]:before:mx-1 [&>span+span]:before:font-normal [&>span+span]:before:text-muted [&>span+span]:before:content-['·']"
                 >
-                  <!-- Not a span, so no " · " follows it. -->
-                  <i v-if="row.receipt" class="me-1 not-italic">
-                    <UIcon
-                      name="i-lucide-receipt-text"
-                      class="inline-block size-3.5 align-[-0.125em]"
-                      role="img"
-                      :aria-label="$t('receipt.kind')"
-                    />
-                  </i>
                   <span v-if="row.flag" class="font-medium text-warning">{{ row.flag }}</span>
                   <span>{{ row.summary }}</span>
                 </span>

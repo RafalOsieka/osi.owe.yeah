@@ -98,7 +98,7 @@ test("a Trip's address, an old Trip link's too, opens it for its Account, and te
   const header = page.getByRole('banner');
   await expect(header).toContainText('You are Kasia · EUR');
   await header.getByRole('button', { name: 'Back to My Trips' }).click();
-  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText('Kasia is owed');
+  await expect(page.getByRole('link', { name: /Tatry 2026/ })).toContainText("You're owed");
 
   // Signed in with another Account, the address shows nothing of the Trip.
   const ewas = await signedInAs(browser, {
@@ -109,7 +109,7 @@ test("a Trip's address, an old Trip link's too, opens it for its Account, and te
     name: 'Ewa',
   });
   await ewas.goto(address);
-  await expect(ewas.getByRole('heading', { name: "You're not in this Trip." })).toBeVisible();
+  await expect(ewas.getByRole('heading', { name: "You're not in this Trip" })).toBeVisible();
   await expect(ewas.getByText('Ask an Admin of the Trip for an Invitation.')).toBeVisible();
   await expect(ewas.getByText('Tatry 2026')).toHaveCount(0);
   await ewas.getByRole('link', { name: 'My Trips' }).click();
@@ -176,10 +176,10 @@ test('notifications are turned on and off from the Trip tab', async ({ page, pus
   await expect(row).toContainText('Off');
   await row.click();
   await expect(page.getByRole('main')).toContainText('Get notified when someone else adds');
-  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'Turn on Notifications' }).click();
   await expect(row).toContainText('On');
   await row.click();
-  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('button', { name: 'Turn off Notifications' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(row).toContainText('Off');
 });
@@ -194,7 +194,7 @@ test('notifications turned on say Blocked once the browser blocks them, and On a
   await page.getByRole('link', { name: 'Trip', exact: true }).click();
   const row = page.getByRole('link', { name: /Notifications/ });
   await row.click();
-  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'Turn on Notifications' }).click();
   await expect(row).toContainText('On');
 
   // Blocked in the browser's site settings afterwards: the row and the page say so, with the
@@ -204,7 +204,7 @@ test('notifications turned on say Blocked once the browser blocks them, and On a
   await expect(row).toContainText('Blocked');
   await row.click();
   const main = page.getByRole('main');
-  await expect(main).toContainText('Blocked in this browser');
+  await expect(main).toContainText('Blocked');
   await expect(main).toContainText('To unblock them:');
   await expect(main).not.toContainText("You're notified about changes");
 
@@ -244,7 +244,9 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
 
   // No device of Ania's can be notified: the list says so once, and Remind shares a message
   // with the Trip's address.
-  await expect(toSettle).toContainText("Ania can't get notifications, so Remind shares a message");
+  await expect(toSettle).toContainText(
+    "Remind lets you share a message with Ania, who can't get Notifications.",
+  );
   await row.getByRole('button', { name: 'Remind Ania with a message you share' }).click();
   const shared = await page.evaluate(() => window.shared?.text);
   expect(shared).toBe(
@@ -265,8 +267,8 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
   expect(subscribed.ok()).toBe(true);
   await aniasDevice.dispose();
   await page.reload();
-  await expect(toSettle).not.toContainText("can't get notifications");
-  await row.getByRole('button', { name: 'Remind Ania with a notification' }).click();
+  await expect(toSettle).not.toContainText("can't get Notifications");
+  await row.getByRole('button', { name: 'Remind Ania with a Notification' }).click();
   await expect(page.getByText('Reminder sent to Ania', { exact: true })).toBeVisible();
   await expect
     .poll(() => pushService.payloadsOf(aniasPhone))

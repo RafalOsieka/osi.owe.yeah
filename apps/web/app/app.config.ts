@@ -46,6 +46,12 @@ export default defineAppConfig({
           class:
             'bg-error-800 text-white hover:bg-error-700 active:bg-error-700 dark:bg-error-800 dark:hover:bg-error-700',
         },
+        // A soft primary button keeps its edge on the dark canvas.
+        {
+          color: 'primary',
+          variant: 'soft',
+          class: 'dark:ring-1 dark:ring-primary/25 dark:ring-inset',
+        },
         {
           variant: 'solid',
           class:

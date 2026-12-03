@@ -63,14 +63,15 @@ useHead({ title: () => trip.value?.name ?? (notInTrip.value ? t('trip.notInTrip'
     <ReadOnlyTrip v-if="readOnly" :view="readOnly" @joined="joined" />
     <NuxtPage v-else-if="trip" />
     <NuxtLayout v-else-if="nothingToShow" name="default">
-      <UEmpty
-        v-if="notInTrip"
-        icon="i-lucide-users-round"
-        :title="$t('trip.notInTrip')"
-        :description="$t('trip.notInTripHelp')"
-        :actions="[{ label: $t('myTrips.title'), to: '/', color: 'neutral', variant: 'outline' }]"
-      />
-      <UEmpty v-else icon="i-lucide-cloud-off" :title="$t('trip.loadFailed')" />
+      <PageState
+        :icon="notInTrip ? 'i-lucide-users-round' : 'i-lucide-cloud-off'"
+        tone="neutral"
+        heading="h1"
+        :title="notInTrip ? $t('trip.notInTrip') : $t('trip.loadFailed')"
+        :help="notInTrip ? $t('trip.notInTripHelp') : $t('trip.loadFailedHelp')"
+      >
+        <UButton icon="i-lucide-house" :label="$t('myTrips.title')" to="/" size="xl" class="px-6" />
+      </PageState>
     </NuxtLayout>
   </div>
 </template>

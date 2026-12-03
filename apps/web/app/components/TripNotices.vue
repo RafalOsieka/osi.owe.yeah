@@ -9,9 +9,11 @@ import type { LocalExpense } from '~/sync/local-trip';
 // new Trip currency it refused because someone recorded a Repayment meanwhile, a change of the
 // Trip details or of a Participant the server couldn't read, which is lost, or a Participant
 // it didn't add because the Trip has as many as it can have. Each says what happened and, when
-// one Expense explains it, offers "Show Expense" (`NoticeItem`). A quoted title never breaks
-// mid-quote.
+// one Expense explains it, offers "Show Expense" (`NoticeItem`). What happened leads in the
+// title style, and a quoted title stays on one line where it fits.
 const { trip, everyone, notices, dismissNotice } = useOpenTrip();
+const { t } = useI18n();
+const leadMessage = useLeadMessage();
 
 // The Trip's Expenses that include `participant`, optionally only those titled `title`.
 const including = (participant: Participant, title?: string) =>
@@ -94,20 +96,20 @@ const shown = computed(() =>
     ];
   }),
 );
+
+// A shown notice's message, its lead set apart.
+const messageOf = ({ keypath, name, currency, title }: ShownNotice) =>
+  leadMessage(keypath, {
+    name: name ?? '',
+    currency: currency ?? '',
+    title: title === null ? '' : t('notices.quoted', { title }).replaceAll(' ', '\u00a0'),
+  });
 </script>
 
 <template>
   <ul v-if="shown.length > 0" class="mb-4 space-y-2">
     <NoticeItem v-for="notice in shown" :key="notice.id" @dismiss="dismissNotice(notice.id)">
-      <i18n-t :keypath="notice.keypath" tag="p" scope="global" class="text-sm text-default">
-        <template #name>{{ notice.name }}</template>
-        <template #currency>{{ notice.currency }}</template>
-        <template #title>
-          <span class="inline-block max-w-full truncate align-bottom whitespace-nowrap">
-            {{ $t('notices.quoted', { title: notice.title }) }}
-          </span>
-        </template>
-      </i18n-t>
+      <NoticeMessage :message="messageOf(notice)" />
       <UButton
         v-if="notice.expense"
         :to="`/trips/${trip.id}/expenses/${notice.expense.id}`"

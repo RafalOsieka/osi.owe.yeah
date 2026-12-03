@@ -7,9 +7,8 @@ import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
 // Invite page (online only: offline it is disabled, saying why; none once the Trip has as many
 // Participants as it can). Then the Trip's name and Trip currency, which only Admins change: anyone
 // else sees a plain row saying so (#315 B-02). Then Recently deleted; then what is only this
-// device's: its notifications and installing the app while the browser can; and the privacy notice
-// and the terms. On iOS outside the installed app, the notifications row says to add the app to the
-// Home Screen instead. Seen read-only (#317 A-07), the name and Trip currency are a plain row, and
+// device's: its notifications and installing the app while the browser can. On iOS outside the
+// installed app, the notifications row says to add the app to the Home Screen instead. Seen read-only (#317 A-07), the name and Trip currency are a plain row, and
 // nothing is on this device.
 definePageMeta({ scrollToTop: false, readOnly: true });
 useKeptScroll();
@@ -43,10 +42,8 @@ const peopleLine = computed(() => {
     : withAccount;
 });
 
-// A row's chevron, and the compact action under the People card.
+// A row's chevron.
 const chevron = 'size-5 shrink-0 text-dimmed';
-const action =
-  'flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 px-3 font-medium text-primary transition-colors hover:bg-elevated/60 active:bg-elevated disabled:cursor-not-allowed disabled:bg-transparent disabled:text-dimmed';
 </script>
 
 <template>
@@ -65,13 +62,19 @@ const action =
           <UIcon name="i-lucide-chevron-right" :class="chevron" />
         </NuxtLink>
         <template v-if="admin && !full">
-          <NuxtLink v-if="online" :to="`/trips/${trip.id}/invite`" :class="action">
+          <NuxtLink v-if="online" :to="`/trips/${trip.id}/invite`" class="card-action">
             <UIcon name="i-lucide-send" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
+            {{ $t('invite.toTrip') }}
           </NuxtLink>
-          <button v-else type="button" disabled :class="action" aria-describedby="invite-offline">
+          <button
+            v-else
+            type="button"
+            disabled
+            class="card-action"
+            aria-describedby="invite-offline"
+          >
             <UIcon name="i-lucide-send" class="size-5 shrink-0" />
-            {{ $t('invite.action') }}
+            {{ $t('invite.toTrip') }}
           </button>
         </template>
       </div>
@@ -132,7 +135,5 @@ const action =
         <InstallRow />
       </div>
     </section>
-
-    <LegalLinks class="mt-8" />
   </NuxtLayout>
 </template>

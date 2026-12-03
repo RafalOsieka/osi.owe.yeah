@@ -10,7 +10,7 @@
       <span class="whitespace-nowrap font-medium text-highlighted">
         <UIcon
           name="i-lucide-share"
-          class="-mt-0.5 me-0.5 inline-block size-4 align-middle"
+          class="me-0.5 inline-block size-4 align-[-0.125em]"
           aria-hidden="true"
         />
         {{ $t('install.share') }}

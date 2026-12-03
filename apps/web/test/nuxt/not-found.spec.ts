@@ -22,7 +22,7 @@ describe('an unknown path', () => {
 
     await vi.waitFor(() => expect(wrapper.find('main h1').exists()).toBe(true));
     expect(wrapper.find('header').text()).toContain('Owe Yeah');
-    expect(wrapper.find('main h1').text()).toBe("This page doesn't exist.");
+    expect(wrapper.find('main h1').text()).toBe('Page not found');
     expect(wrapper.find('main a[href="/"]').text()).toBe('My Trips');
   });
 
@@ -32,7 +32,7 @@ describe('an unknown path', () => {
     const wrapper = await mountSuspended(App, { route: '/trips/new/nonexistent' });
 
     await vi.waitFor(() => expect(wrapper.find('main h1').exists()).toBe(true));
-    expect(wrapper.find('main h1').text()).toBe('Ta strona nie istnieje.');
+    expect(wrapper.find('main h1').text()).toBe('Nie ma takiej strony');
     expect(wrapper.find('main a[href="/"]').text()).toBe('Moje podróże');
   });
 });

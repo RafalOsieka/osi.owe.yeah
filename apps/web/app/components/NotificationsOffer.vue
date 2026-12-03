@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import type { BrowserSubscription } from '~/sync/db';
 
-// The explanation before the browser's permission prompt (#41): what notifications tell and
-// that they are only for this Trip, only on this device. "Turn on" asks the browser and
+// The explanation before the browser's permission prompt (#41): what notifications tell (the
+// page's header says they are for this Trip, on this device). "Turn on Notifications" asks the browser and
 // gives its subscription. Where the browser can't ask, it says why instead: blocked, with
-// neutral steps to unblock (where the setting is, labelled by platform: the browser, the
-// installed app on Android, on iPhone or iPad) and "Check again", which asks once more; iOS
-// outside the installed app; or no web push.
-defineProps<{ tripName: string }>();
+// neutral steps to unblock first (where the setting is, labelled by platform: the browser, the
+// installed app on Android, on iPhone or iPad), what they tell under them, and "Check again",
+// which asks once more; iOS outside the installed app; or no web push.
 const emit = defineEmits<{ subscribed: [subscription: BrowserSubscription] }>();
 
 const { support, subscribe } = usePushNotifications();
@@ -33,31 +32,25 @@ async function turnOn(): Promise<void> {
 
 <template>
   <div class="space-y-4">
-    <div class="space-y-1.5">
-      <p class="text-highlighted">{{ $t('notifications.what') }}</p>
-      <p class="text-sm text-muted">{{ $t('notifications.where', { name: tripName }) }}</p>
-    </div>
-
-    <div v-if="support === 'denied'" class="rounded-xl bg-elevated/60 p-3.5 text-sm">
-      <p class="flex items-start gap-2 font-medium text-highlighted">
-        <UIcon name="i-lucide-bell-off" class="mt-0.5 size-4 shrink-0 text-warning" />
-        <!-- The page's status chip already says they're blocked. -->
+    <!-- Blocked, the way out comes first, right under the page's header, which already says
+         they're blocked; what they tell follows, quieter, under a divider as wide as the card. -->
+    <section v-if="support === 'denied'" aria-labelledby="unblock-heading" class="text-sm">
+      <h2 id="unblock-heading" class="font-semibold text-highlighted">
         {{ $t('notifications.unblock') }}
-      </p>
-      <ol class="mt-2 list-decimal space-y-1.5 ps-6 text-default marker:text-muted">
+      </h2>
+      <ol class="mt-2 list-decimal space-y-2 ps-5 text-toned marker:text-muted">
         <li>
           {{ $t('notifications.blockedStep1') }}
-          <ul class="mt-1.5 space-y-1.5">
+          <ul class="mt-2 space-y-3">
             <li v-for="where in places" :key="where">
-              <span class="font-medium text-highlighted">
+              <span class="block font-medium text-highlighted">
                 {{ $t(`notifications.${where}.label`) }}
               </span>
-              {{ ' ' }}
               <i18n-t :keypath="`notifications.${where}.how`" tag="span" scope="global">
                 <template #icon>
                   <UIcon
                     name="i-lucide-sliders-horizontal"
-                    class="-mt-0.5 inline-block size-4 align-middle"
+                    class="inline-block size-4 align-[-0.1875em]"
                     role="img"
                     :aria-label="$t('notifications.siteIcon')"
                   />
@@ -69,9 +62,17 @@ async function turnOn(): Promise<void> {
         <li>{{ $t('notifications.blockedStep2') }}</li>
         <li>{{ $t('notifications.blockedStep3') }}</li>
       </ol>
-    </div>
+    </section>
+    <p
+      class="text-sm"
+      :class="
+        support === 'denied' ? '-mx-4 border-t border-default px-4 pt-4 text-muted' : 'text-toned'
+      "
+    >
+      {{ $t('notifications.what') }}
+    </p>
     <UAlert
-      v-else-if="support === 'homeScreen'"
+      v-if="support === 'homeScreen'"
       color="neutral"
       variant="subtle"
       icon="i-lucide-smartphone"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The privacy notice and the terms, linked as a quiet line where people find them before
-// typing anything in (New Trip, joining a Trip) and later (My Trips, the Trip tab). Each link
-// is touch-sized, though the line looks small.
+// The privacy notice and the terms, linked as a quiet line at the bottom of the signed-out
+// screens (`SignInScreen`), before anyone signs in, and of Your Account later. Each link is
+// touch-sized, though the line looks small.
 const pages = ['privacy', 'terms'] as const;
 </script>
 
@@ -11,7 +11,7 @@ const pages = ['privacy', 'terms'] as const;
       v-for="page in pages"
       :key="page"
       :to="`/${page}`"
-      class="flex min-h-11 items-center px-2 underline-offset-2 hover:text-default hover:underline"
+      class="inline-flex min-h-11 items-center px-2 underline-offset-2 hover:text-default hover:underline"
     >
       {{ $t(`${page}.title`) }}
     </NuxtLink>

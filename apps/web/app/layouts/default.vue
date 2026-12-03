@@ -21,15 +21,9 @@ const kept = useLiveQuery(() => device.readAccount());
 // The Account whose data this phone holds, while signed in or expired.
 const account = computed(() => (status.value === 'signedOut' ? null : kept.value));
 
-const modes = [
-  { mode: 'system', icon: 'i-lucide-monitor' },
-  { mode: 'light', icon: 'i-lucide-sun' },
-  { mode: 'dark', icon: 'i-lucide-moon' },
-] as const;
-
 const menu = computed<DropdownMenuItem[]>(() => [
   { type: 'label', label: t('colorMode.title') },
-  ...modes.map(({ mode, icon }) => ({
+  ...COLOR_MODES.map(({ mode, icon }) => ({
     type: 'checkbox' as const,
     label: t(`colorMode.${mode}`),
     icon,
@@ -62,12 +56,7 @@ const menu = computed<DropdownMenuItem[]>(() => [
         class="relative grid size-11 shrink-0 place-items-center rounded-full"
         :aria-label="status === 'expired' ? $t('account.openExpired') : $t('account.title')"
       >
-        <span
-          class="grid size-9 place-items-center rounded-full bg-primary/12 font-semibold text-primary"
-          aria-hidden="true"
-        >
-          {{ initialOf(account.name) }}
-        </span>
+        <AccountAvatar :name="account.name" />
         <span
           v-if="status === 'expired'"
           class="absolute end-1 top-1 size-3 rounded-full bg-warning ring-2 ring-(--ui-bg)"
