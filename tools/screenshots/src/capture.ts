@@ -1042,8 +1042,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await adding.getByLabel('New Line item name').fill('Tomatoes');
   await adding.getByLabel('New Line item unit price').fill('2.49');
   await adding.getByLabel('New Line item quantity').fill('2');
-  // The stepper takes what is typed when it loses focus.
-  await adding.getByLabel('New Line item quantity').press('Tab');
+  // The stepper takes what is typed when it loses focus; blurred rather than tabbed away from,
+  // so no focus ring lands on the next control in the shot.
+  await adding.getByLabel('New Line item quantity').blur();
   await snap('c16-receipt-adding', true);
   await button('Add a Deposit refund').click();
   await page

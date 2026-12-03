@@ -83,7 +83,7 @@ const addable = computed<DropdownMenuItem[]>(() =>
 
 <template>
   <div>
-    <div v-if="rows.length > 0" role="group" :aria-labelledby="labelId" class="mb-1">
+    <div v-if="rows.length > 0" role="group" :aria-labelledby="labelId" class="mb-3">
       <p :id="labelId" class="mb-2 text-sm font-medium text-highlighted">
         {{ $t('contribution.title') }}
       </p>
@@ -122,9 +122,11 @@ const addable = computed<DropdownMenuItem[]>(() =>
             {{ $t('contribution.rest', { name: payer.name }) }}
             <YouBadge v-if="payer.id === you?.id" />
           </span>
+          <!-- Ends with the digits in the amount fields above: past the ✕ column (2.875rem)
+               and the field's own end padding (0.75rem). -->
           <span
             v-if="rest && rest.numerator >= 0n"
-            class="pe-[2.875rem] font-semibold text-highlighted tabular-nums"
+            class="pe-14.5 font-semibold text-highlighted tabular-nums"
           >
             {{ formatMoney(rest, currency, locale) }}
           </span>
@@ -140,7 +142,9 @@ const addable = computed<DropdownMenuItem[]>(() =>
         type="button"
         class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg pe-2 text-start font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <span class="grid size-8 place-items-center rounded-full bg-primary/10">
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 dark:ring-1 dark:ring-primary/25 dark:ring-inset"
+        >
           <UIcon name="i-lucide-plus" class="size-4" />
         </span>
         {{ $t('contribution.add') }}

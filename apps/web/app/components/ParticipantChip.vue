@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { Participant } from '@osi/owe-yeah-domain';
 
-// A Participant as a chip with their avatar, tinted when chosen, filling its cell of the
-// pickers' grid. Its mark says how the field picks: a round radio for one choice ("Paid by"),
-// a square checkbox for several ("For whom"), each empty until chosen. A real input covers the
-// chip, so it is announced and works from the keyboard like any other. Your own chip is
-// marked "you". `disabled` greys out someone who can't be picked here, e.g. who paid a
-// Repayment as its recipient. Long names are cut at the chip's maximum width.
+// A Participant as a chip with their avatar, filling its cell of the pickers' grid. Its mark
+// says how the field picks: a round radio for one choice ("Paid by"), a square checkbox for
+// several ("For whom"), each empty until chosen. Chosen, the chip takes a soft primary fill and
+// a solid primary mark but keeps every chip's neutral outline, so a field of chosen chips
+// doesn't compete with the form's main action. A real input covers the chip, so it is announced
+// and works from the keyboard like any other. Your own chip is marked "you". `disabled` greys
+// out someone who can't be picked here, e.g. who paid a Repayment as its recipient. Long names
+// are cut at the chip's maximum width.
 const {
   participant,
   type,
@@ -31,7 +33,7 @@ function change(event: Event): void {
 
 <template>
   <label
-    class="group relative flex h-11 min-w-0 items-center gap-2 rounded-full bg-default ps-1.5 pe-3 text-sm font-medium text-default ring ring-accented transition-colors has-checked:bg-primary/10 has-checked:text-highlighted has-checked:ring-primary/50 has-disabled:opacity-45 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary dark:has-checked:bg-primary/18 dark:has-checked:ring-primary/70"
+    class="group relative flex h-11 min-w-0 items-center gap-2 rounded-full bg-default ps-1.5 pe-3 text-sm font-medium text-default ring ring-accented transition-colors has-checked:bg-primary/10 has-checked:text-highlighted has-disabled:opacity-45 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary dark:has-checked:bg-primary/18"
   >
     <input
       :type="type"

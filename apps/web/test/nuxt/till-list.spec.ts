@@ -17,13 +17,14 @@ const openTrip = withOpenTrip({ you: ref(null) });
 
 /**
  * The Till list as the Receipt form holds it, with `lines` on it and what their unassigned
- * values come to after the Receipt discount, and its `pending` flag to read.
+ * values come to after the Receipt discount, and its `pending` flag and name to read.
  */
 async function tillList(
   lines: DraftLineItem[] = [],
   unassignedAfter: ReadonlyMap<string, Rational> | null = null,
-): Promise<{ wrapper: VueWrapper; pending: () => boolean }> {
+): Promise<{ wrapper: VueWrapper; pending: () => boolean; pendingName: () => string }> {
   const pending = ref(false);
+  const pendingName = ref('');
   const lineItems = ref<DraftLineItem[]>(lines);
   const wrapper = await mountSuspended(
     defineComponent({
@@ -36,11 +37,13 @@ async function tillList(
           'onUpdate:modelValue': (value: DraftLineItem[]) => (lineItems.value = value),
           pending: pending.value,
           'onUpdate:pending': (value: boolean) => (pending.value = value),
+          pendingName: pendingName.value,
+          'onUpdate:pendingName': (value: string) => (pendingName.value = value),
         }),
     }),
     openTrip,
   );
-  return { wrapper, pending: () => pending.value };
+  return { wrapper, pending: () => pending.value, pendingName: () => pendingName.value };
 }
 
 async function click(wrapper: VueWrapper, label: string): Promise<void> {
@@ -79,12 +82,25 @@ describe('TillList', () => {
   it('keeps goods with only a Deposit per unit typed pending', async () => {
     const { wrapper, pending } = await tillList();
     await click(wrapper, 'Add a Line item');
+    const extras = wrapper.findAll('button').find((b) => b.text().startsWith('Line discount'));
+    await extras!.trigger('click');
     await input(wrapper, 'New Line item Deposit per unit').setValue('0,25');
 
     await click(wrapper, 'Add a Deposit refund');
 
     expect(pending()).toBe(true);
     expect(input(wrapper, 'New Line item Deposit per unit').exists()).toBe(true);
+  });
+
+  it('names the pending goods once they have a name', async () => {
+    const { wrapper, pendingName } = await tillList();
+    await click(wrapper, 'Add a Line item');
+    await input(wrapper, 'New Line item unit price').setValue('2,49');
+    expect(pendingName()).toBe('');
+
+    await input(wrapper, 'New Line item name').setValue(' Tomatoes ');
+
+    expect(pendingName()).toBe('Tomatoes');
   });
 
   it('folds an empty add form when the other one opens', async () => {
@@ -134,5 +150,35 @@ describe('TillList', () => {
 
     expect(wrapper.text()).toContain('€10.00 not assigned yet (€9.00 after the Receipt discount)');
     expect(wrapper.text()).toContain('€30.00 not assigned yet (€27.00 after the Receipt discount)');
+  });
+
+  it('says one figure for unassigned units, what they come to after the Receipt discount', async () => {
+    const everyone = { mode: 'even' as const, participantIds: participants.map(({ id }) => id) };
+    const units = (after: boolean) => {
+      const line = draftLineItem({
+        name: 'Ice cream',
+        price: '1,50',
+        quantity: 4,
+        split: { mode: 'units', parts: [{ participantId: participants[0]!.id, units: 3 }] },
+      });
+      // A second line, so neither opens by itself.
+      const other = draftLineItem({ name: 'Bread', price: '1', quantity: 1, split: everyone });
+      return {
+        lines: [line, other],
+        after: after ? new Map([[line.key, rational(140n, 100n)]]) : null,
+      };
+    };
+
+    const discounted = units(true);
+    const { wrapper } = await tillList(discounted.lines, discounted.after);
+    // `FactLines` joins the facts with no-break spaces.
+    const read = (text: string) => text.replace(/\s+/g, ' ');
+    expect(read(wrapper.text())).toContain(
+      '1 of 4 units unassigned · €1.40 after the Receipt discount',
+    );
+
+    const plain = units(false);
+    const { wrapper: without } = await tillList(plain.lines, plain.after);
+    expect(read(without.text())).toContain('1 of 4 units unassigned · €1.50');
   });
 });

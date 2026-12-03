@@ -10,8 +10,8 @@ import type { DraftManualRate, RepaymentReading } from '~/utils/expense-draft';
 
 // What the Expense and Repayment forms say under their amount about its currency (picked with
 // the `CurrencyPill` beside the amount): in another currency than the Trip's, what `total`
-// comes to in the Trip currency ("≈" at a Provisional rate), and the Currency conversion, in
-// its own section across the bottom of the amount card: a Manual rate, typed as the amount
+// comes to in the Trip currency ("≈" at a Provisional rate), and the Manual rate, in its own
+// section across the bottom of the amount card, typed as the amount
 // actually charged or as a rate ("1 HUF = … EUR"), chosen above the field, whose label says
 // which it holds, in the currency it targets: the Trip currency, or the one it was typed for
 // when it was saved before the Trip currency changed. Under it, the rate it comes to, the
@@ -149,11 +149,11 @@ const value = computed({
 
     <section
       v-if="shown"
-      :aria-label="$t('rate.conversion')"
+      :aria-label="$t('rate.manual')"
       class="-mx-4 mt-3 space-y-3 border-t border-default px-4 pt-4 text-start"
     >
       <div>
-        <h3 class="text-sm font-medium text-highlighted">{{ $t('rate.conversion') }}</h3>
+        <h3 class="text-sm font-medium text-highlighted">{{ $t('rate.manual') }}</h3>
         <p v-if="notCovered" class="mt-0.5 text-sm text-muted">
           {{
             manualRate.value === ''
@@ -193,7 +193,7 @@ const value = computed({
         </div>
         <MoneyInput v-else v-model="value" :currency="manualRate.currency" class="w-full" />
       </UFormField>
-      <p v-if="derived" class="text-sm text-default tabular-nums">{{ derived }}</p>
+      <p v-if="derived" class="text-sm text-muted tabular-nums">{{ derived }}</p>
     </section>
   </div>
 </template>

@@ -4,11 +4,12 @@ import { rational } from '@osi/owe-yeah-domain';
 // The large amount field that opens the Expense and Repayment forms: a quiet field that reads
 // as editable even while empty, the currency marked as every amount on the form marks it
 // (`currencySymbol`: "€ 0.00", "0,00 €"; a bare code like "HUF" is left to the picker) with a
-// "0.00" placeholder in its decimals, and a decimal keypad on phones. Its end is left free for
-// the currency picker, which the form lays over it (outside the field, so the picker isn't
-// taken for the amount's input), so amount and currency are one row. The field keeps one
-// outline in every state, so an error recolours it rather than moving what is around it.
-// `currency` also labels the field for screen readers. What is typed is read leniently
+// dimmed "0.00" placeholder in its decimals, and a decimal keypad on phones. Out of focus it
+// shows the amount formatted ("32,000"), what was typed while it is edited (`useMoneyDisplay`).
+// Its end is left free for the currency picker, which the form lays over it (outside the field,
+// so the picker isn't taken for the amount's input), so amount and currency are one row. The
+// field keeps one outline in every state, so an error recolours it rather than moving what is
+// around it. `currency` also labels the field for screen readers. What is typed is read leniently
 // (`parseMoney`) by the Expense draft the form reads (`readDraft`).
 const { currency } = defineProps<{ currency: string }>();
 const amount = defineModel<string>({ required: true });
@@ -16,6 +17,7 @@ const amount = defineModel<string>({ required: true });
 const { locale } = useI18n();
 
 const placeholder = computed(() => formatMoney(rational(0n), currency, locale.value, 'number'));
+const { shown, onFocus, onBlur } = useMoneyDisplay(amount, () => currency);
 // The currency's mark; none where it is only its code ("HUF"), which the picker beside it says.
 const symbol = computed(() => {
   const mark = currencySymbol(currency, locale.value);
@@ -23,7 +25,7 @@ const symbol = computed(() => {
 });
 
 // As wide as what is typed, so the mark after it stays next to the digits.
-const width = computed(() => `${Math.max((amount.value || placeholder.value).length, 1)}ch`);
+const width = computed(() => `${Math.max((shown.value || placeholder.value).length, 1)}ch`);
 </script>
 
 <template>
@@ -39,7 +41,7 @@ const width = computed(() => `${Math.max((amount.value || placeholder.value).len
         {{ symbol.text }}
       </span>
       <UInput
-        :model-value="amount"
+        :model-value="shown"
         inputmode="decimal"
         :placeholder="placeholder"
         variant="none"
@@ -47,9 +49,11 @@ const width = computed(() => `${Math.max((amount.value || placeholder.value).len
         :style="{ width }"
         class="max-w-full min-w-0"
         :ui="{
-          base: 'h-16 px-0 text-amount font-semibold tracking-tight text-highlighted tabular-nums ring-0! outline-none! placeholder:text-muted',
+          base: 'h-16 px-0 text-amount font-semibold tracking-tight text-highlighted tabular-nums ring-0! outline-none! placeholder:text-dimmed',
         }"
         @update:model-value="amount = String($event)"
+        @focus="onFocus"
+        @blur="onBlur"
       />
       <span
         v-if="symbol && !symbol.before"

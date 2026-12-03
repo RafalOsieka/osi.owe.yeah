@@ -37,7 +37,7 @@ const model = defineModel<T>({ required: true });
       :class="
         onCanvas
           ? 'aria-pressed:bg-elevated aria-pressed:font-semibold aria-pressed:ring-1 aria-pressed:ring-default'
-          : 'aria-pressed:bg-default aria-pressed:shadow-sm dark:aria-pressed:bg-accented'
+          : 'aria-pressed:bg-default aria-pressed:font-semibold aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-default dark:aria-pressed:bg-accented'
       "
       @click="model = option.value"
     >

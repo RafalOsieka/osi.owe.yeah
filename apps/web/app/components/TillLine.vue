@@ -21,13 +21,15 @@ import {
 // in full rather than cut short: name, quantity × unit price, how it is split, its Line
 // discount and Deposit, its total after that discount, and what is not assigned yet (by units
 // and their value where it has them, as on the detail page), or what of it can't be read
-// (`readLineItem`). A Deposit refund is marked so. Open, its header keeps only its "Line total"
-// (the name is in the field below) and it is edited in place, closed again with Done: name, unit
-// price, quantity, Split mode and that mode's inputs ("you" marked) with how much of the line
-// they assign, then the Line discount and Deposit per unit (folded until wanted), moving it up
-// or down, and removing it. A Deposit refund has only a name, an amount and a split, and reads
-// as a negative amount. Switching the Split mode starts that mode from scratch
-// (`chooseSplitMode`). Its `id` lets the Receipt total point at it.
+// (`readLineItem`); a line with a problem is flagged by an amber bar down its whole height. A
+// Deposit refund is marked so. Open, its header keeps its name and total, on a surface a step
+// apart from the card, and it is edited in place, closed again with Done: name, unit price,
+// quantity, Split mode and that mode's inputs ("you" marked) with how much of the line they
+// assign, then the Line discount and Deposit per unit (folded until wanted, the two money fields
+// in one column), and a footer to move it up or down (off at either end) and remove it; the
+// dividers inside it are inset, so full-width ones only part Line items. A Deposit refund has
+// only a name, an amount and a split, and reads as a negative amount. Switching the Split mode
+// starts that mode from scratch (`chooseSplitMode`). Its `id` lets the Receipt total point at it.
 const {
   participants,
   currency,
@@ -203,6 +205,9 @@ const modes: readonly SplitMode[] = ['even', 'units', 'amounts'];
 
 // One look for every stepper: − and + alike, and plainly off at the limit.
 const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
+
+// A field with a `HelpTip` keeps it right after its label, not at the row's far end.
+const tipped = { labelWrapper: 'justify-start' };
 </script>
 
 <template>
@@ -210,14 +215,14 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
     :id="`line-${line.key}`"
     class="relative scroll-mt-20"
     :class="{
-      'before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-e-full before:bg-warning':
+      'before:absolute before:inset-y-0 before:start-0 before:w-1 before:rounded-e-full before:bg-warning':
         unassigned || !item || problems.length,
     }"
   >
     <button
       type="button"
       class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3.5 text-start leading-snug transition-colors hover:bg-elevated/60 active:bg-elevated"
-      :class="{ 'bg-elevated/60': open }"
+      :class="{ 'bg-elevated/60 dark:bg-elevated': open }"
       :aria-expanded="open"
       :aria-controls="editorId"
       @click="open = !open"
@@ -225,12 +230,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
       <!-- The name and the total share the first row; what the line is runs under both, the
            full width, so a list of names never wraps one alone onto a line. -->
       <span class="min-w-0">
-        <span class="block font-medium break-words text-highlighted" :class="{ 'sr-only': open }">
-          {{ name }}
-        </span>
-        <span v-if="open" class="block text-sm text-muted" aria-hidden="true">
-          {{ $t('receipt.lineTotal') }}
-        </span>
+        <span class="block font-medium break-words text-highlighted">{{ name }}</span>
       </span>
       <span class="flex shrink-0 items-center gap-1.5 font-semibold text-highlighted tabular-nums">
         {{ shares && money(shares.net) }}
@@ -260,16 +260,19 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
         <span v-for="problem in problems" :key="problem" class="mt-0.5 block text-sm text-warning">
           {{ $t(`receipt.problem.${problem}`) }}
         </span>
-        <span
+        <FactLines
           v-if="missing && problems.length === 0"
-          class="mt-0.5 block text-sm font-medium text-warning"
-        >
-          {{ missing }}
-        </span>
+          :text="missing"
+          class="mt-0.5 text-sm font-medium text-warning"
+        />
       </span>
     </button>
 
-    <div v-if="open" :id="editorId" class="space-y-3 bg-elevated/60 px-4 pt-0.5 pb-3">
+    <div
+      v-if="open"
+      :id="editorId"
+      class="space-y-3 bg-elevated/60 px-4 pt-0.5 pb-3 dark:bg-elevated"
+    >
       <UFormField :label="$t('receipt.name')">
         <UInput
           :model-value="line.name"
@@ -282,6 +285,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
         <UFormField
           :label="line.refund ? $t('receipt.refundAmount') : $t('receipt.unitPrice')"
           class="min-w-0 flex-1"
+          :ui="tipped"
         >
           <template v-if="line.refund" #hint>
             <HelpTip :label="$t('receipt.depositRefund')" :text="$t('receipt.refundHelp')" />
@@ -294,7 +298,12 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
             @update:model-value="update({ price: $event })"
           />
         </UFormField>
-        <UFormField v-if="!line.refund" :label="$t('receipt.quantity')" class="w-36 shrink-0">
+        <UFormField
+          v-if="!line.refund"
+          :label="$t('receipt.quantity')"
+          class="w-36 shrink-0"
+          :ui="tipped"
+        >
           <template #hint>
             <HelpTip :label="$t('receipt.quantity')" :text="$t('receipt.weighedHelp')" />
           </template>
@@ -389,7 +398,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
       <template v-if="!line.refund">
         <button
           type="button"
-          class="-mx-4 flex min-h-11 w-[calc(100%+2rem)] cursor-pointer items-center gap-2 border-t border-default px-4 text-start text-sm font-medium text-default"
+          class="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-default text-start text-sm font-medium text-default"
           :aria-expanded="extrasOpen"
           :aria-controls="`${editorId}-extras`"
           @click="extrasOpen = !extrasOpen"
@@ -416,58 +425,68 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
           <UFormField
             :label="$t('receipt.depositPerUnit')"
             :error="readable('deposit') ? undefined : $t('receipt.depositUnreadable')"
+            :ui="tipped"
           >
             <template #hint>
               <HelpTip :label="$t('receipt.depositPerUnit')" :text="$t('receipt.depositHelp')" />
             </template>
-            <MoneyInput
-              :model-value="line.deposit"
-              :currency="currency"
-              class="w-full"
-              @update:model-value="update({ deposit: $event })"
-            />
+            <!-- In the Line discount's column: as wide as its field beside the €/% control. -->
+            <div class="flex gap-2">
+              <MoneyInput
+                :model-value="line.deposit"
+                :currency="currency"
+                class="min-w-0 flex-1"
+                @update:model-value="update({ deposit: $event })"
+              />
+              <span class="w-32 shrink-0" aria-hidden="true" />
+            </div>
           </UFormField>
         </div>
       </template>
 
-      <div class="-mx-4 flex items-center gap-1 border-t border-default px-2 pt-3">
-        <UButton
-          v-if="!(first && last)"
-          icon="i-lucide-arrow-up"
-          color="neutral"
-          variant="ghost"
-          square
-          :disabled="first"
-          :aria-label="$t('receipt.moveUp')"
-          @click="emit('move', -1)"
-        />
-        <UButton
-          v-if="!(first && last)"
-          icon="i-lucide-arrow-down"
-          color="neutral"
-          variant="ghost"
-          square
-          :disabled="last"
-          :aria-label="$t('receipt.moveDown')"
-          @click="emit('move', 1)"
-        />
-        <!-- Remove stays quieter than Done: neutral, with only its icon in red. -->
-        <UButton
-          :label="$t('receipt.remove')"
-          icon="i-lucide-trash-2"
-          color="neutral"
-          variant="ghost"
-          :ui="{ leadingIcon: 'text-error' }"
-          @click="emit('remove')"
-        />
-        <UButton
-          :label="$t('receipt.done')"
-          color="neutral"
-          variant="soft"
-          size="lg"
-          class="ms-auto px-6"
-          @click="open = false"
-        />
+      <!-- Move and Remove stay apart, and Remove stays quieter than Done: neutral, regular
+           weight, its label alone (the bar is too narrow at 390 px for its icon to keep a clear
+           gap). Done ends on the content inset, as the fields do; in dark its fill is a step up
+           (`bg-accented`), as its soft fill is the open line's own surface there. -->
+      <div class="border-t border-default pt-3">
+        <div class="-ms-2 flex items-center gap-1">
+          <template v-if="!(first && last)">
+            <UButton
+              icon="i-lucide-arrow-up"
+              color="neutral"
+              variant="ghost"
+              square
+              :disabled="first"
+              :aria-label="$t('receipt.moveUp')"
+              class="disabled:opacity-30"
+              @click="emit('move', -1)"
+            />
+            <UButton
+              icon="i-lucide-arrow-down"
+              color="neutral"
+              variant="ghost"
+              square
+              :disabled="last"
+              :aria-label="$t('receipt.moveDown')"
+              class="disabled:opacity-30"
+              @click="emit('move', 1)"
+            />
+          </template>
+          <UButton
+            :label="$t('receipt.remove')"
+            color="neutral"
+            variant="ghost"
+            class="ms-auto font-normal"
+            @click="emit('remove')"
+          />
+          <UButton
+            :label="$t('receipt.done')"
+            color="neutral"
+            variant="soft"
+            class="dark:bg-accented"
+            @click="open = false"
+          />
+        </div>
       </div>
     </div>
   </li>
