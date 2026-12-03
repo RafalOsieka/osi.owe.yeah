@@ -15,6 +15,8 @@ export default defineConfig({
     trailingComma: 'all',
     bracketSpacing: true,
     htmlWhitespaceSensitivity: 'ignore',
+    // One paragraph per line, and tables wider than printWidth stay compact instead of padded.
+    proseWrap: 'never',
     endOfLine: 'lf',
     sortPackageJson: false,
     ignorePatterns: [

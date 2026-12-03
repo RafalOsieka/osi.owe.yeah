@@ -19,11 +19,12 @@ import {
 // heading: one line after the other, each opened in place to edit it (one at a time, `openKey`),
 // then the add forms, each folded into a row until tapped: one for goods, shaped as an open
 // Line item (its header "New Line item" with the line's total, the optional Line discount and
-// Deposit per unit folded until wanted), and one for a Deposit refund. An open add form is a
-// pending line, tinted, showing the split it will get and saying it isn't on the Receipt until
-// it is added (or discarded, which clears it); `pending` tells the form while either has
-// something typed, and `pendingName` the goods' name, if typed, for the form to name what is
-// pending. Such a form stays open when the other one opens. Whatever the slot holds
+// Deposit per unit folded until wanted, and its footer, Discard then Add Line item, weighted as
+// an open line's), and one for a Deposit refund. An open add form is a pending line, tinted,
+// showing the split it will get and saying it isn't on the Receipt until it is added (or
+// discarded, which clears it); `pending` tells the form while either has something typed, and
+// `pendingName` the goods' name, if typed, for the form to name what is pending. Such a form
+// stays open when the other one opens. Whatever the slot holds
 // (the Receipt's sums) closes the card. New goods copy the previous goods' split when it was
 // Even, and otherwise start Even across all Participants; a Deposit refund always starts Even
 // across all Participants.

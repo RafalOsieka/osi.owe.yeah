@@ -27,9 +27,12 @@ import {
 // quantity, Split mode and that mode's inputs ("you" marked) with how much of the line they
 // assign, then the Line discount and Deposit per unit (folded until wanted, the two money fields
 // in one column), and a footer to move it up or down (off at either end) and remove it; the
-// dividers inside it are inset, so full-width ones only part Line items. A Deposit refund has
-// only a name, an amount and a split, and reads as a negative amount. Switching the Split mode
-// starts that mode from scratch (`chooseSplitMode`). Its `id` lets the Receipt total point at it.
+// dividers inside it are inset, so full-width ones only part Line items. Its footer's actions are
+// neutral, never red, and Remove Line item is in regular weight, so Done, which keeps its weight
+// (and in dark a fill a step above the open surface), reads as what finishes the edit. A Deposit
+// refund has only a name, an amount and a split, and reads as a negative amount. Switching the
+// Split mode starts that mode from scratch (`chooseSplitMode`). Its `id` lets the Receipt total
+// point at it.
 const {
   participants,
   currency,

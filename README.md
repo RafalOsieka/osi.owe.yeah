@@ -6,11 +6,7 @@
 
 **Keep track of shared expenses and see who owes whom, on trips, weekends away, or whenever a group shares costs.**
 
-[![PR CI](https://github.com/RafalOsieka/osi.owe.yeah/actions/workflows/ci.yml/badge.svg)](https://github.com/RafalOsieka/osi.owe.yeah/actions/workflows/ci.yml)
-![Node](https://img.shields.io/badge/node-%5E26.13-339933?logo=node.js&logoColor=white)
-![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![PR CI](https://github.com/RafalOsieka/osi.owe.yeah/actions/workflows/ci.yml/badge.svg)](https://github.com/RafalOsieka/osi.owe.yeah/actions/workflows/ci.yml) ![Node](https://img.shields.io/badge/node-%5E26.13-339933?logo=node.js&logoColor=white) ![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Try it](https://owe-yeah-test.osieka.dev) • [Features](#features) • [What's next](#whats-next) • [Getting started](#getting-started) • [Development](#development) • [Project structure](#project-structure) • [Deployment](#deployment) • [Documentation](#documentation)
 
@@ -88,13 +84,13 @@ The Docker-backed suites start their own `postgres:18-alpine` container, so they
 
 A pnpm workspace:
 
-| Path                     | Package                     | Purpose                                                                                  |
-| ------------------------ | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `apps/web`               | `@osi/owe-yeah-web`         | Nuxt 4 SPA with Nuxt UI, offline storage in IndexedDB, and the Nitro server with its API |
-| `apps/migrator`          | `@osi/owe-yeah-migrator`    | One-shot step that applies the SQL migrations in `apps/migrator/migrations` and exits    |
-| `packages/domain`        | `@osi/owe-yeah-domain`      | Pure TypeScript domain rules on exact rationals, shared by the browser and the server    |
-| `tools/oxlint/anti-slop` |                             | Custom Oxlint rules                                                                      |
-| `tools/screenshots`      | `@osi/owe-yeah-screenshots` | Seeds Trips into a running app and captures every screen for design reviews              |
+| Path | Package | Purpose |
+| --- | --- | --- |
+| `apps/web` | `@osi/owe-yeah-web` | Nuxt 4 SPA with Nuxt UI, offline storage in IndexedDB, and the Nitro server with its API |
+| `apps/migrator` | `@osi/owe-yeah-migrator` | One-shot step that applies the SQL migrations in `apps/migrator/migrations` and exits |
+| `packages/domain` | `@osi/owe-yeah-domain` | Pure TypeScript domain rules on exact rationals, shared by the browser and the server |
+| `tools/oxlint/anti-slop` |  | Custom Oxlint rules |
+| `tools/screenshots` | `@osi/owe-yeah-screenshots` | Seeds Trips into a running app and captures every screen for design reviews |
 
 ## Deployment
 
