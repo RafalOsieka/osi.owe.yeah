@@ -5,12 +5,13 @@ import { toExpense } from '~/sync/local-trip';
 
 // An Expense's detail page: the Expense in full, with its total converted into the Trip
 // currency; on top, why it is not synced yet if it isn't; at the bottom, one quiet card with
-// its History (who last edited it and when, "you" for you) and Delete,
+// its History (who last changed it and when, "you" for you) and Delete,
 // named for what it deletes (Expense, Income or Repayment). A Conflict shows as an amber
-// notice saying the details are this device's change, with a full-width primary Choose a change that
-// opens the Conflict screen, Edit stepping back meanwhile; a rejected change is fixed with Edit
-// or discarded, and one the server couldn't read is saved again from Edit or discarded. Edit
-// opens the Expense form. Delete moves it to Recently deleted, with Undo
+// notice naming who made the other change (you on another device, someone, or nobody the Trip
+// knows) and saying the details are this device's change, with a full-width primary Choose a
+// change that opens the Conflict screen; a rejected change is fixed with Edit or discarded, and
+// one the server couldn't read is saved again from Edit or discarded. Edit, the same in every
+// state, opens the Expense form. Delete moves it to Recently deleted, with Undo
 // for a moment. Should the Expense go (deleted, or a discarded new one), so does the page. Seen
 // read-only, there is neither Edit nor Delete, only its History.
 definePageMeta({ viewTransition: { toTypes: ['forward'], fromTypes: ['back'] }, readOnly: true });
@@ -30,7 +31,7 @@ watch(expense, (now, before) => {
   if (before && !now) void back(tripPage.value);
 });
 
-// "Last edited by Kasia, 2 hours ago" ("by you" when it was you), by the
+// "Last changed by Kasia · 2 hours ago" ("by you" when it was you), by the
 // server's clock once it has the change.
 const lastEdited = computed(() => {
   const edited = expense.value?.edited;
@@ -63,14 +64,19 @@ const labels = computed(() => {
   }
 });
 
-// The Conflict, when there is one: who else changed the Expense.
+// The Conflict, when there is one: who made the other change, you on another device included.
 const conflict = computed(() => {
   const unsynced = expense.value?.unsynced;
   if (unsynced?.status !== 'conflict') return null;
-  const author = everyone.value.find(({ id }) => id === unsynced.current.edited?.by);
-  return {
-    title: author ? t('sync.conflictBy', { name: author.name }) : t('sync.conflictBySomeone'),
-  };
+  const author = whoMadeIt(unsynced.current.edited?.by, you.value, everyone.value);
+  switch (author.is) {
+    case 'you':
+      return { title: t('sync.conflictByYou') };
+    case 'named':
+      return { title: t('sync.conflictBy', { name: author.participant.name }) };
+    case 'nobody':
+      return { title: t('sync.conflictBySomeone') };
+  }
 });
 
 // Which Trip rules the last delete broke; the Expense stays as it was.
@@ -128,8 +134,7 @@ useHead({ title: () => expense.value?.title ?? t('expense.notFound') });
   <NuxtLayout name="form" :title="expense?.title ?? ''" :parent="tripPage" title-hidden>
     <template v-if="expense && !readOnly" #actions>
       <UButton
-        :color="conflict ? 'neutral' : 'primary'"
-        :variant="conflict ? 'ghost' : 'soft'"
+        variant="soft"
         icon="i-lucide-pencil"
         :label="$t('expense.editShort')"
         :aria-label="labels.edit"

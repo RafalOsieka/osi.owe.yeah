@@ -14,10 +14,11 @@ import {
 } from '@osi/owe-yeah-domain';
 
 // Where a Participant's share comes from, as a sheet headed by their avatar and name (and
-// what it is of, e.g. the Receipt's title): each
+// what it is of, e.g. the Receipt's title, in line with the name): each
 // part of it (plain Expenses, goods, discounts, Deposits, Deposit refunds, what is not
 // assigned yet, in amber with a line on why it is theirs for now, and Income), in the order the
-// Receipt's summary uses, summed up in the share. The title carries "you" when it is yours.
+// Receipt's summary uses, summed up in the share. Your own reads "Your Share" ("Your Balance"
+// from the Balances tab), in the title and the share's row.
 // Opened from a share on a Receipt; or, from their bar on the Balances tab, where the share is
 // their Share of spending, also with what they paid towards Expenses and the Repayments they
 // made, both with a minus as they come off the share, the Repayments they received (each
@@ -51,14 +52,14 @@ const open = defineModel<boolean>('open', { required: true });
 const { t, locale } = useI18n();
 
 // The order the parts show in, as the Receipt's summary reads: the goods after their Line
-// discounts, then Deposit refunds, the Receipt discount and Deposits.
+// discounts, then the Receipt discount, Deposits and Deposit refunds.
 const ORDER = [
   'expenses',
   'goods',
   'lineDiscounts',
-  'depositRefunds',
   'receiptDiscounts',
   'deposits',
+  'depositRefunds',
   'unassigned',
   'income',
 ] as const satisfies readonly BreakdownPart[];
@@ -75,12 +76,15 @@ const rounded = (amount: Rational, provisional = false) =>
     provisional,
   );
 
-// "Kasia's balance" on the Balances tab, where it ends in it; "Kasia's share" on a Receipt.
-const title = computed(() =>
-  balance
+const yours = computed(() => participant.id === you);
+// "Kasia's Balance" on the Balances tab, where it ends in it; "Kasia's Share" on a Receipt;
+// "Your Balance" and "Your Share" for your own.
+const title = computed(() => {
+  if (yours.value) return balance ? t('breakdown.yourBalance') : t('breakdown.yourShare');
+  return balance
     ? t('breakdown.balanceTitle', { name: participant.name })
-    : t('breakdown.title', { name: participant.name }),
-);
+    : t('breakdown.title', { name: participant.name });
+});
 
 const sheet = computed(() => {
   const inexact = (amount: Rational) => !roundMoney(amount, currency).exact;
@@ -138,11 +142,7 @@ const sheet = computed(() => {
 const notes = computed(() =>
   [
     ...(sheet.value.unassigned
-      ? [
-          participant.id === you
-            ? t('breakdown.unassignedRuleYours')
-            : t('breakdown.unassignedRule'),
-        ]
+      ? [yours.value ? t('breakdown.unassignedRuleYours') : t('breakdown.unassignedRule')]
       : []),
     ...(sheet.value.partsRounded ? [t('breakdown.roundedParts')] : []),
     ...(sheet.value.provisional ? [t('breakdown.provisional')] : []),
@@ -153,25 +153,24 @@ const notes = computed(() =>
 // with "≈" when it is `provisional`.
 function outcomeOf(rounded: Rational, provisional: boolean) {
   const sign = shownSign(rounded, currency);
-  const yours = participant.id === you;
   const name = participant.name;
   const amount = formatMoney(absolute(rounded), currency, locale.value, 'currency', provisional);
   if (sign < 0) {
     return {
-      label: yours ? t('balances.owe') : t('breakdown.owes', { name }),
+      label: yours.value ? t('balances.owe') : t('breakdown.owes', { name }),
       amount,
       tone: 'text-error',
     };
   }
   if (sign > 0) {
     return {
-      label: yours ? t('balances.owed') : t('breakdown.isOwed', { name }),
+      label: yours.value ? t('balances.owed') : t('breakdown.isOwed', { name }),
       amount,
       tone: 'text-success',
     };
   }
   return {
-    label: yours ? t('balances.even') : t('breakdown.isEven', { name }),
+    label: yours.value ? t('balances.even') : t('breakdown.isEven', { name }),
     amount,
     tone: 'text-muted',
   };
@@ -184,8 +183,11 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
       <span class="flex items-center gap-3">
         <ParticipantAvatar :participant="participant" size="md" />
         {{ title }}
-        <YouBadge v-if="participant.id === you" />
       </span>
+    </template>
+    <!-- In line with the title's text: past the avatar (size-8) and the gap. -->
+    <template v-if="context" #description>
+      <span class="block ps-11">{{ context }}</span>
     </template>
     <template #body>
       <dl class="tabular-nums">
@@ -201,7 +203,11 @@ function outcomeOf(rounded: Rational, provisional: boolean) {
         <div
           class="mt-1 flex justify-between gap-3 border-t border-default pt-2.5 pb-1.5 font-semibold text-highlighted"
         >
-          <dt>{{ $t('breakdown.share', { name: participant.name }) }}</dt>
+          <dt>
+            {{
+              yours ? $t('breakdown.yourShare') : $t('breakdown.share', { name: participant.name })
+            }}
+          </dt>
           <dd class="shrink-0">{{ sheet.share }}</dd>
         </div>
         <template v-if="sheet.outcome">

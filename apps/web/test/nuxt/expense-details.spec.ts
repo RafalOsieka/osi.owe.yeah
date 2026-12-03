@@ -37,14 +37,15 @@ const lidl: Expense = {
 };
 
 describe('a Receipt with a Receipt discount and several unassigned Line items', () => {
-  it('says on each line what it comes to after the Receipt discount', async () => {
+  it('says on each line only what it comes to after the Receipt discount', async () => {
     const wrapper = await mountSuspended(ExpenseDetails, { props: { expense: lidl }, ...openTrip });
 
     expect(wrapper.text()).toContain('€36.00 unassigned');
     expect(wrapper.findAll('li[id]').map((line) => line.text())).toEqual([
-      expect.stringContaining('€10.00 not assigned yet (€9.00 after the Receipt discount)'),
-      expect.stringContaining('€30.00 not assigned yet (€27.00 after the Receipt discount)'),
+      expect.stringContaining('€9.00 not assigned yet'),
+      expect.stringContaining('€27.00 not assigned yet'),
     ]);
+    expect(wrapper.text()).not.toContain('after the Receipt discount');
   });
 });
 

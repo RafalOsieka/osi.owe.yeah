@@ -33,7 +33,7 @@ test('a Line discount follows the Units and a Receipt discount is shared by what
   await beer.getByRole('button', { name: 'Line discount and Deposit' }).click();
   await beer.getByRole('textbox', { name: 'Line discount' }).fill('1');
   await beer.getByRole('button', { name: 'Done' }).click();
-  await expect(beer).toContainText('€1.00 off, included');
+  await expect(beer).toContainText('Includes €1.00 off');
   const total = page.getByRole('status', { name: 'Receipt total' });
   await expect(total).toHaveText('€9.00');
 
@@ -57,7 +57,7 @@ test('a Line discount follows the Units and a Receipt discount is shared by what
   await expect(otherRow).toContainText('you lent €4.86');
   await otherRow.click();
   const main = otherPage.getByRole('main');
-  await expect(main).toContainText('€1.00 off, included');
+  await expect(main).toContainText('Includes €1.00 off');
   await expect(main).toContainText('Receipt discount');
   await expect(main).toContainText('10% off (−€0.90)');
   await other.close();
@@ -116,7 +116,7 @@ test('a Deposit is never discounted, and a Deposit refund comes off the Receipt 
   await expect(otherRow).toContainText('you lent €4.18');
   await otherRow.click();
   const main = otherPage.getByRole('main');
-  await expect(main).toContainText('Deposit €2.50');
+  await expect(main).toContainText('Plus €2.50 Deposit');
   await expect(main).toContainText('Deposit refund');
   await expect(main).toContainText('Deposits');
   await other.close();
@@ -168,10 +168,10 @@ test('a share on a Receipt and a bar on Balances open where the share comes from
     .getByRole('region', { name: 'Everyone' })
     .getByRole('button', { name: /Kasia/ })
     .click();
-  const kasia = page.getByRole('dialog', { name: "Kasia's Balance" });
-  await expect(kasia).toContainText('Paid towards Expenses−€6.27');
-  await expect(kasia).toContainText("Kasia's Share€2.09");
   // Kasia is who you are.
+  const kasia = page.getByRole('dialog', { name: 'Your Balance' });
+  await expect(kasia).toContainText('Paid towards Expenses−€6.27');
+  await expect(kasia).toContainText('Your Share€2.09');
   await expect(kasia).toContainText("You're owed€4.18");
 });
 
@@ -329,7 +329,7 @@ test('record a plain Expense, read it, edit it, and see the balances', async ({ 
   await row.click();
   await expect(page.getByRole('heading', { name: 'Lidl Rovinj' })).toBeVisible();
   await expect(main).toContainText('11:30 PM');
-  const shares = page.getByRole('region', { name: 'For whom · Even' }).getByRole('listitem');
+  const shares = page.getByRole('region', { name: 'Shares · Even' }).getByRole('listitem');
   await expect(shares).toHaveCount(3);
   await expect(shares.filter({ hasText: 'Ola' })).toContainText('≈ €3.33');
 
@@ -641,7 +641,7 @@ test('delete an Expense, bring it back from Recently deleted, and restore an old
   await page.getByRole('link', { name: 'Edit Expense' }).click();
   await page.getByLabel('Amount').fill('45');
   await page.getByRole('button', { name: 'Save Expense' }).click();
-  await expect(main).toContainText('Last edited by you · just now');
+  await expect(main).toContainText('Last changed by you · just now');
 
   // Deleted, it leaves the Expenses tab for Recently deleted.
   await page.getByRole('button', { name: 'Delete Expense' }).click();

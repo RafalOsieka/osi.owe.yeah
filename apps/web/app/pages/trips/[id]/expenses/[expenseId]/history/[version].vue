@@ -4,9 +4,9 @@ import { findExpense } from '~/sync/local-trip';
 // One Revision of an Expense, opened from its History: the whole Expense as that change left
 // it, titled "Earlier Revision" (or "Current Revision"), under a read-only notice saying who
 // made the change, or added the Expense for the first Revision, and exactly when, on the
-// device's clock. Everything that differs from the Expense now is marked in amber below, the
-// total with what it is now under it (`ExpenseDetails`), and the notice names what differs;
-// or says nothing does. Restore saves it again as a normal change on top of the current
+// device's clock. Everything that differs from the Expense now gets the neutral highlight
+// below, the header's title and total included, the total with what it is now under it
+// (`ExpenseDetails`), and the notice names what differs in one sentence; or says nothing does. Restore saves it again as a normal change on top of the current
 // version (so it can cause a Conflict), deleted or not, keeping the current version in
 // History, as the line beside it says, and opens the Expense. Not offered for a Revision that deleted the Expense, nor for
 // the version the Expense is at, nor in a Trip seen read-only. Loads as History does, with a
@@ -60,13 +60,14 @@ const now = computed(() => {
   if (!then || !shown || isCurrent.value) return null;
   const fields = changedFields(then, shown);
   if (fields.length === 0) return t('history.sameAsNow');
+  // The amount moves the payer's part and the shares with it, as marked below; said last, so
+  // the sentence ends on what that moves.
+  const others = fields.filter((field) => field !== 'amount');
   return t('history.differsFromNow', {
-    fields: new Intl.ListFormat(locale.value).format(
-      // The amount moves the payer's part and the shares with it, as marked below.
-      fields.map((field) =>
-        field === 'amount' ? t('history.amountAndShares') : t(`history.field.${field}`),
-      ),
-    ),
+    fields: new Intl.ListFormat(locale.value).format([
+      ...others.map((field) => t(`history.differsIn.${field}`)),
+      ...(fields.includes('amount') ? [t('history.amountAndShares')] : []),
+    ]),
   });
 });
 

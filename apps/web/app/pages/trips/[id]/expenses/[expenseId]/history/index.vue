@@ -2,9 +2,9 @@
 import { findExpense } from '~/sync/local-trip';
 
 // An Expense's History, opened from its detail page, under the Expense's title: its
-// Revisions, newest first, each with who made it ("You" when it was you), when,
-// what it did, for an edit what it changed, and the total after it, with what it was
-// before when the change moved it; the version the
+// Revisions, newest first, each titled with what it did, for an edit what it changed
+// ("Changed amount"), over who made it ("You" when it was you) and when, and the total after
+// it, with what it was before when the change moved it; the version the
 // Expense is at is marked Current. Read-only; each Revision opens (chevron) as the whole old
 // Expense, where it can be restored (except in a Trip seen read-only). Needs a connection: a
 // spinner shows while it loads, and a failed load offers Try again.
@@ -37,7 +37,13 @@ const rows = computed(() => {
     const when = formatTimeAgo(at, now, locale.value, t('history.justNow'));
     return {
       version: revision.version,
-      kind: t(`history.kind.${kind}`),
+      // What it did; for an edit, what it changed, when it names anything.
+      title:
+        changed.length > 0
+          ? t('history.changed', {
+              fields: list.format(changed.map((field) => t(`history.field.${field}`))),
+            })
+          : t(`history.kind.${kind}`),
       current: revision.version === currentVersion.value,
       author: author.is === 'nobody' ? null : author.participant,
       byline:
@@ -46,12 +52,6 @@ const rows = computed(() => {
           : author.is === 'named'
             ? t('history.rowBy', { name: author.participant.name, when })
             : t('history.rowByNobody', { when }),
-      changed:
-        changed.length > 0
-          ? t('history.changed', {
-              fields: list.format(changed.map((field) => t(`history.field.${field}`))),
-            })
-          : null,
       total: money(after),
       // The total before an edit that moved it, in its own currency.
       was:
@@ -67,28 +67,28 @@ useHead({ title: () => t('history.title') });
 
 <template>
   <NuxtLayout name="form" :title="$t('history.title')" :parent="detail">
-    <p v-if="expense" class="mb-3 px-1 text-toned wrap-anywhere">{{ expense.title }}</p>
+    <h2 v-if="expense" class="section-heading wrap-anywhere">{{ expense.title }}</h2>
     <ul v-if="rows.length > 0" class="card divide-y divide-default overflow-hidden">
       <li v-for="row in rows" :key="row.version">
         <NuxtLink :to="`${detail}/history/${row.version}`" class="card-row">
           <ParticipantAvatar v-if="row.author" :participant="row.author" size="md" />
           <UIcon v-else name="i-lucide-user-round" class="size-8 shrink-0 text-dimmed" />
           <span class="min-w-0 flex-1 leading-snug">
-            <span class="flex items-center gap-2">
-              <span class="truncate font-medium text-highlighted">{{ row.kind }}</span>
+            <!-- The title never cuts short: Current moves under it when both don't fit. -->
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="font-medium text-highlighted">{{ row.title }}</span>
               <UBadge
                 v-if="row.current"
                 :label="$t('history.current')"
                 color="neutral"
-                variant="subtle"
+                variant="soft"
                 size="md"
-                class="shrink-0 text-caption"
+                class="shrink-0 text-caption text-toned ring ring-default ring-inset"
               />
             </span>
             <span class="block truncate text-sm text-muted">{{ row.byline }}</span>
-            <span v-if="row.changed" class="block text-sm text-muted">{{ row.changed }}</span>
           </span>
-          <span class="shrink-0 self-start text-end leading-snug tabular-nums">
+          <span class="shrink-0 text-end leading-snug tabular-nums">
             <span class="block font-medium text-highlighted">{{ row.total }}</span>
             <span v-if="row.was" class="block text-sm text-muted">{{ row.was }}</span>
           </span>
