@@ -623,7 +623,7 @@ async function seedTrips(request: APIRequestContext) {
             discount: { kind: 'percent', basisPoints: 2500 },
             split: units({ Ania: 1, Kasia: 1, Tomek: 1 }),
           },
-          { name: 'Bottle return', unitPrice: -195, quantity: 1, split: even() },
+          { name: 'Deposit voucher', unitPrice: -195, quantity: 1, split: even() },
         ],
       },
       // Tomek left cash for his part of the bill.
@@ -944,7 +944,8 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     window.scrollTo(0, region.getBoundingClientRect().top + window.scrollY - 72),
   );
   await shares.getByRole('button', { name: /Ania/ }).click();
-  await page.getByRole('dialog', { name: "Ania's Share" }).waitFor();
+  // Ania is who you are.
+  await page.getByRole('dialog', { name: 'Your Share' }).waitFor();
   await snap('b03-share-breakdown');
   await close();
   await detail('Kayak deposit back', 'b04-income-detail');
@@ -1176,7 +1177,8 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await link('Choose a change').waitFor();
   await snap('b11-expense-conflict', true);
   await link('Choose a change').click();
-  await page.getByRole('region', { name: "Ania's change" }).waitFor();
+  // Ania changed it on this device and another, so the cards name the devices.
+  await page.getByRole('region', { name: "Other device's change" }).waitFor();
   await snap('b12-conflict', true);
 
   // A Trip without Expenses, and a removal another device's Expense refuses.

@@ -90,7 +90,9 @@ export function useSplitText() {
  * once all of it is. With `withValue`, the units are followed by what they come to, and
  * `after`, when given, by what the line's unassigned value comes to after the Receipt
  * discount, so the lines add up to the Main payer's share ("1 of 4 units unassigned · ≈ €1.12
- * (≈ €1.06 after the Receipt discount)").
+ * (≈ €1.06 after the Receipt discount)"), as the form says it. With `afterOnly`, as the detail
+ * page says it, `after` replaces the value instead, one figure that is what the Main payer's
+ * share holds ("1 of 4 units unassigned · ≈ €1.06").
  */
 export function useUnassignedText() {
   const { t, locale } = useI18n();
@@ -99,13 +101,20 @@ export function useUnassignedText() {
     item: LineItem,
     shares: LineItemShares,
     currency: string,
-    { withValue = false, after = null }: { withValue?: boolean; after?: Rational | null } = {},
+    {
+      withValue = false,
+      after = null,
+      afterOnly = false,
+    }: { withValue?: boolean; after?: Rational | null; afterOnly?: boolean } = {},
   ): string | null => {
     if (shares.unassigned.numerator === 0n) return null;
     const money = (amount: Rational) => formatMoney(amount, currency, locale.value);
-    const discounted = after && t('receipt.afterReceiptDiscount', { amount: money(after) });
+    // The value said, and what it comes to after the Receipt discount when said beside it.
+    const value = money(afterOnly && after ? after : shares.unassigned);
+    const discounted =
+      !afterOnly && after && t('receipt.afterReceiptDiscount', { amount: money(after) });
     if (shares.unassignedUnits === undefined) {
-      const text = t('receipt.notAssigned', { amount: money(shares.unassigned) });
+      const text = t('receipt.notAssigned', { amount: value });
       return discounted ? `${text} (${discounted})` : text;
     }
     const text = t('receipt.unitsUnassigned', {
@@ -113,7 +122,6 @@ export function useUnassignedText() {
       quantity: item.quantity,
     });
     if (!withValue) return text;
-    const value = money(shares.unassigned);
     return `${text} · ${discounted ? `${value} (${discounted})` : value}`;
   };
 }
@@ -121,9 +129,9 @@ export function useUnassignedText() {
 /**
  * What of a Receipt is not assigned yet, as its form and detail page head it: in units while
  * every Line item with unassigned value is split by Units ("1 unit unassigned"), the amount
- * otherwise, and whose it is for now: the Main `payer`'s ("Kasia's for now", or "yours" when
- * `yours`). `inUnits` says which, so the form can show the value under it. `null` while
- * every Line item is assigned in full.
+ * otherwise, and whose Share it is in for now: the Main `payer`'s ("in Kasia's Share",
+ * or "in your Share" when `yours`). `inUnits` says which, so the form can show the value under
+ * it. `null` while every Line item is assigned in full.
  */
 export function useUnassignedHeadline() {
   const { t, locale } = useI18n();
@@ -170,10 +178,10 @@ export function useLineItemName() {
 }
 
 /**
- * A discount as the Receipt reads it, on its form as on its detail page: "25% off · −€1.49",
+ * A discount as the Receipt reads it, on its form as on its detail page: "25% off (−€1.49)",
  * or "−€1.00" for an amount, as a summary row's value; `asLine` says it as a Line item's fact,
- * one shape for both kinds: what is off, then that it is included ("€1.00 off, included",
- * "25% off · −€1.49, included").
+ * one shape for both kinds, leading with the money: that it includes what is off ("Includes
+ * €1.00 off", "Includes €1.49 off (25%)").
  */
 export function useDiscountText() {
   const { t, locale } = useI18n();
@@ -189,7 +197,11 @@ export function useDiscountText() {
       style: 'percent',
       maximumFractionDigits: 2,
     }).format(discount.basisPoints / 10_000);
-    const text = t('receipt.percentOff', { percent, amount });
-    return asLine ? t('receipt.discountIncluded', { discount: text }) : text;
+    if (!asLine) return t('receipt.percentOff', { percent, amount });
+    const what = t('receipt.percentOffLine', {
+      percent,
+      amount: formatMoney(off, currency, locale.value),
+    });
+    return t('receipt.discountIncluded', { discount: what });
   };
 }

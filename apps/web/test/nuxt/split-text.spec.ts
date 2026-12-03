@@ -113,7 +113,7 @@ describe('the headline of what is not assigned yet', () => {
 
   it('counts units while every Line item with value unassigned is split by Units', async () => {
     expect(await headlineOf([water, beer])).toEqual({
-      text: "4 units unassigned · Kasia's for now",
+      text: "4 units unassigned · in Kasia's Share",
       inUnits: true,
     });
   });
@@ -126,7 +126,7 @@ describe('the headline of what is not assigned yet', () => {
       split: { mode: 'even', participantIds: [] },
     };
     expect(await headlineOf([water, bread], true)).toEqual({
-      text: '€2.37 unassigned · yours for now',
+      text: '€2.37 unassigned · in your Share',
       inUnits: false,
     });
   });

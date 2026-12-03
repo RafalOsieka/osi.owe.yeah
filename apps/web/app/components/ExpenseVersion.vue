@@ -85,7 +85,7 @@ const look = (...fields: ExpenseField[]) =>
     <p class="mt-2 font-medium wrap-anywhere">
       <span :class="look('title')">{{ expense.title }}</span>
     </p>
-    <p class="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">
+    <p class="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">
       <span :class="look('amount', 'currency')">{{ shown.total }}</span>
     </p>
     <p class="mt-1 text-sm">

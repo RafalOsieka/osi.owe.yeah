@@ -29,39 +29,47 @@ function dinner(participantIds: string[]): Expense {
   };
 }
 
-// This device's version is for Kasia and Marta, everyone in the Trip now; Ewa's, on the
-// server, is for Marta and her, as many people as the Trip has but not the same ones.
-const mine: LocalExpense = {
-  ...dinner([kasia.id, marta.id]),
-  deleted: false,
-  edited: { by: kasia.id, at: null },
-  revision: null,
-  base: { version: 1 },
-  unsynced: {
-    status: 'conflict',
-    changeId: '019a2b3c-4d5e-7f00-8a1b-300000000001',
-    current: {
-      ...dinner([marta.id, ewa.id]),
-      version: 2,
-      deleted: false,
-      edited: { by: ewa.id, at: '2026-07-14T20:00:00Z' },
+// This device's version is for Kasia and Marta, everyone in the Trip now; the one on the
+// server, changed `by` someone (Ewa unless said), is for Marta and Ewa, as many people as the
+// Trip has but not the same ones.
+function conflicted(by = ewa.id): LocalExpense {
+  return {
+    ...dinner([kasia.id, marta.id]),
+    deleted: false,
+    edited: { by: kasia.id, at: null },
+    revision: null,
+    base: { version: 1 },
+    unsynced: {
+      status: 'conflict',
+      changeId: '019a2b3c-4d5e-7f00-8a1b-300000000001',
+      current: {
+        ...dinner([marta.id, ewa.id]),
+        version: 2,
+        deleted: false,
+        edited: { by, at: '2026-07-14T20:00:00Z' },
+      },
     },
-  },
-};
+  };
+}
 
-const openTrip = withOpenTrip({
-  trip: computed(() => ({
-    id: tripId,
-    currency: 'EUR',
-    participants: [kasia, marta],
-    removedParticipants: [ewa],
-    expenses: [mine],
-    deletedExpenses: [],
-    rates: [],
-  })),
-  you: ref(kasia),
-  everyone: ref([kasia, marta, ewa]),
-});
+/** Kasia's Open Trip, holding the Expense in Conflict. */
+function openTripWith(expense: LocalExpense) {
+  return withOpenTrip({
+    trip: computed(() => ({
+      id: tripId,
+      currency: 'EUR',
+      participants: [kasia, marta],
+      removedParticipants: [ewa],
+      expenses: [expense],
+      deletedExpenses: [],
+      rates: [],
+    })),
+    you: ref(kasia),
+    everyone: ref([kasia, marta, ewa]),
+  });
+}
+
+const openTrip = openTripWith(conflicted());
 
 describe('a Conflict over an Expense with a removed Participant', () => {
   it('names the removed Participant on both versions and as the other side', async () => {
@@ -88,5 +96,37 @@ describe("an Expense's detail page with a Conflict from a removed Participant", 
     });
 
     expect(page.text()).toContain('Ewa changed this Expense too');
+  });
+});
+
+describe('a Conflict with your own change from another device', () => {
+  // Kasia changed it on her laptop too, and that change reached the server first.
+  const yoursElsewhere = openTripWith(conflicted(kasia.id));
+
+  it('names the devices, never you', async () => {
+    const page = await mountSuspended(Conflict, {
+      route: `/trips/${tripId}/expenses/${expenseId}/conflict`,
+      ...yoursElsewhere,
+    });
+    const [here, there] = page.findAll('section').map((card) => card.text());
+
+    expect(page.text()).toContain('You changed this Expense on two devices before it synced.');
+    expect(here).toContain("This device's change");
+    expect(here).toContain("The other device's change stays in History.");
+    expect(here).toContain("Keep this device's change");
+    expect(there).toContain("Other device's change");
+    expect(there).toContain("This device's change is dropped for good. It won't be in History.");
+    expect(there).toContain("Keep the other device's change");
+    expect(page.text()).not.toContain('Kasia');
+  });
+
+  it('says so in the notice on its detail page', async () => {
+    const page = await mountSuspended(ExpenseDetailPage, {
+      route: `/trips/${tripId}/expenses/${expenseId}`,
+      ...yoursElsewhere,
+    });
+
+    expect(page.text()).toContain('You changed this Expense on another device too.');
+    expect(page.text()).toContain("Below is this device's change, not synced yet.");
   });
 });

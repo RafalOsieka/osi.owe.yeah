@@ -24,18 +24,21 @@ import {
 // once, with the amount, in its header. A Receipt also lists its Line items, each amount level
 // with its name, with how each is split (an Amounts split with each one's amount), its Line
 // discount, its Deposit, and what is not assigned yet (in units, for a Units split), Deposit
-// refunds marked as such; then a summary: the goods after their Line discounts, the Deposit
-// refunds, the Receipt discount, the Deposits and the total. Discounts read "25% off · −€1.49",
-// a Line discount said to be included in its Line item's amount. What is not assigned yet is
-// counted in the Main payer's share, whose row says how much and why; a line under the total
-// says so too and scrolls to the first such Line item. Against another version (`against`:
-// an older Revision against the Expense now), everything that differs gets the neutral
-// highlight the Conflict screen uses (title, total, each payer's part, each share), the total with what
+// refunds marked as such; then a summary: the goods after their Line discounts, the Receipt
+// discount, the Deposits, the Deposit refunds and the total. Discounts read "25% off (−€1.49)",
+// a Line discount said to be included in its Line item's amount ("Includes €1.00 off") and a
+// Deposit added on top of it ("Plus €0.50 Deposit"). What is not assigned yet is counted in the
+// Main payer's share, whose row says how much and why; each such Line item says it in amber
+// with one figure, what it adds to that share after any Receipt discount, and a chip under the
+// total says so too and scrolls to the first of them. Against another version (`against`: an
+// older Revision against the Expense now), everything that differs gets the neutral highlight
+// the Conflict screen uses (title, total, each payer's part, each share), the total with what
 // it is now under it. On a Receipt, tapping a share opens where it comes from
-// (`ShareBreakdownSheet`). Shares are rounded only to show them, so a note explains "≈" when
-// they don't add up to the total. All amounts are in the Expense's own currency; `converted` adds its total in the Trip currency
-// under it, at the rate for its local date, "≈" and explained at a Provisional rate, or says
-// it is left out of balances while there is no rate yet. A Manual rate shows as it was typed.
+// (`ShareBreakdownSheet`), as a note under the shares says. Shares are rounded only to show
+// them, so the note also explains "≈" when they don't add up to the total. All amounts are in
+// the Expense's own currency; `converted` adds its total in the Trip currency under it, at the
+// rate for its local date, "≈" and explained at a Provisional rate, or says it is left out of
+// balances while there is no rate yet. A Manual rate shows as it was typed.
 const {
   expense,
   converted = false,
@@ -64,13 +67,14 @@ const other = computed(() => {
   return { fields: changedFields(expense, against), now, paid, shares };
 });
 
-// The marker for what differs, a neutral highlight, as the Conflict screen uses it; on the
-// header's large title and total a thin underline instead, so it doesn't weigh on them.
+// The one marker for what differs, a neutral highlight, as the Conflict screen uses it: on the
+// header's title and total as on the rows.
 const MARK = 'rounded-sm bg-accented box-decoration-clone px-1.5';
-const HEADER_MARK =
-  'underline decoration-(--ui-border-accented) decoration-2 underline-offset-[0.2em]';
+// The hero's total is large, so its mark takes a wider pad.
+const HERO_TOTAL_MARK = 'rounded-sm bg-accented box-decoration-clone px-3';
 const marked = (...fields: ExpenseField[]) =>
-  fields.some((field) => other.value?.fields.includes(field)) ? HEADER_MARK : '';
+  fields.some((field) => other.value?.fields.includes(field)) ? MARK : '';
+const totalMarked = () => (marked('amount', 'currency') ? HERO_TOTAL_MARK : '');
 // A payer's part or a share marked where the other version has a different one.
 const markedAmount = (amount: Rational, theirs: Rational | undefined) =>
   other.value && (!theirs || compare(amount, theirs) !== 0) ? MARK : '';
@@ -85,16 +89,19 @@ const splitOf = (item: LineItem) =>
   });
 const isYou = (participant: Participant) => participant.id === you.value?.id;
 
-// What is not assigned yet of a Line item, said on it as the form says it, with the money
-// after the units of a Units split ("1 of 4 units unassigned · ≈ €1.12"), and `after`, what
-// it comes to after the Receipt discount, so the lines add up to the amount in the Main
-// payer's share ("≈ €1.12 (≈ €1.06 after the Receipt discount)").
+// What is not assigned yet of a Line item, with the money after the units of a Units split
+// ("1 of 4 units unassigned · ≈ €1.12"); given `after`, what it comes to after the Receipt
+// discount, that figure alone, so the lines add up to the amount in the Main payer's share.
 function unassignedText(
   item: LineItem,
   shares: LineItemShares,
   after: Rational | null,
 ): string | null {
-  const text = unassignedOf(item, shares, expense.currency, { withValue: true, after });
+  const text = unassignedOf(item, shares, expense.currency, {
+    withValue: true,
+    after,
+    afterOnly: true,
+  });
   return text && keepApprox(text);
 }
 
@@ -193,7 +200,16 @@ const details = computed(() => {
       const unassignedHere = participant.id === expense.mainPayerId && unassigned.numerator !== 0n;
       return share ? [{ participant, share, yours: isYou(participant), unassignedHere }] : [];
     }),
-    rounded: [...shares.values()].some((share) => !roundMoney(share, expense.currency).exact),
+    // Under the shares: what "≈" means when any is rounded, and on a Receipt that a share
+    // opens where it comes from.
+    footnote: [
+      [...shares.values()].some((share) => !roundMoney(share, expense.currency).exact)
+        ? t('breakdown.rounded', { total: money(total) })
+        : null,
+      receipt ? t('breakdown.openShare') : null,
+    ]
+      .filter((sentence) => sentence !== null)
+      .join(' '),
   };
 });
 
@@ -279,8 +295,11 @@ function openBreakdown(participantId: string): void {
       <p class="text-lg leading-snug font-medium text-highlighted wrap-anywhere">
         <span :class="marked('title')">{{ expense.title }}</span>
       </p>
-      <p class="mt-1 text-5xl font-semibold tracking-tight text-highlighted tabular-nums">
-        <span :class="marked('amount', 'currency')">{{ money(details.total) }}</span>
+      <p
+        class="text-amount leading-none font-semibold tracking-tight text-highlighted tabular-nums"
+        :class="totalMarked() ? 'mt-2' : 'mt-1'"
+      >
+        <span :class="totalMarked()">{{ money(details.total) }}</span>
       </p>
       <p
         v-if="other && marked('amount', 'currency')"
@@ -324,7 +343,7 @@ function openBreakdown(participantId: string): void {
       >
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" aria-hidden="true" />
         {{ keepApprox(details.unassignedSummary.text) }}
-        <UIcon name="i-lucide-chevron-down" class="-me-1 size-4 shrink-0" aria-hidden="true" />
+        <UIcon name="i-lucide-arrow-down" class="-me-1 size-4 shrink-0" aria-hidden="true" />
       </button>
     </div>
 
@@ -368,7 +387,6 @@ function openBreakdown(participantId: string): void {
             :id="line.id"
             :key="index"
             class="flex scroll-mt-20 items-start gap-3 px-4 py-3"
-            :class="{ 'shadow-[inset_3px_0_0_var(--ui-warning)]': line.unassignedText }"
           >
             <span class="min-w-0 flex-1 leading-snug">
               <span class="block text-highlighted wrap-anywhere">{{ line.name }}</span>
@@ -389,8 +407,9 @@ function openBreakdown(participantId: string): void {
               </span>
               <span
                 v-if="line.unassignedText"
-                class="mt-0.5 block text-sm font-medium text-warning"
+                class="mt-0.5 flex items-center gap-1 text-sm font-medium text-warning"
               >
+                <UIcon name="i-lucide-circle-alert" class="size-3.5 shrink-0" aria-hidden="true" />
                 {{ line.unassignedText }}
               </span>
             </span>
@@ -402,15 +421,11 @@ function openBreakdown(participantId: string): void {
         <!-- What the Receipt comes to, apart from its Line items. -->
         <dl
           v-if="details.discount || details.deposits || details.refunds"
-          class="border-t border-default bg-elevated/40 px-4 py-2 tabular-nums"
+          class="border-t border-default bg-elevated/40 px-4 py-2 tabular-nums dark:bg-elevated/70"
         >
           <div class="flex justify-between gap-3 py-1 text-sm">
             <dt class="text-muted">{{ $t('receipt.subtotal') }}</dt>
             <dd class="shrink-0">{{ money(details.subtotal) }}</dd>
-          </div>
-          <div v-if="details.refunds" class="flex justify-between gap-3 py-1 text-sm">
-            <dt class="text-muted">{{ $t('breakdown.part.depositRefunds') }}</dt>
-            <dd class="shrink-0">{{ money(details.refunds) }}</dd>
           </div>
           <div v-if="details.discount" class="flex justify-between gap-3 py-1 text-sm">
             <dt class="text-muted">{{ $t('receipt.receiptDiscount') }}</dt>
@@ -420,8 +435,12 @@ function openBreakdown(participantId: string): void {
             <dt class="text-muted">{{ $t('receipt.deposits') }}</dt>
             <dd class="shrink-0">{{ money(details.deposits) }}</dd>
           </div>
+          <div v-if="details.refunds" class="flex justify-between gap-3 py-1 text-sm">
+            <dt class="text-muted">{{ $t('breakdown.part.depositRefunds') }}</dt>
+            <dd class="shrink-0">{{ money(details.refunds) }}</dd>
+          </div>
           <div
-            class="mt-1 flex justify-between gap-3 border-t border-default pt-2 pb-1 font-semibold text-highlighted"
+            class="mt-1 flex justify-between gap-3 border-t border-default pt-2 dark:border-accented pb-1 font-semibold text-highlighted"
           >
             <dt>{{ $t('receipt.total') }}</dt>
             <dd class="shrink-0">{{ money(details.total) }}</dd>
@@ -448,36 +467,28 @@ function openBreakdown(participantId: string): void {
           >
             <ParticipantAvatar :participant="participant" size="md" />
             <span class="min-w-0 flex-1 leading-snug">
-              <span class="flex items-baseline gap-3">
-                <span class="min-w-0 flex-1 truncate text-highlighted">
-                  {{ participant.name }}
-                  <YouBadge v-if="yours" />
-                </span>
-                <span class="shrink-0 font-medium text-highlighted tabular-nums">
-                  <span :class="markedAmount(share, other?.shares.get(participant.id))">
-                    {{ money(share) }}
-                  </span>
-                </span>
+              <span class="block truncate text-highlighted">
+                {{ participant.name }}
+                <YouBadge v-if="yours" />
               </span>
               <span v-if="unassignedHere && details.unassigned" class="block text-sm text-warning">
                 {{
                   keepApprox(
-                    `${$t('receipt.includesUnassigned', { amount: money(details.unassigned) })} · ${$t('receipt.forNow')}`,
+                    `${$t('receipt.includesUnassigned', { amount: money(details.unassigned) })}, ${$t('receipt.forNow')}`,
                   )
                 }}
               </span>
             </span>
-            <UIcon
-              v-if="breakdowns"
-              name="i-lucide-chevron-right"
-              class="size-4 shrink-0 text-dimmed"
-              aria-hidden="true"
-            />
+            <span class="shrink-0 font-medium text-highlighted tabular-nums">
+              <span :class="markedAmount(share, other?.shares.get(participant.id))">
+                {{ money(share) }}
+              </span>
+            </span>
           </component>
         </li>
       </ul>
-      <p v-if="details.rounded" class="mt-2 px-1 text-sm text-muted">
-        {{ $t('breakdown.rounded') }}
+      <p v-if="details.footnote" class="mt-2 px-4 text-sm text-muted">
+        {{ details.footnote }}
       </p>
     </section>
 

@@ -138,7 +138,7 @@ test('a Receipt entered offline at the till, Line item by Line item, reaches a s
   await expect(lines).toHaveText([/Bread/, /Chocolate/, /Water/]);
 
   await expect(page.getByRole('status', { name: 'Receipt total' })).toHaveText('€5.12');
-  await expect(page.getByRole('main')).toContainText('€0.89 unassigned · yours for now');
+  await expect(page.getByRole('main')).toContainText('€0.89 unassigned · in your Share');
   await page.getByRole('button', { name: 'Save Expense' }).click();
   const row = page.getByRole('link', { name: /Lidl Rovinj/ });
   await expect(row).toContainText('not synced');
@@ -210,17 +210,18 @@ test('two devices change the same Expenses; the one that syncs second keeps its 
   // An edit during the Conflict stays on the laptop's change, which it then keeps.
   await pizza.click();
   const main = other.getByRole('main');
-  await expect(main).toContainText('Kasia changed this Expense too.');
+  // Kasia on both, so the devices are named, never her.
+  await expect(main).toContainText('You changed this Expense on another device too.');
   await other.getByRole('link', { name: 'Edit Expense' }).click();
   await other.getByLabel('Title').fill('Pizza Napoli XL');
   await other.getByRole('button', { name: 'Save Expense' }).click();
   await other.getByRole('link', { name: 'Choose a change' }).click();
-  const mine = other.getByRole('region', { name: 'Your change' });
-  const theirs = other.getByRole('region', { name: "Kasia's change" });
+  const mine = other.getByRole('region', { name: "This device's change" });
+  const theirs = other.getByRole('region', { name: "Other device's change" });
   await expect(mine).toContainText('Pizza Napoli XL');
   await expect(theirs).toContainText('Pizza Margherita');
-  await expect(mine).toContainText("Kasia's change stays in History");
-  await other.getByRole('button', { name: 'Keep yours' }).click();
+  await expect(mine).toContainText("The other device's change stays in History");
+  await other.getByRole('button', { name: "Keep this device's change" }).click();
   await expect(other.getByRole('heading', { name: 'Pizza Napoli XL' })).toBeVisible();
   await expect(main).not.toContainText('Not synced');
   await other.getByRole('button', { name: 'Back' }).click();
@@ -228,7 +229,7 @@ test('two devices change the same Expenses; the one that syncs second keeps its 
   // For the Ferry it keeps the phone's.
   await other.getByRole('link').filter({ hasText: 'Ferry Ania' }).click();
   await other.getByRole('link', { name: 'Choose a change' }).click();
-  await other.getByRole('button', { name: "Keep Kasia's" }).click();
+  await other.getByRole('button', { name: "Keep the other device's change" }).click();
   await expect(other.getByRole('heading', { name: 'Ferry Kasia' })).toBeVisible();
   await expect(main).not.toContainText('Not synced');
   await other.getByRole('button', { name: 'Back' }).click();
