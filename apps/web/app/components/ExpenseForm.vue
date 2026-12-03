@@ -78,6 +78,8 @@ const state = reactive(structuredClone(start));
 const reading = computed(() => readDraft(state, trip.value));
 
 const money = (amount: Rational) => formatMoney(amount, state.currency, locale.value);
+const signedMoney = (amount: Rational) =>
+  formatMoney(amount, state.currency, locale.value, 'signedCurrency');
 
 const allTicked = computed(() => state.participantIds.length === trip.value.participants.length);
 
@@ -250,7 +252,7 @@ async function submit(): Promise<void> {
       <div v-if="reading.receipt" class="card px-4 pt-3 pb-4">
         <div class="flex items-end justify-between gap-3">
           <div class="min-w-0">
-            <p id="receipt-total-label" class="text-sm font-medium text-muted">
+            <p id="receipt-total-label" class="text-sm font-medium text-default">
               {{ $t('receipt.total') }}
             </p>
             <output
@@ -289,11 +291,7 @@ async function submit(): Promise<void> {
       </div>
 
       <div v-else class="card relative px-4 pt-3 pb-4">
-        <UFormField
-          name="amount"
-          :label="$t('expense.amount')"
-          :ui="{ label: 'text-sm font-medium text-muted', error: 'mt-1.5' }"
-        >
+        <UFormField name="amount" :label="$t('expense.amount')" :ui="{ error: 'mt-1.5' }">
           <AmountInput v-model="state.amount" :currency="state.currency" />
         </UFormField>
         <!-- Over the amount's end, outside its field. -->
@@ -348,7 +346,7 @@ async function submit(): Promise<void> {
               class="flex justify-between gap-3 text-sm"
             >
               <dt class="text-muted">{{ $t('receipt.deposits') }}</dt>
-              <dd>{{ money(reading.receipt.deposits) }}</dd>
+              <dd>{{ signedMoney(reading.receipt.deposits) }}</dd>
             </dl>
             <dl
               v-if="reading.receipt.depositRefunds.numerator !== 0n"

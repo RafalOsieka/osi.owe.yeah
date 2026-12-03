@@ -17,7 +17,7 @@ const amount = defineModel<string>({ required: true });
 const { locale } = useI18n();
 
 const placeholder = computed(() => formatMoney(rational(0n), currency, locale.value, 'number'));
-const { focused, shown } = useMoneyDisplay(amount, () => currency);
+const { shown, onFocus, onBlur } = useMoneyDisplay(amount, () => currency);
 // The currency's mark; none where it is only its code ("HUF"), which the picker beside it says.
 const symbol = computed(() => {
   const mark = currencySymbol(currency, locale.value);
@@ -52,8 +52,8 @@ const width = computed(() => `${Math.max((shown.value || placeholder.value).leng
           base: 'h-16 px-0 text-amount font-semibold tracking-tight text-highlighted tabular-nums ring-0! outline-none! placeholder:text-dimmed',
         }"
         @update:model-value="amount = String($event)"
-        @focus="focused = true"
-        @blur="focused = false"
+        @focus="onFocus"
+        @blur="onBlur"
       />
       <span
         v-if="symbol && !symbol.before"

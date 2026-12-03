@@ -35,6 +35,16 @@ describe('MoneyInput', () => {
     expect(value()).toBe('32500');
   });
 
+  it('swaps in what was typed as it is focused, selected, so typing replaces the amount', async () => {
+    const { input } = await moneyInput('10', { currency: 'EUR' });
+    expect(input.element.value).toBe('10.00');
+
+    // No render in between: typing can follow the focus at once.
+    input.element.dispatchEvent(new FocusEvent('focus'));
+    expect(input.element.value).toBe('10');
+    expect([input.element.selectionStart, input.element.selectionEnd]).toEqual([0, 2]);
+  });
+
   it('leaves what it can not read, and a percentage, as typed', async () => {
     // More decimals than the currency has.
     const { input: unreadable } = await moneyInput('1.005');

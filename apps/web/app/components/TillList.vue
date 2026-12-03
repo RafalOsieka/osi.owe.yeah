@@ -284,7 +284,11 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
               @keydown.enter="onEnter($event, add)"
             />
           </UFormField>
-          <UFormField :label="$t('receipt.quantity')" class="w-36 shrink-0">
+          <UFormField
+            :label="$t('receipt.quantity')"
+            class="w-36 shrink-0"
+            :ui="{ labelWrapper: 'justify-start' }"
+          >
             <template #hint>
               <HelpTip :label="$t('receipt.quantity')" :text="$t('receipt.weighedHelp')" />
             </template>
@@ -322,7 +326,7 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
             :help="adding.quantity > 1 ? $t('receipt.perUnitDiscountHelp') : undefined"
             :optional="false"
           />
-          <UFormField :label="$t('receipt.depositPerUnit')">
+          <UFormField :label="$t('receipt.depositPerUnit')" :ui="{ labelWrapper: 'justify-start' }">
             <template #hint>
               <HelpTip :label="$t('receipt.depositPerUnit')" :text="$t('receipt.depositHelp')" />
             </template>
@@ -351,6 +355,7 @@ const addRow = 'card-row border-t border-default font-medium text-primary';
               color="neutral"
               variant="ghost"
               :label="$t('receipt.closeAdding')"
+              class="font-normal"
               @click="discard('goods')"
             />
             <UButton :label="$t('receipt.addLine')" class="ms-auto" @click="add" />

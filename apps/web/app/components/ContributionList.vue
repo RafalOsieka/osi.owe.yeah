@@ -83,7 +83,7 @@ const addable = computed<DropdownMenuItem[]>(() =>
 
 <template>
   <div>
-    <div v-if="rows.length > 0" role="group" :aria-labelledby="labelId" class="mb-1">
+    <div v-if="rows.length > 0" role="group" :aria-labelledby="labelId" class="mb-3">
       <p :id="labelId" class="mb-2 text-sm font-medium text-highlighted">
         {{ $t('contribution.title') }}
       </p>

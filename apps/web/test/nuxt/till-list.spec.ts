@@ -171,10 +171,14 @@ describe('TillList', () => {
 
     const discounted = units(true);
     const { wrapper } = await tillList(discounted.lines, discounted.after);
-    expect(wrapper.text()).toContain('1 of 4 units unassigned · €1.40 after the Receipt discount');
+    // `FactLines` joins the facts with no-break spaces.
+    const read = (text: string) => text.replace(/\s+/g, ' ');
+    expect(read(wrapper.text())).toContain(
+      '1 of 4 units unassigned · €1.40 after the Receipt discount',
+    );
 
     const plain = units(false);
     const { wrapper: without } = await tillList(plain.lines, plain.after);
-    expect(without.text()).toContain('1 of 4 units unassigned · €1.50');
+    expect(read(without.text())).toContain('1 of 4 units unassigned · €1.50');
   });
 });

@@ -32,7 +32,7 @@ const symbol = computed(() =>
   percent ? { text: '%', before: false } : currencySymbol(currency, locale.value),
 );
 
-const { focused, shown: formatted } = useMoneyDisplay(value, () => currency);
+const { shown: formatted, onFocus, onBlur } = useMoneyDisplay(value, () => currency);
 const shown = computed(() => (percent || bare ? value.value : formatted.value));
 
 const input = useTemplateRef('input');
@@ -51,8 +51,8 @@ defineExpose({ focus: () => input.value?.inputRef?.focus() });
       trailing: 'pointer-events-none',
     }"
     @update:model-value="value = String($event)"
-    @focus="focused = true"
-    @blur="focused = false"
+    @focus="onFocus"
+    @blur="onBlur"
   >
     <template v-if="!bare && symbol.before" #leading>
       <span class="text-muted">{{ symbol.text }}</span>

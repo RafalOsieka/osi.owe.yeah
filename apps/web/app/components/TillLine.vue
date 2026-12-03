@@ -205,6 +205,9 @@ const modes: readonly SplitMode[] = ['even', 'units', 'amounts'];
 
 // One look for every stepper: − and + alike, and plainly off at the limit.
 const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
+
+// A field with a `HelpTip` keeps it right after its label, not at the row's far end.
+const tipped = { labelWrapper: 'justify-start' };
 </script>
 
 <template>
@@ -257,12 +260,11 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
         <span v-for="problem in problems" :key="problem" class="mt-0.5 block text-sm text-warning">
           {{ $t(`receipt.problem.${problem}`) }}
         </span>
-        <span
+        <FactLines
           v-if="missing && problems.length === 0"
-          class="mt-0.5 block text-sm font-medium text-warning"
-        >
-          {{ missing }}
-        </span>
+          :text="missing"
+          class="mt-0.5 text-sm font-medium text-warning"
+        />
       </span>
     </button>
 
@@ -283,6 +285,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
         <UFormField
           :label="line.refund ? $t('receipt.refundAmount') : $t('receipt.unitPrice')"
           class="min-w-0 flex-1"
+          :ui="tipped"
         >
           <template v-if="line.refund" #hint>
             <HelpTip :label="$t('receipt.depositRefund')" :text="$t('receipt.refundHelp')" />
@@ -295,7 +298,12 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
             @update:model-value="update({ price: $event })"
           />
         </UFormField>
-        <UFormField v-if="!line.refund" :label="$t('receipt.quantity')" class="w-36 shrink-0">
+        <UFormField
+          v-if="!line.refund"
+          :label="$t('receipt.quantity')"
+          class="w-36 shrink-0"
+          :ui="tipped"
+        >
           <template #hint>
             <HelpTip :label="$t('receipt.quantity')" :text="$t('receipt.weighedHelp')" />
           </template>
@@ -417,6 +425,7 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
           <UFormField
             :label="$t('receipt.depositPerUnit')"
             :error="readable('deposit') ? undefined : $t('receipt.depositUnreadable')"
+            :ui="tipped"
           >
             <template #hint>
               <HelpTip :label="$t('receipt.depositPerUnit')" :text="$t('receipt.depositHelp')" />
@@ -435,10 +444,12 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
         </div>
       </template>
 
-      <!-- Move and Remove stay apart, and Remove stays quieter than Done: neutral, its label
-           alone (the bar is too narrow at 390 px for its icon to keep a clear gap). -->
+      <!-- Move and Remove stay apart, and Remove stays quieter than Done: neutral, regular
+           weight, its label alone (the bar is too narrow at 390 px for its icon to keep a clear
+           gap). Done ends on the content inset, as the fields do; in dark its fill is a step up
+           (`bg-accented`), as its soft fill is the open line's own surface there. -->
       <div class="border-t border-default pt-3">
-        <div class="-mx-2 flex items-center gap-1">
+        <div class="-ms-2 flex items-center gap-1">
           <template v-if="!(first && last)">
             <UButton
               icon="i-lucide-arrow-up"
@@ -465,13 +476,14 @@ const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;
             :label="$t('receipt.remove')"
             color="neutral"
             variant="ghost"
-            class="ms-auto"
+            class="ms-auto font-normal"
             @click="emit('remove')"
           />
           <UButton
             :label="$t('receipt.done')"
             color="neutral"
             variant="soft"
+            class="dark:bg-accented"
             @click="open = false"
           />
         </div>
