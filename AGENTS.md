@@ -82,6 +82,8 @@ All from the repo root:
 - `vp run db:migrate`: applies the migrations to `DATABASE_URL`.
 - `vp run dev:oidc`: the stand-in OIDC provider (`apps/web/test/e2e/harness/oidc-provider.ts`) on `http://127.0.0.1:5556`, for signing in locally without Google or Microsoft. It signs in `DEFAULT_PERSON` until a `PUT /person` chooses someone else; it prints an example.
 
+While editing, `vp check --fix` formats and runs Oxlint in about a second, and the one test file for the code you changed (see [Testing](#testing)) answers faster than its suite. Neither replaces the full commands: `vp check` skips ESLint (the Vue, i18n and colour rules) and types, so run `vp run lint` and `vp run type-check` before finishing.
+
 ## Testing
 
 Pick the suite by what the code touches:
@@ -119,7 +121,7 @@ Pick the suite by what the code touches:
 
 ## Server code
 
-In `apps/web/server`, import `defineEventHandler` and the request helpers explicitly from `nuxt/server` (Nuxt 4.6+), not the implicit h3 auto-imports, so the move to Nuxt 5 / Nitro v3 stays small. Don't mix the two in one handler (it throws `NUXT_E8012`). Note `createError` there takes `status`/`statusText`, and validators accept zod schemas directly.
+In `apps/web/server`, import `defineEventHandler` and the request helpers explicitly from `nuxt/server` (Nuxt 4.6+), not the implicit h3 auto-imports, so the move to Nuxt 5 / Nitro v3 stays small. Don't mix the two in one handler (it throws `NUXT_E8012`). Lint fails an explicit `h3` import there, except in `server/error`, whose handlers are nitropack's and h3's own. Note `createError` there takes `status`/`statusText`, and validators accept zod schemas directly.
 
 ## Device store and sync schema
 
