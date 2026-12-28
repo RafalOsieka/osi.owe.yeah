@@ -6,11 +6,13 @@ import {
   negate,
   roundMoney,
   shareOfSpending,
-  type BreakdownPart,
-  type Participant,
-  type ParticipantBalance,
-  type Rational,
-  type ShareBreakdown,
+} from '@osi/owe-yeah-domain';
+import type {
+  BreakdownPart,
+  Participant,
+  ParticipantBalance,
+  Rational,
+  ShareBreakdown,
 } from '@osi/owe-yeah-domain';
 
 // Where a Participant's share comes from, as a sheet headed by their avatar and name (and
@@ -62,7 +64,7 @@ const ORDER = [
   'depositRefunds',
   'unassigned',
   'income',
-] as const satisfies readonly BreakdownPart[];
+] as const satisfies ReadonlyArray<BreakdownPart>;
 const place = (part: BreakdownPart) => ORDER.indexOf(part);
 
 // An amount as rounded to show it, with "≈" only when it is `provisional`: the sheet marks
@@ -80,7 +82,9 @@ const yours = computed(() => participant.id === you);
 // "Kasia's Balance" on the Balances tab, where it ends in it; "Kasia's Share" on a Receipt;
 // "Your Balance" and "Your Share" for your own.
 const title = computed(() => {
-  if (yours.value) return balance ? t('breakdown.yourBalance') : t('breakdown.yourShare');
+  if (yours.value) {
+    return balance ? t('breakdown.yourBalance') : t('breakdown.yourShare');
+  }
   return balance
     ? t('breakdown.balanceTitle', { name: participant.name })
     : t('breakdown.title', { name: participant.name });

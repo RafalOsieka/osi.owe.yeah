@@ -34,13 +34,16 @@ export function useReminders() {
     }
   }
   const goneOffline = () => (status.value = null);
+  const backOnline = () => void refresh();
   onMounted(() => {
-    if (navigator.onLine) void refresh();
-    window.addEventListener('online', refresh);
+    if (navigator.onLine) {
+      void refresh();
+    }
+    window.addEventListener('online', backOnline);
     window.addEventListener('offline', goneOffline);
   });
   onBeforeUnmount(() => {
-    window.removeEventListener('online', refresh);
+    window.removeEventListener('online', backOnline);
     window.removeEventListener('offline', goneOffline);
   });
 
@@ -48,8 +51,12 @@ export function useReminders() {
 
   function by(debtorId: string): RemindBy {
     const known = status.value;
-    if (known === 'checking') return 'checking';
-    if (known === null) return fallback;
+    if (known === 'checking') {
+      return 'checking';
+    }
+    if (known === null) {
+      return fallback;
+    }
     const from = you.value?.id;
     if (known.remindedToday.some((pair) => pair.from === from && pair.to === debtorId)) {
       return 'remindedToday';
@@ -59,7 +66,9 @@ export function useReminders() {
 
   /** The status as it is now with `change` made to it, once the server has said so. */
   function update(change: (known: ReminderStatus) => ReminderStatus): void {
-    if (status.value !== null && status.value !== 'checking') status.value = change(status.value);
+    if (status.value !== null && status.value !== 'checking') {
+      status.value = change(status.value);
+    }
   }
 
   /**
@@ -70,7 +79,9 @@ export function useReminders() {
     const debtorId = suggestion.payerId;
     const debtor = trip.value.participants.find(({ id }) => id === debtorId);
     const from = you.value?.id;
-    if (!debtor || !from) return;
+    if (!debtor || !from) {
+      return;
+    }
 
     if (by(debtorId) === 'push') {
       sending.value = debtorId;
@@ -114,7 +125,9 @@ export function useReminders() {
         return;
       } catch (error) {
         // Closed without sharing; anything else, e.g. a refused share, falls back to copying.
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
       }
     }
     try {

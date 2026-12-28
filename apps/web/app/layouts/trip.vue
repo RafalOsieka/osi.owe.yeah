@@ -19,13 +19,17 @@ const syncOpen = ref(false);
 const serverFailed = computed(() => lastFailure.value === 'server');
 const needsSync = computed(() => expired.value || unsynced.value > 0 || serverFailed.value);
 const syncStatus = computed(() => {
-  if (expired.value) return t('expired.status');
+  if (expired.value) {
+    return t('expired.status');
+  }
   return unsynced.value === 0 && serverFailed.value
     ? t('sync.serverFailed')
     : t('sync.unsynced', unsynced.value);
 });
 const syncIcon = computed(() => {
-  if (expired.value) return 'i-lucide-cloud-alert';
+  if (expired.value) {
+    return 'i-lucide-cloud-alert';
+  }
   return needsSync.value ? 'i-lucide-cloud' : 'i-lucide-cloud-check';
 });
 

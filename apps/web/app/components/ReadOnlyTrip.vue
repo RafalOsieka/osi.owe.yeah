@@ -3,10 +3,12 @@ import {
   invitationResponseSchema,
   pullResponseSchema,
   revisionsResponseSchema,
-  type Participant,
 } from '@osi/owe-yeah-domain';
-import { NOTIFICATIONS_OFF, type Notice } from '~/sync/db';
-import { localTrip, type LocalTrip } from '~/sync/local-trip';
+import type { Participant } from '@osi/owe-yeah-domain';
+import { NOTIFICATIONS_OFF } from '~/sync/db';
+import type { Notice } from '~/sync/db';
+import { localTrip } from '~/sync/local-trip';
+import type { LocalTrip } from '~/sync/local-trip';
 import type { InvitationAnswer } from '~/utils/invitation-api';
 import type { ReadOnlyOffer } from '~/utils/read-only-view';
 
@@ -45,38 +47,56 @@ let loads = 0;
 async function load(): Promise<void> {
   const current = ++loads;
   const show = (next: Shown) => {
-    if (current === loads) shown.value = next;
+    if (current === loads) {
+      shown.value = next;
+    }
   };
   const showFailure = (answer: InvitationAnswer) => {
     const dead = invitationFailure(answer) === 'dead';
     // A refresh that didn't get through keeps the Trip as it was.
-    if (dead || shown.value.is !== 'trip') show({ is: dead ? 'dead' : 'failed' });
+    if (dead || shown.value.is !== 'trip') {
+      show({ is: dead ? 'dead' : 'failed' });
+    }
   };
   // Offline, the page says a connection is needed, and loads once back.
-  if (!online.value || status.value === 'checking') return;
+  if (!online.value || status.value === 'checking') {
+    return;
+  }
 
   if (status.value === 'signedIn' && !otherEmail.value) {
     const joining = await askInvitation(`${invitationPath}/join`, view.token, 'POST');
     if (joining?.ok) {
-      if (current === loads) emit('joined');
+      if (current === loads) {
+        emit('joined');
+      }
       return;
     }
-    if (joining?.status === 403) otherEmail.value = true;
+    if (joining?.status === 403) {
+      otherEmail.value = true;
+    }
     // A session the server no longer has sees the Trip as anyone signed out does.
-    else if (joining?.status !== 401) return showFailure(joining);
+    else if (joining?.status !== 401) {
+      return showFailure(joining);
+    }
   }
 
   const [invitation, pulled] = await Promise.all([
     askInvitation(invitationPath, view.token),
     askInvitation(`${invitationPath}/trip`, view.token),
   ]);
-  if (!invitation?.ok) return showFailure(invitation);
-  if (!pulled?.ok) return showFailure(pulled);
+  if (!invitation?.ok) {
+    return showFailure(invitation);
+  }
+  if (!pulled?.ok) {
+    return showFailure(pulled);
+  }
   const { email } = invitationResponseSchema.parse(invitation._data);
   const pull = pullResponseSchema.parse(pulled._data);
   const trip = localTrip(pull.trip, [], pull.rates, pull.you);
   const you = trip?.participants.find(({ id }) => id === pull.you);
-  if (!trip || !you) return show({ is: 'failed' });
+  if (!trip || !you) {
+    return show({ is: 'failed' });
+  }
   show({ is: 'trip', trip, you, email });
 }
 
@@ -95,7 +115,7 @@ provideOpenTrip({
   ]),
   lastCurrency: computed(() => null),
   unsynced: computed(() => 0),
-  notices: computed((): Notice[] => []),
+  notices: computed((): Array<Notice> => []),
   notifications: computed(() => NOTIFICATIONS_OFF),
   readOnly: computed(() => ({
     email: loaded.value?.email ?? null,
@@ -109,8 +129,9 @@ provideOpenTrip({
   async revisions(expenseId) {
     const path = `${invitationPath}/expenses/${expenseId}/revisions`;
     const answer = await askInvitation(path, view.token);
-    if (!answer?.ok)
+    if (!answer?.ok) {
       throw new Error(`The Revisions weren't loaded: ${answer?.status ?? 'offline'}`);
+    }
     return revisionsResponseSchema.parse(answer._data).revisions;
   },
   turnOnNotifications: refuse,
@@ -134,7 +155,9 @@ const shownPage = computed(() => route.meta.readOnly === true);
 watch(
   shownPage,
   (shows) => {
-    if (!shows) void navigateTo(`/trips/${view.tripId}`, { replace: true });
+    if (!shows) {
+      void navigateTo(`/trips/${view.tripId}`, { replace: true });
+    }
   },
   { immediate: true },
 );

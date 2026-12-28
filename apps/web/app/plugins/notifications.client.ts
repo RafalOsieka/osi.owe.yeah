@@ -11,14 +11,20 @@ export default defineNuxtPlugin(() => {
   navigator.serviceWorker?.addEventListener('message', (event) => {
     const message = openMessageSchema.safeParse(event.data);
     // Only a path of this app: never somewhere else.
-    if (message.success && message.data.url.startsWith('/')) void navigateTo(message.data.url);
+    if (message.success && message.data.url.startsWith('/')) {
+      void navigateTo(message.data.url);
+    }
   });
 
   const device = useDevice();
   async function renew(): Promise<void> {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      return;
+    }
     const trips = await device.readAll();
-    if (!trips.some(({ notifications }) => notifications.subscription)) return;
+    if (!trips.some(({ notifications }) => notifications.subscription)) {
+      return;
+    }
     await device.renewSubscription(await browserSubscription());
   }
   // Best effort: without a connection it is tried again on the next open.

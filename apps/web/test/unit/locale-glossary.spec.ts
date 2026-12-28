@@ -15,7 +15,7 @@ const glossary = readFileSync(new URL('../../../../GLOSSARY.md', import.meta.url
 
 // A term's field, e.g. `_Polish_: Podróż`: everything after its label up to the next field's
 // label or the end of the term's line.
-function glossaryLines(label: string): string[] {
+function glossaryLines(label: string): Array<string> {
   const field = new RegExp(`(?<=^|\\s)${label}: (.+?)(?=\\s_[^_]+_:|$)`, 'gm');
   return [...glossary.matchAll(field)].map(([, list]) => list ?? '');
 }
@@ -46,7 +46,10 @@ function inflected(word: string): string {
 }
 
 function phrase(words: string): RegExp {
-  const pattern = words.split(/\s+/).map(inflected).join('\\s+');
+  const pattern = words
+    .split(/\s+/)
+    .map(inflected)
+    .join(String.raw`\s+`);
   return new RegExp(`(?<!\\p{L})${pattern}(?!\\p{L})`, 'giu');
 }
 
@@ -64,7 +67,7 @@ function isMessage(entry: string | Catalog): entry is string {
   return typeof entry === 'string';
 }
 
-function messages(catalog: Catalog, prefix = ''): [path: string, text: string][] {
+function messages(catalog: Catalog, prefix = ''): Array<[path: string, text: string]> {
   return Object.entries(catalog).flatMap(([key, entry]) =>
     isMessage(entry) ? [[prefix + key, entry]] : messages(entry, `${prefix}${key}.`),
   );

@@ -22,15 +22,21 @@ const tints = computed(() => distinctAvatarColors((trips.value ?? []).map(({ id 
 const rows = computed(() =>
   (trips.value ?? []).flatMap(({ id, you, trip: local, unsynced }) => {
     // A Trip moved over from before the device store shows once it has been pulled.
-    if (!local) return [];
+    if (!local) {
+      return [];
+    }
     const settled = isSettled(local);
     const dates = dateRange(local.expenses);
     const mine = you && balances(local).find(({ participantId }) => participantId === you.id);
     const sign = mine ? shownSign(mine.rounded, local.currency) : 0;
     // The right side: your balance.
     const balance = (): { label: string; text: string | null; tone: string } | null => {
-      if (settled || !dates || !you) return null;
-      if (!mine || sign === 0) return { label: t('balances.even'), text: null, tone: '' };
+      if (settled || !dates || !you) {
+        return null;
+      }
+      if (!mine || sign === 0) {
+        return { label: t('balances.even'), text: null, tone: '' };
+      }
       return {
         label: sign > 0 ? t('balances.owed') : t('balances.owe'),
         text: formatMoney(absolute(mine.rounded), local.currency, locale.value),
@@ -72,7 +78,9 @@ function dateRange(expenses: Parameters<typeof groupByLocalDay>[0]): string | nu
   const days = groupByLocalDay(expenses);
   const last = days.at(0)?.day;
   const first = days.at(-1)?.day;
-  if (!first || !last) return null;
+  if (!first || !last) {
+    return null;
+  }
   const format = new Intl.DateTimeFormat(locale.value, {
     month: 'short',
     day: 'numeric',

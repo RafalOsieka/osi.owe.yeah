@@ -24,7 +24,9 @@ const detail = computed(() => `/trips/${trip.value.id}/expenses/${expenseId}`);
 
 const conflict = computed(() => {
   const mine = findExpense(trip.value, expenseId);
-  if (mine?.unsynced?.status !== 'conflict') return null;
+  if (mine?.unsynced?.status !== 'conflict') {
+    return null;
+  }
   const held = mine.unsynced;
   const author = whoMadeIt(held.current.edited?.by, you.value, everyone.value);
   // The screen's words for whoever made the other change.

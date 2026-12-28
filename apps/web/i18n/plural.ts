@@ -7,11 +7,17 @@
 export function polishPlural(count: number, forms: number): number {
   const n = Math.abs(count);
   if (forms < 4) {
-    if (forms === 2) return n === 1 ? 0 : 1;
+    if (forms === 2) {
+      return n === 1 ? 0 : 1;
+    }
     return Math.min(n, 2);
   }
-  if (n === 0) return 0;
-  if (n === 1) return 1;
+  if (n === 0) {
+    return 0;
+  }
+  if (n === 1) {
+    return 1;
+  }
   const tens = n % 100;
   const ones = n % 10;
   return ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? 2 : 3;

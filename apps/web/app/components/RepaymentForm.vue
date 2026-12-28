@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { deviceTimeZone, type Repayment } from '@osi/owe-yeah-domain';
+import { deviceTimeZone } from '@osi/owe-yeah-domain';
+import type { Repayment } from '@osi/owe-yeah-domain';
 import type { RouteLocationRaw } from 'vue-router';
 import type { LocalExpense } from '~/sync/local-trip';
 import {
@@ -9,9 +10,8 @@ import {
   pickMainPayer,
   readDraft,
   stillSuggested,
-  type RepaymentDraft,
-  type RepaymentSuggestion,
 } from '~/utils/expense-draft';
+import type { RepaymentDraft, RepaymentSuggestion } from '~/utils/expense-draft';
 
 // The full-screen Repayment form, for a new Repayment or to edit one, in the Expense form's
 // order: amount with its currency beside it and a Manual rate if needed (`ExpenseCurrency`),
@@ -83,19 +83,23 @@ const settles = computed(() => stillSuggested(state, suggested));
 const { open: discarding, discard, leave } = useDiscardConfirm(() => draftChanged(start, state));
 
 // Which Trip rules the last save broke; the Repayment itself stays as it was.
-const refusals = ref<string[]>([]);
+const refusals = ref<Array<string>>([]);
 const saving = ref(false);
 
 async function submit(): Promise<void> {
   // Complete by now: the form's validation passed.
   const { expense: read } = reading.value;
-  if (!read) return;
+  if (!read) {
+    return;
+  }
   saving.value = true;
   // Based on the Repayment as the form read it when it opened.
   const refused = await saveExpense(read, repayment).finally(() => (saving.value = false));
 
   refusals.value = refused.map((problem) => t(`expense.refused.${problem}`));
-  if (refused.length > 0) return;
+  if (refused.length > 0) {
+    return;
+  }
   leave();
   await back(parent);
 }

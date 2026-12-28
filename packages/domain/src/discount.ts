@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseAmount } from './amount.ts';
-import { compare, multiply, rational, roundHalfAwayFromZero, type Rational } from './rational.ts';
+import { compare, multiply, rational, roundHalfAwayFromZero } from './rational.ts';
+import type { Rational } from './rational.ts';
 
 /** A whole, positive number as JSON keeps it exactly. */
 const positiveIntSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -28,10 +29,14 @@ const zero = rational(0n);
  */
 export function parsePercent(text: string): number | null {
   const percent = parseAmount(text.replace('%', ''));
-  if (!percent) return null;
+  if (!percent) {
+    return null;
+  }
 
   const scaled = percent.numerator * 100n;
-  if (scaled % percent.denominator !== 0n) return null;
+  if (scaled % percent.denominator !== 0n) {
+    return null;
+  }
   const basisPoints = scaled / percent.denominator;
   return basisPoints > 0n && basisPoints <= BigInt(Number.MAX_SAFE_INTEGER)
     ? Number(basisPoints)
@@ -44,7 +49,9 @@ export function parsePercent(text: string): number | null {
  * Line or Receipt discounted by one still comes to an exact amount.
  */
 export function takenOff(discount: Discount | undefined, base: Rational): Rational {
-  if (!discount) return zero;
+  if (!discount) {
+    return zero;
+  }
   return rational(
     discount.kind === 'amount'
       ? BigInt(discount.amount)
@@ -57,6 +64,8 @@ export function takenOff(discount: Discount | undefined, base: Rational): Ration
  * applies to money received, which has nothing to discount.
  */
 export function discountExceeds(discount: Discount | undefined, base: Rational): boolean {
-  if (!discount) return false;
+  if (!discount) {
+    return false;
+  }
   return base.numerator < 0n || compare(takenOff(discount, base), base) > 0;
 }

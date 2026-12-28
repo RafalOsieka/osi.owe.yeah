@@ -1,5 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
-import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT } from '../harness/oidc-provider';
+import type { Person } from '../harness/oidc-provider';
 import { SIGNED_IN, SIGNED_OUT } from '../harness/signed-in';
 import { expect, test, tripFor } from './fixtures';
 

@@ -18,6 +18,12 @@ const lidl = {
   lineItems: [],
 } as const;
 
+const rejected = (problems: Array<string>): OutboxEntry =>
+  fromAny({
+    change: { id: uuidv7(), kind: 'expense' },
+    held: { changeId: uuidv7(), status: 'rejected', problems },
+  });
+
 // Each link is given data as the version before kept it, which today's types don't describe.
 describe('the device store migration chain', () => {
   it('v2 keeps Expenses kept before deletes and Revisions as live, and pulls their Trip again', () => {
@@ -74,11 +80,6 @@ describe('the device store migration chain', () => {
       snapshot: null,
       notices: [removed, { id: uuidv7(), kind: 'currencyRefused', currency: 'PLN' }],
     });
-    const rejected = (problems: string[]): OutboxEntry =>
-      fromAny({
-        change: { id: uuidv7(), kind: 'expense' },
-        held: { changeId: uuidv7(), status: 'rejected', problems },
-      });
 
     expect(toV5.trip(trip)).toMatchObject({ rates: [], lastCurrency: null, notices: [removed] });
     expect(toV5.entry(rejected(['currencyNotTripCurrency'])).held).toBeNull();

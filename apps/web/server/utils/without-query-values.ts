@@ -23,6 +23,8 @@ export function withoutQueryValues(error: Error): void {
       // A wrapping error may read its stack from the error it wraps, as h3's `createError` does.
       Object.defineProperty(link, 'stack', { value: stack, writable: true, configurable: true });
     }
-    for (const property of VALUE_PROPERTIES) Reflect.deleteProperty(link, property);
+    for (const property of VALUE_PROPERTIES) {
+      Reflect.deleteProperty(link, property);
+    }
   }
 }

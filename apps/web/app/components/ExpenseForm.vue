@@ -6,9 +6,8 @@ import {
   multiply,
   negate,
   rational,
-  type Rational,
-  type SplitExpense,
 } from '@osi/owe-yeah-domain';
+import type { Rational, SplitExpense } from '@osi/owe-yeah-domain';
 import type { FormError } from '@nuxt/ui';
 import type { RouteLocationRaw } from 'vue-router';
 import type { LocalExpense } from '~/sync/local-trip';
@@ -19,8 +18,8 @@ import {
   newExpenseDraft,
   pickMainPayer,
   readDraft,
-  type SplitDraft,
 } from '~/utils/expense-draft';
+import type { SplitDraft } from '~/utils/expense-draft';
 
 // The full-screen Expense form, for a new plain Expense or Income or to edit one: amount with
 // its currency beside it, title, Main payer (who received it, for Income) with any
@@ -97,17 +96,25 @@ function toggleAll(): void {
 // How the plain Expense is split: evenly, and what that comes to each once the amount reads.
 const splitSummary = computed(() => {
   const count = state.participantIds.length;
-  if (count < 2) return null;
+  if (count < 2) {
+    return null;
+  }
   const { total } = reading.value;
-  if (!total || total.numerator === 0n) return t('expense.splitPeople', { count });
+  if (!total || total.numerator === 0n) {
+    return t('expense.splitPeople', { count });
+  }
   const each = multiply(absolute(total), rational(1n, BigInt(count)));
   const text = t('expense.splitEach', { amount: money(each) });
   // In another currency, also what that comes to in the Trip currency.
   const { time, manualRate } = reading.value;
-  if (state.currency === trip.value.currency || !time || manualRate === 'unreadable') return text;
+  if (state.currency === trip.value.currency || !time || manualRate === 'unreadable') {
+    return text;
+  }
   // The rate is the whole Expense's: an amount charged sets it for the total, not a share.
   const found = conversionRate({ currency: state.currency, time, manualRate, total }, trip.value);
-  if (!found) return text;
+  if (!found) {
+    return text;
+  }
   const converted = formatMoney(
     multiply(each, found.rate),
     trip.value.currency,
@@ -127,7 +134,9 @@ const discountError = computed(() => {
 const refusedPayerId = ref<string>();
 const payerRefusal = computed(() => {
   const refused = trip.value.participants.find(({ id }) => id === refusedPayerId.value);
-  if (!refused) return undefined;
+  if (!refused) {
+    return undefined;
+  }
   const contributes = state.contributions.some(({ participantId }) => participantId === refused.id);
   return contributes ? t('contribution.payerRefused', { name: refused.name }) : undefined;
 });
@@ -169,7 +178,9 @@ const {
 const unassignedLines = computed(() =>
   (state.lineItems ?? []).flatMap((line, index) => {
     const shares = reading.value.receipt?.lineItems.get(line.key);
-    if (!shares || shares.unassigned.numerator === 0n) return [];
+    if (!shares || shares.unassigned.numerator === 0n) {
+      return [];
+    }
     return [{ key: line.key, name: lineItemName(line, index + 1) }];
   }),
 );
@@ -185,7 +196,9 @@ const unassignedAfter = computed(() =>
 const unassignedSummary = computed(() => {
   const receipt = reading.value.receipt;
   // Nothing to head once the Receipt discount leaves nothing unassigned.
-  if (!receipt || receipt.unassigned.numerator === 0n) return null;
+  if (!receipt || receipt.unassigned.numerator === 0n) {
+    return null;
+  }
   const payer = trip.value.participants.find(({ id }) => id === state.mainPayerId);
   const headline = unassignedHeadline({
     lineItems: [...receipt.lineItems.values()],
@@ -220,7 +233,7 @@ useHead({ title: () => texts.value.heading });
 
 // The draft's reasons, and a line typed but not added, which would otherwise be lost on save
 // (Save is greyed out then, but Enter in a field still submits).
-function validate(): FormError[] {
+function validate(): Array<FormError> {
   const errors = formErrors(reading.value.reasons, state);
   return pendingLine.value
     ? [...errors, { name: 'lineItems', message: pendingRefused.value }]
@@ -228,19 +241,23 @@ function validate(): FormError[] {
 }
 
 // Which Trip rules the last save broke; the Expense itself stays as it was.
-const refusals = ref<string[]>([]);
+const refusals = ref<Array<string>>([]);
 const saving = ref(false);
 
 async function submit(): Promise<void> {
   // Complete by now: the form's validation passed.
   const { expense: read } = reading.value;
-  if (!read) return;
+  if (!read) {
+    return;
+  }
   saving.value = true;
   // Based on the Expense as the form read it when it opened.
   const refused = await saveExpense(read, expense).finally(() => (saving.value = false));
 
   refusals.value = refused.map((problem) => t(`expense.refused.${problem}`));
-  if (refused.length > 0) return;
+  if (refused.length > 0) {
+    return;
+  }
   leave();
   await back(parent);
 }

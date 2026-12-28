@@ -4,7 +4,7 @@
 // " · " as one line, each fact kept whole, so a line never breaks inside one and the "·" always
 // leads the fact after it, never ending a line. The caller sets the text style.
 const { lines = [], text = null } = defineProps<{
-  lines?: readonly (readonly string[])[];
+  lines?: ReadonlyArray<ReadonlyArray<string>>;
   text?: string | null;
 }>();
 

@@ -6,16 +6,10 @@ import {
   lineItemProblems,
   lineItemShares,
   parseMoney,
-  type Participant,
-  type Rational,
-  type SplitMode,
 } from '@osi/owe-yeah-domain';
-import {
-  chooseSplitMode,
-  readLineItem,
-  type DraftLineItem,
-  type LineItemField,
-} from '~/utils/expense-draft';
+import type { Participant, Rational, SplitMode } from '@osi/owe-yeah-domain';
+import { chooseSplitMode, readLineItem } from '~/utils/expense-draft';
+import type { DraftLineItem, LineItemField } from '~/utils/expense-draft';
 
 // One Line item of the Till list, a row of its card. Folded, it reads as on the paper Receipt,
 // in full rather than cut short: name, quantity × unit price, how it is split, its Line
@@ -41,7 +35,7 @@ const {
   first,
   last,
 } = defineProps<{
-  participants: readonly Participant[];
+  participants: ReadonlyArray<Participant>;
   currency: string;
   /**
    * What this line's unassigned value comes to after the Receipt discount, to say after its
@@ -81,7 +75,9 @@ const unreadable = computed(() => reading.value.reasons.map(lineItemReason));
 const readable = (field: LineItemField) =>
   !reading.value.reasons.some((reason) => reason.field === field);
 const discountError = computed(() => {
-  if (!readable('discount')) return t('receipt.discountUnreadable');
+  if (!readable('discount')) {
+    return t('receipt.discountUnreadable');
+  }
   return problems.value.includes('lineDiscountExceedsLineTotal')
     ? t('receipt.problem.lineDiscountExceedsLineTotal')
     : undefined;
@@ -126,7 +122,9 @@ function update(change: Partial<DraftLineItem>): void {
 
 function chooseMode(mode: SplitMode): void {
   const chosen = chooseSplitMode(line.value, mode, participants);
-  if (chosen !== line.value) line.value = chosen;
+  if (chosen !== line.value) {
+    line.value = chosen;
+  }
 }
 
 // The Participants in the Trip's order, each with what the split gives them.
@@ -186,12 +184,18 @@ const assignedUnits = computed(() => rows.value.reduce((sum, { units }) => sum +
 // How much of the line's full price the Amounts give out, as "€10.00 of €14.50"; `null` while
 // an Amount or the price can't be read.
 const assignedAmounts = computed(() => {
-  if (!shares.value) return null;
+  if (!shares.value) {
+    return null;
+  }
   let minor = 0;
   for (const { amount } of rows.value) {
-    if (amount.trim() === '') continue;
+    if (amount.trim() === '') {
+      continue;
+    }
     const parsed = parseMoney(amount, currency);
-    if (parsed === null) return null;
+    if (parsed === null) {
+      return null;
+    }
     minor += parsed;
   }
   const total = shares.value.total;
@@ -204,7 +208,7 @@ const assignedAmounts = computed(() => {
   };
 });
 
-const modes: readonly SplitMode[] = ['even', 'units', 'amounts'];
+const modes: ReadonlyArray<SplitMode> = ['even', 'units', 'amounts'];
 
 // One look for every stepper: − and + alike, and plainly off at the limit.
 const step = { color: 'neutral', class: 'disabled:opacity-30' } as const;

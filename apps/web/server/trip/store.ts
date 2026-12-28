@@ -7,10 +7,8 @@ import {
   storedExpenseSchema,
   tripSchema,
   tripVersionSchema,
-  type Revision,
-  type TripAccount,
-  type TripPeople,
 } from '@osi/owe-yeah-domain';
+import type { Revision, TripAccount, TripPeople } from '@osi/owe-yeah-domain';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
@@ -51,7 +49,7 @@ export type WholeTrip = z.infer<typeof wholeTripSchema>;
  * A Trip's stored Participants split the way the domain takes them: those taking part, and
  * the removed ones kept apart, each in the order they were added.
  */
-export function tripPeople(participants: readonly StoredParticipant[]): TripPeople {
+export function tripPeople(participants: ReadonlyArray<StoredParticipant>): TripPeople {
   const shown = ({ id, name }: StoredParticipant) => ({ id, name });
   return {
     participants: participants.filter(({ removed }) => !removed).map(shown),
@@ -60,7 +58,7 @@ export function tripPeople(participants: readonly StoredParticipant[]): TripPeop
 }
 
 /** The Participants that have an Account, with their roles, as the pull says them. */
-export function tripAccounts(participants: readonly StoredParticipant[]): TripAccount[] {
+export function tripAccounts(participants: ReadonlyArray<StoredParticipant>): Array<TripAccount> {
   return participants
     .filter(({ hasAccount }) => hasAccount)
     .map(({ id, role }) => ({ participantId: id, role }));
@@ -163,7 +161,9 @@ export function createTripStore(db: Database | Transaction) {
         expensesOf(tripId),
         editedOf(tripId),
       ]);
-      if (!trip) return null;
+      if (!trip) {
+        return null;
+      }
       return wholeTripSchema.parse({
         ...trip,
         edited,
@@ -176,7 +176,7 @@ export function createTripStore(db: Database | Transaction) {
      * The Revisions of the Trip's Expense `expenseId`, newest first: none for an Expense the
      * Trip doesn't have.
      */
-    async revisions(tripId: string, expenseId: string): Promise<Revision[]> {
+    async revisions(tripId: string, expenseId: string): Promise<Array<Revision>> {
       const rows = await db
         .select()
         .from(revisions)

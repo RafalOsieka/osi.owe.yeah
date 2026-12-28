@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { expenseShares } from '@osi/owe-yeah-domain';
-import { toExpense, type LocalExpense } from '~/sync/local-trip';
+import { toExpense } from '~/sync/local-trip';
+import type { LocalExpense } from '~/sync/local-trip';
 
 // Recently deleted, opened from the Trip tab: the Trip's deleted Expenses, most recently
 // deleted first (deletions not synced yet on top), each with its total on the right like every
@@ -16,16 +17,19 @@ const toast = useToast();
 
 const tripPage = computed(() => `/trips/${trip.value.id}`);
 
+// Newest first: a deletion not synced yet (no server time) on top, then by ISO instant,
+// which sorts as text.
+const newestFirst = (a: LocalExpense, b: LocalExpense) => {
+  const [at, bt] = [a.edited?.at ?? null, b.edited?.at ?? null];
+  if (at === null || bt === null) {
+    return (at === null ? 0 : 1) - (bt === null ? 0 : 1);
+  }
+  return bt.localeCompare(at);
+};
+
 const rows = computed(() => {
   const now = new Date();
   const words = { justNow: t('history.justNow'), notSyncedYet: t('history.notSyncedYet') };
-  // Newest first: a deletion not synced yet (no server time) on top, then by ISO instant,
-  // which sorts as text.
-  const newestFirst = (a: LocalExpense, b: LocalExpense) => {
-    const [at, bt] = [a.edited?.at ?? null, b.edited?.at ?? null];
-    if (at === null || bt === null) return (at === null ? 0 : 1) - (bt === null ? 0 : 1);
-    return bt.localeCompare(at);
-  };
   return trip.value.deletedExpenses.toSorted(newestFirst).map((expense) => {
     const { edited, unsynced } = expense;
     const author = whoMadeIt(edited?.by, you.value, everyone.value);
@@ -47,7 +51,9 @@ const rows = computed(() => {
 
 async function restore(expense: LocalExpense): Promise<void> {
   const refused = await saveExpense(toExpense(expense), expense);
-  if (refused.length === 0) return;
+  if (refused.length === 0) {
+    return;
+  }
   toast.add({
     title: t('history.restoreRefused'),
     description: refused.map((problem) => t(`expense.refused.${problem}`)).join(' '),

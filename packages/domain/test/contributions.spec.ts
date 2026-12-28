@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  balances,
-  yourView,
-  expenseProblems,
-  rational,
-  expenseSchema,
-  type SplitExpense,
-  type TripWithParticipants,
-} from '@osi/owe-yeah-domain';
+import { balances, yourView, expenseProblems, rational, expenseSchema } from '@osi/owe-yeah-domain';
+import type { SplitExpense, TripWithParticipants } from '@osi/owe-yeah-domain';
 
 const kasia = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 const ania = { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' };
@@ -37,6 +30,9 @@ const dinner: SplitExpense = {
   contributions: [{ participantId: ania.id, amount: 600 }],
 };
 
+const paid = (expense: SplitExpense) =>
+  balances({ ...trip, expenses: [expense], rates: [] }).map(({ paid }) => paid);
+
 describe('Contributions', () => {
   it('are kept on an Expense that fits its Trip', () => {
     expect(expenseSchema.parse(dinner)).toEqual(dinner);
@@ -62,8 +58,6 @@ describe('Contributions', () => {
   });
 
   it('count as paid by whoever made them, the Main payer paying the rest', () => {
-    const paid = (expense: SplitExpense) =>
-      balances({ ...trip, expenses: [expense], rates: [] }).map(({ paid }) => paid);
     expect(paid(dinner)).toEqual([rational(54n), rational(6n), rational(0n)]);
 
     // The bill turns out to be 75.00: the tip stays, Kasia's part grows.

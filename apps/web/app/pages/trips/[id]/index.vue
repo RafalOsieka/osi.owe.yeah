@@ -24,7 +24,9 @@ const highlight = ref<string | null>(null);
 watch(
   () => route.query.highlight,
   (id) => {
-    if (!id) return;
+    if (!id) {
+      return;
+    }
     highlight.value = String(id);
     const { highlight: _, ...query } = route.query;
     void router.replace({ query, hash: route.hash });

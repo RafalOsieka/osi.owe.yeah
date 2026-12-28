@@ -24,7 +24,9 @@ async function share(): Promise<void> {
     await navigator.share({ title: t('invitationLink.title', { name }), url: link });
   } catch (error) {
     // Closed without sharing; anything else, e.g. a refused share, falls back to copying.
-    if (error instanceof DOMException && error.name === 'AbortError') return;
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
     await copy();
   }
 }

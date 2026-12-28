@@ -47,7 +47,6 @@ A pnpm workspace (`pnpm-workspace.yaml`). Package names are `@osi/owe-yeah-*`.
   - `i18n/locales/{en,pl}.json`: the UI copy.
   - `test/{unit,nuxt,db,e2e}`: see [Testing](#testing).
 - `apps/migrator` (`@osi/owe-yeah-migrator`): applies the committed SQL in `apps/migrator/migrations` and exits.
-- `tools/oxlint/anti-slop`: custom Oxlint rules (frozen copy; don't edit `index.ts`, `rules/` or `shared/`).
 - `tools/screenshots`: captures every screen of a running app for design reviews (`pnpm --filter @osi/owe-yeah-screenshots run capture`).
 - `deploy/osieka-dev/`: the osieka.dev instance (compose file, operator runbook, GDPR request SQL).
 - `docker/`: license notice and source offer generation for the images.
@@ -77,7 +76,7 @@ All from the repo root:
 
 - `vp run lint` (Oxlint then ESLint), `vp run lint:fix`
 - `vp run format`, `vp run format:check`
-- `vp run type-check` (every package, the service worker and `docker/`)
+- `vp run type-check` (every package, the service worker, the db and e2e suites and `docker/`)
 - `vp run build`
 - `vp run db:generate`: writes a SQL migration from `apps/web/server/db/schema` into `apps/migrator/migrations`. Needs no database.
 - `vp run db:migrate`: applies the migrations to `DATABASE_URL`.
@@ -101,17 +100,18 @@ Pick the suite by what the code touches:
 - Run one file: `vp test run test/money.spec.ts` in `packages/domain`, or `vp test run --project unit test/unit/avatar.spec.ts` in `apps/web`. Add `-t "<test name>"` to focus a test.
 - The `db`, `e2e-db`, `e2e-api` and `ui` suites need Docker: they start their own `postgres:18-alpine`. The `db`, `e2e-api` and `ui` suites also stand in for Frankfurter, the push service and the sign-in providers (`test/e2e/harness`), so none of them reaches the real ones. The UI suite also needs `vp exec playwright install chromium webkit` in `apps/web` once: the offline and sync journeys, tagged `@webkit`, also run in WebKit as an iPhone (not on Windows, whose WebKit build closes the page once offline; CI runs them).
 - `test/db` gives each file a fresh, migrated database (`useMigratedDatabase`). Client sync is tested through an in-process transport over the real server module, never a fake server (ADR 0004); a Conflict comes from a real scenario, not a scripted answer.
-- No module mocking (lint rule `anti-slop/no-module-mocking`). For partial test data use `fromPartial` from `@total-typescript/shoehorn`, not `as`.
+- No module mocking (no lint rule checks it). For partial test data use `fromPartial` from `@total-typescript/shoehorn`, not `as`.
 - `test/unit/locale-parity.spec.ts` checks that `en.json` and `pl.json` have the same keys; `test/unit/locale-glossary.spec.ts` checks Polish copy against the glossary's _Polish avoid_ words.
 - Add focused tests for the behaviour you change. No smoke tests or tests that only pin a deletion.
 
 ## Code style
 
 - Oxfmt (`vite.config.ts` `fmt`): single quotes, semicolons, trailing commas, 100 columns, 2 spaces, LF.
-- Oxlint (`vite.config.ts` `lint`) plus ESLint (`eslint.config.mjs`, Vue i18n and accessibility rules). The anti-slop rules are errors, among them:
-  - No `any`, and no `unknown` or `object` parameters, returns or type aliases: give inputs a concrete type and parse them at the boundary. Dictionaries need a concrete value type too.
-  - Every type assertion (except `as const`) needs a `// SAFETY: <checked invariant>` comment right before it.
+- Oxlint (`vite.config.ts` `lint`) plus ESLint (`eslint.config.mjs`, Vue i18n and accessibility rules). Oxlint extends Cloudflare's preset (`@cloudflare/oxlint-config`), where every enabled rule is an error; the `lint` block holds only what the project adds or turns off, each with its reason. Among the rules:
+  - No `any`, no `object` parameters, and no `unknown` or `object` returns or type aliases: give inputs a concrete type and parse them at the boundary. Dictionaries need a concrete value type too.
+  - A value typed `any` is not called, read or passed on, and a promise is awaited or dropped with `void`. These rules read types, so they cover `.ts` files only, not `.vue`.
   - `import type` for type-only imports.
+  - A helper function that uses nothing from the function around it lives at the top of the file.
 - Let types be inferred where they can be; validate untrusted input with zod schemas (`packages/domain` holds the shared ones).
 - Short doc comments above exported functions and types say what they are for. Keep them in sync with the code.
 - UI copy goes through i18n in both `en.json` and `pl.json`. Polish copy uses each term's _Polish_ word from `GLOSSARY.md`, inflected as needed. If a new term's Polish word is unclear, ask.

@@ -1,9 +1,5 @@
-import {
-  rational,
-  type Repayment,
-  type SplitExpense,
-  type TripWithParticipants,
-} from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { Repayment, SplitExpense, TripWithParticipants } from '@osi/owe-yeah-domain';
 import { describe, expect, it } from 'vitest';
 import {
   chooseSplitMode,
@@ -17,11 +13,13 @@ import {
   readDraft,
   stillSuggested,
   readLineItem,
-  type DraftLineItem,
-  type DraftReason,
-  type ExpenseDraft,
-  type RepaymentDraft,
-  type SplitDraft,
+} from '../../app/utils/expense-draft';
+import type {
+  DraftLineItem,
+  DraftReason,
+  ExpenseDraft,
+  RepaymentDraft,
+  SplitDraft,
 } from '../../app/utils/expense-draft';
 
 const kasia = '019a2b3c-4d5e-7f00-8a1b-000000000001';
@@ -185,7 +183,7 @@ describe('an Expense made a draft reads back as the same Expense', () => {
         lineItems: [
           {
             name: '',
-            unitPrice: 1500000,
+            unitPrice: 1_500_000,
             quantity: 1,
             split: { mode: 'even', participantIds: [ola] },
           },
@@ -202,7 +200,7 @@ describe('an Expense made a draft reads back as the same Expense', () => {
       currency: 'CZK',
       manualRate: { kind: 'charged', amount: 4000, currency: 'EUR' },
       recipientId: ania,
-      amount: 100000,
+      amount: 100_000,
     };
 
     expect(readDraft(draftFromExpense(repayment, trip, 'Repayment'), trip).expense).toEqual(
@@ -242,7 +240,7 @@ function repayment(changes: Partial<RepaymentDraft> = {}): RepaymentDraft {
 }
 
 /** A Receipt draft with `lines`, each 1.00 for Kasia unless typed otherwise. */
-function receipt(...lines: Partial<DraftLineItem>[]): SplitDraft {
+function receipt(...lines: Array<Partial<DraftLineItem>>): SplitDraft {
   return plain({
     lineItems: lines.map((line) =>
       draftLineItem({
@@ -371,16 +369,16 @@ describe('the reasons a draft is not an Expense yet', () => {
   });
 });
 
-describe('a Line item', () => {
-  const line = (changes: Partial<DraftLineItem>) =>
-    draftLineItem({
-      name: ' Water ',
-      price: ',29',
-      quantity: 6,
-      split: { mode: 'even', participantIds: [kasia] },
-      ...changes,
-    });
+const line = (changes: Partial<DraftLineItem>) =>
+  draftLineItem({
+    name: ' Water ',
+    price: ',29',
+    quantity: 6,
+    split: { mode: 'even', participantIds: [kasia] },
+    ...changes,
+  });
 
+describe('a Line item', () => {
   it("reads as the Line item typed, an Amount left empty being nobody's yet", () => {
     const reading = readLineItem(
       line({
@@ -449,6 +447,12 @@ describe('a Line item', () => {
   });
 });
 
+const usd = (draft: SplitDraft): SplitDraft => ({
+  ...draft,
+  currency: 'USD',
+  manualRate: { kind: 'charged', value: '5', currency: 'EUR' },
+});
+
 describe('the Trip rules a draft would break', () => {
   it('show at their fields while the rest is still missing', () => {
     const { reasons } = readDraft(
@@ -462,13 +466,7 @@ describe('the Trip rules a draft would break', () => {
     ]);
   });
 
-  const usd = (draft: SplitDraft): SplitDraft => ({
-    ...draft,
-    currency: 'USD',
-    manualRate: { kind: 'charged', value: '5', currency: 'EUR' },
-  });
-
-  it.each<[string, ExpenseDraft, DraftReason[]]>([
+  it.each<[string, ExpenseDraft, Array<DraftReason>]>([
     [
       'a Repayment to oneself',
       repayment({ recipientId: kasia }),

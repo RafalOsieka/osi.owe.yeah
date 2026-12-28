@@ -1,15 +1,13 @@
-import {
-  EXPENSE_LIMIT,
-  PARTICIPANT_LIMIT,
-  PUSH_LIMIT,
-  type ChangeResult,
-  type Expense,
-  type Participant,
-  type PullResponse,
-  type PushEnvelope,
-  type RateEntry,
-  type ServerTrip,
-  type TripWithParticipants,
+import { EXPENSE_LIMIT, PARTICIPANT_LIMIT, PUSH_LIMIT } from '@osi/owe-yeah-domain';
+import type {
+  ChangeResult,
+  Expense,
+  Participant,
+  PullResponse,
+  PushEnvelope,
+  RateEntry,
+  ServerTrip,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -19,15 +17,13 @@ import {
   participants as participantRows,
 } from '../../../server/db/schema';
 import { createTripAccounts } from '../../../server/trip/accounts';
-import { createTripMembers, type TripMembers } from '../../../server/trip/members';
-import { createRates, type Rates } from '../../../server/trip/rates';
+import { createTripMembers } from '../../../server/trip/members';
+import type { TripMembers } from '../../../server/trip/members';
+import { createRates } from '../../../server/trip/rates';
+import type { Rates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
-import {
-  createTripSync,
-  type AppliedExpenseChange,
-  type Notifier,
-  type TripSync,
-} from '../../../server/trip/sync';
+import { createTripSync } from '../../../server/trip/sync';
+import type { AppliedExpenseChange, Notifier, TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import {
@@ -51,7 +47,7 @@ afterAll(frankfurter.close);
 
 /** Waits until `check` passes, e.g. for a rate the server fills in after a pull. */
 async function eventually(check: () => void | Promise<void>): Promise<void> {
-  await vi.waitFor(check, { timeout: 5_000, interval: 20 });
+  await vi.waitFor(check, { timeout: 5000, interval: 20 });
 }
 
 const iso = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
@@ -59,7 +55,7 @@ const iso = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
 describeDb('Trip sync', () => {
   const db = useMigratedDatabase();
   // What the notifier was told, push by push.
-  const notified: { tripId: string; applied: AppliedExpenseChange[] }[] = [];
+  const notified: Array<{ tripId: string; applied: Array<AppliedExpenseChange> }> = [];
   const recorder: Notifier = {
     async notifyAffected(tripId, applied) {
       notified.push({ tripId, applied: [...applied] });
@@ -90,7 +86,9 @@ describeDb('Trip sync', () => {
   /** Pulls the Trip as the Account `account`, expecting it to be in the Trip. */
   async function pull(tripId: string, account: string, since?: number): Promise<PullResponse> {
     const membership = await members.open(tripId, account);
-    if (!membership) throw new Error('The Account is not in the Trip');
+    if (!membership) {
+      throw new Error('The Account is not in the Trip');
+    }
     return sync.pull(membership.trip.id, membership.you, since);
   }
 
@@ -99,7 +97,7 @@ describeDb('Trip sync', () => {
     return (await pull(tripId, kasias)).trip!;
   }
 
-  async function pulledParticipants(tripId: string, kasias: string): Promise<Participant[]> {
+  async function pulledParticipants(tripId: string, kasias: string): Promise<Array<Participant>> {
     return (await pulled(tripId, kasias)).participants;
   }
 
@@ -222,7 +220,7 @@ describeDb('Trip sync', () => {
     const malformed = { id: uuidv7(), kind: 'participant', participant: { name: '' } };
     const expense = change(plainExpense(kasia));
 
-    expect(await push(trip.id, kasias, ola, malformed, expense)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, ola, malformed, expense)).toEqual<Array<ChangeResult>>([
       { changeId: ola.id, status: 'accepted', version: null },
       { changeId: malformed.id, status: 'rejected', problems: ['malformed'] },
       { changeId: expense.id, status: 'accepted', version: 1 },
@@ -242,7 +240,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, ola, created, edited);
     await push(trip.id, anias, change({ ...expense, title: 'Spar' }, 2));
 
-    expect(await push(trip.id, kasias, ola, created, edited)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, ola, created, edited)).toEqual<Array<ChangeResult>>([
       { changeId: ola.id, status: 'accepted', version: null },
       { changeId: created.id, status: 'accepted', version: 1 },
       { changeId: edited.id, status: 'accepted', version: 2 },
@@ -280,7 +278,7 @@ describeDb('Trip sync', () => {
     const kasias = await createdBy(trip);
     const taken = participantChange({ ...ania, name: 'Ola' });
 
-    expect(await push(trip.id, kasias, taken)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, taken)).toEqual<Array<ChangeResult>>([
       { changeId: taken.id, status: 'rejected', problems: ['participantIdTaken'] },
     ]);
     expect(await pulledParticipants(trip.id, kasias)).toEqual([kasia]);
@@ -293,7 +291,7 @@ describeDb('Trip sync', () => {
     const marta = participant('Marta');
     const tooMany = participantChange(marta);
 
-    expect(await push(trip.id, kasias, tooMany)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, tooMany)).toEqual<Array<ChangeResult>>([
       { changeId: tooMany.id, status: 'rejected', problems: ['tooManyParticipants'] },
     ]);
 
@@ -303,7 +301,7 @@ describeDb('Trip sync', () => {
     const added = participantChange(marta);
     const broughtBack = participantChange(kasia);
     expect(await push(trip.id, kasias, renamed, removed, added, broughtBack)).toEqual<
-      ChangeResult[]
+      Array<ChangeResult>
     >([
       { changeId: renamed.id, status: 'accepted', version: null },
       { changeId: removed.id, status: 'accepted', version: null },
@@ -324,7 +322,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, participantChange(removed!, true));
     await push(trip.id, kasias, participantChange(participant('Marta')));
 
-    expect(await push(trip.id, kasias, offline)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, offline)).toEqual<Array<ChangeResult>>([
       { changeId: offline.id, status: 'rejected', problems: ['tooManyParticipants'] },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
@@ -342,7 +340,7 @@ describeDb('Trip sync', () => {
     const [payer] = everyone;
     const lunch = change(plainExpense(payer!));
 
-    expect(await push(trip.id, kasias, lunch)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, lunch)).toEqual<Array<ChangeResult>>([
       { changeId: lunch.id, status: 'accepted', version: 1 },
     ]);
   });
@@ -353,7 +351,7 @@ describeDb('Trip sync', () => {
     const removeOla = participantChange(ola, true);
     const removeAnia = participantChange(ania, true);
 
-    expect(await push(trip.id, kasias, removeOla, removeAnia)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, removeOla, removeAnia)).toEqual<Array<ChangeResult>>([
       { changeId: removeOla.id, status: 'accepted', version: null },
       { changeId: removeAnia.id, status: 'rejected', problems: ['participantReferenced'] },
     ]);
@@ -369,7 +367,7 @@ describeDb('Trip sync', () => {
     const removeAnia = participantChange(ania, true);
     const removeKasia = participantChange(kasia, true);
 
-    expect(await push(trip.id, anias, removeAnia, removeKasia)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, anias, removeAnia, removeKasia)).toEqual<Array<ChangeResult>>([
       { changeId: removeAnia.id, status: 'rejected', problems: ['participantHasAccount'] },
       { changeId: removeKasia.id, status: 'rejected', problems: ['participantHasAccount'] },
     ]);
@@ -385,7 +383,7 @@ describeDb('Trip sync', () => {
     // Made offline before Ania was removed.
     const offline = change(plainExpense(kasia, [kasia, ania]));
 
-    expect(await push(trip.id, kasias, offline)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, offline)).toEqual<Array<ChangeResult>>([
       { changeId: offline.id, status: 'accepted', version: 1, restored: [ania.id] },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
@@ -404,7 +402,7 @@ describeDb('Trip sync', () => {
 
     const retried = await push(trip.id, kasias, offline, plain);
 
-    expect(retried).toStrictEqual<ChangeResult[]>([
+    expect(retried).toStrictEqual<Array<ChangeResult>>([
       { changeId: offline.id, status: 'accepted', version: 1, restored: [ania.id] },
       { changeId: plain.id, status: 'accepted', version: 1 },
     ]);
@@ -441,7 +439,7 @@ describeDb('Trip sync', () => {
     const renameOla = participantChange({ ...ola, name: 'Ola K.' });
 
     expect(await push(trip.id, anias, rename, removeOla, addMarta, renameOla)).toEqual<
-      ChangeResult[]
+      Array<ChangeResult>
     >([
       { changeId: rename.id, status: 'rejected', problems: ['notAdmin'] },
       { changeId: removeOla.id, status: 'rejected', problems: ['notAdmin'] },
@@ -463,7 +461,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, participantChange(ola, true));
     const renameOla = participantChange({ ...ola, name: 'Ola K.' });
 
-    expect(await push(trip.id, anias, renameOla)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, anias, renameOla)).toEqual<Array<ChangeResult>>([
       { changeId: renameOla.id, status: 'rejected', problems: ['notAdmin'] },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
@@ -478,7 +476,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, participantChange(ola), participantChange(ola, true));
     const renameOla = participantChange({ ...ola, name: 'Ola K.' });
 
-    expect(await push(trip.id, kasias, renameOla)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, renameOla)).toEqual<Array<ChangeResult>>([
       { changeId: renameOla.id, status: 'accepted', version: null },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({
@@ -491,7 +489,7 @@ describeDb('Trip sync', () => {
     const { trip, kasias, kasia, ania } = await tripWithKasiaAndAnia();
     const created = change(plainExpense(kasia, [kasia, ania]));
 
-    expect(await push(trip.id, kasias, created)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, created)).toEqual<Array<ChangeResult>>([
       { changeId: created.id, status: 'accepted', version: 1 },
     ]);
     expect((await pulled(trip.id, kasias)).expenses).toEqual([
@@ -505,7 +503,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change(expense));
     const edited = change({ ...expense, title: 'Konzum', mainPayerId: ania.id }, 1);
 
-    expect(await push(trip.id, kasias, edited)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, edited)).toEqual<Array<ChangeResult>>([
       { changeId: edited.id, status: 'accepted', version: 2 },
     ]);
     expect((await pulled(trip.id, kasias)).expenses).toEqual([stored(edited.expense, 2, kasia.id)]);
@@ -519,7 +517,7 @@ describeDb('Trip sync', () => {
     const stale = change({ ...expense, title: 'Spar' }, 1);
 
     const current = stored({ ...expense, title: 'Konzum' }, 2, kasia.id);
-    expect(await push(trip.id, anias, stale)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, anias, stale)).toEqual<Array<ChangeResult>>([
       { changeId: stale.id, status: 'conflict', current },
     ]);
     expect((await pulled(trip.id, kasias)).expenses).toEqual([current]);
@@ -531,7 +529,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change(expense));
     const refused = change({ ...plainExpense(participant('Stranger')), id: expense.id }, 1);
 
-    expect(await push(trip.id, kasias, refused)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, refused)).toEqual<Array<ChangeResult>>([
       {
         changeId: refused.id,
         status: 'rejected',
@@ -550,7 +548,7 @@ describeDb('Trip sync', () => {
     const refused = change(plainExpense(participant('Stranger')));
     const accepted = change({ ...plainExpense(kasia), title: 'Ferry' });
 
-    expect(await push(trip.id, kasias, stale, refused, accepted)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, stale, refused, accepted)).toEqual<Array<ChangeResult>>([
       {
         changeId: stale.id,
         status: 'conflict',
@@ -583,7 +581,7 @@ describeDb('Trip sync', () => {
     const edit = change({ ...kept, title: 'Konzum' }, 1);
     const restore = change(gone, 2);
 
-    expect(await push(trip.id, kasias, tooMany, edit, restore)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, tooMany, edit, restore)).toEqual<Array<ChangeResult>>([
       { changeId: tooMany.id, status: 'rejected', problems: ['tooManyExpenses'] },
       { changeId: edit.id, status: 'accepted', version: 2 },
       { changeId: restore.id, status: 'accepted', version: 3 },
@@ -599,7 +597,7 @@ describeDb('Trip sync', () => {
     const reused = change({ ...plainExpense(kasia), id: taken.id });
     const missing = change(plainExpense(kasia), 1);
 
-    expect(await push(trip.id, kasias, reused, missing)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, reused, missing)).toEqual<Array<ChangeResult>>([
       { changeId: reused.id, status: 'rejected', problems: ['expenseIdTaken'] },
       { changeId: missing.id, status: 'rejected', problems: ['unknownExpense'] },
     ]);
@@ -614,7 +612,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change(expense));
     const deleted = deletion(expense, 1);
 
-    expect(await push(trip.id, anias, deleted)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, anias, deleted)).toEqual<Array<ChangeResult>>([
       { changeId: deleted.id, status: 'accepted', version: 2 },
     ]);
     expect((await pulled(trip.id, kasias)).expenses).toEqual([
@@ -650,7 +648,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change(expense, 2));
     const restoredAgain = change(expense, 2);
 
-    expect(await push(trip.id, anias, restoredAgain)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, anias, restoredAgain)).toEqual<Array<ChangeResult>>([
       {
         changeId: restoredAgain.id,
         status: 'conflict',
@@ -707,7 +705,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change(expense));
     const toPln = tripChange({ name: 'Croatia', currency: 'PLN' });
 
-    expect(await push(trip.id, kasias, toPln)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, toPln)).toEqual<Array<ChangeResult>>([
       { changeId: toPln.id, status: 'accepted', version: null },
     ]);
     await eventually(async () =>
@@ -734,7 +732,7 @@ describeDb('Trip sync', () => {
     const toPln = tripChange({ name: 'Croatia', currency: 'PLN' });
     const renamed = tripChange({ name: 'Croatia', currency: 'EUR' });
 
-    expect(await push(trip.id, kasias, toPln, renamed)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, toPln, renamed)).toEqual<Array<ChangeResult>>([
       { changeId: toPln.id, status: 'rejected', problems: ['tripHasRepayments'] },
       { changeId: renamed.id, status: 'accepted', version: null },
     ]);
@@ -743,7 +741,7 @@ describeDb('Trip sync', () => {
     // Once the Repayment is deleted (in Recently deleted), the Trip currency is free again.
     const toPlnAgain = tripChange({ name: 'Croatia', currency: 'PLN' });
     await push(trip.id, kasias, deletion(repayment, 1));
-    expect(await push(trip.id, kasias, toPlnAgain)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, toPlnAgain)).toEqual<Array<ChangeResult>>([
       { changeId: toPlnAgain.id, status: 'accepted', version: null },
     ]);
     expect(await pulled(trip.id, kasias)).toMatchObject({ currency: 'PLN' });
@@ -808,7 +806,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change({ ...plainExpense(kasia), currency: 'SEK', time }));
 
     await eventually(async () =>
-      expect((await pull(trip.id, kasias)).rates).toEqual<RateEntry[]>([
+      expect((await pull(trip.id, kasias)).rates).toEqual<Array<RateEntry>>([
         { date: '2026-07-12', from: 'SEK', to: 'EUR', rate: '0.088', fixed: true },
       ]),
     );
@@ -825,7 +823,7 @@ describeDb('Trip sync', () => {
     await push(trip.id, kasias, change({ ...plainExpense(kasia), currency: 'GBP', time }));
 
     await eventually(async () =>
-      expect((await pull(trip.id, kasias)).rates).toEqual<RateEntry[]>([
+      expect((await pull(trip.id, kasias)).rates).toEqual<Array<RateEntry>>([
         { date: today, from: 'GBP', to: 'EUR', rate: '1.15', fixed: false },
       ]),
     );

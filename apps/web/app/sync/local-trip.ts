@@ -1,14 +1,14 @@
-import {
-  restoredBy,
-  type Edited,
-  type Expense,
-  type Participant,
-  type RateEntry,
-  type ServerTrip,
-  type StoredExpense,
-  type TripAccount,
-  type TripPeople,
-  type TripWithParticipants,
+import { restoredBy } from '@osi/owe-yeah-domain';
+import type {
+  Edited,
+  Expense,
+  Participant,
+  RateEntry,
+  ServerTrip,
+  StoredExpense,
+  TripAccount,
+  TripPeople,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import type { ExpenseBase, Held, OutboxEntry, QueuedChange } from './db';
 
@@ -51,12 +51,12 @@ export type LocalTrip = TripWithParticipants &
      * The Participants that have an Account, with their roles, as the server last said; a Trip
      * created here has its creator as its Owner.
      */
-    accounts: TripAccount[];
-    expenses: LocalExpense[];
+    accounts: Array<TripAccount>;
+    expenses: Array<LocalExpense>;
     /** Deleted Expenses, for Recently deleted. */
-    deletedExpenses: LocalExpense[];
+    deletedExpenses: Array<LocalExpense>;
     /** The rate entries this device has, converting Expenses into the Trip currency. */
-    rates: readonly RateEntry[];
+    rates: ReadonlyArray<RateEntry>;
   };
 
 /** A Trip as this device shows it, before deleted Expenses are set apart. */
@@ -91,8 +91,8 @@ export function toExpense(local: LocalExpense): Expense {
  */
 export function localTrip(
   serverTrip: ServerTrip | null,
-  outbox: readonly OutboxEntry[],
-  rates: readonly RateEntry[],
+  outbox: ReadonlyArray<OutboxEntry>,
+  rates: ReadonlyArray<RateEntry>,
   you: string,
 ): LocalTrip | null {
   let trip: AllExpenses | null = serverTrip && {
@@ -200,7 +200,7 @@ export function withAccepted(
 }
 
 /** A Trip created on this device as the server makes it: its creator, if named, is its Owner. */
-function creatorAsOwner({ creator }: Extract<QueuedChange, { kind: 'trip' }>): TripAccount[] {
+function creatorAsOwner({ creator }: Extract<QueuedChange, { kind: 'trip' }>): Array<TripAccount> {
   return creator ? [{ participantId: creator.id, role: 'owner' }] : [];
 }
 
@@ -215,7 +215,8 @@ function withParticipant(
   participant: Participant,
   removed: boolean,
 ): TripPeople {
-  const others = (list: readonly Participant[]) => list.filter(({ id }) => id !== participant.id);
+  const others = (list: ReadonlyArray<Participant>) =>
+    list.filter(({ id }) => id !== participant.id);
   return removed
     ? {
         participants: others(people.participants),
@@ -239,7 +240,7 @@ function withRestored(people: TripPeople, change: Parameters<typeof restoredBy>[
 }
 
 /** `items` with `item` in place of the one with its id, or added at the end. */
-function upsert<T extends { id: string }>(items: readonly T[], item: T): T[] {
+function upsert<T extends { id: string }>(items: ReadonlyArray<T>, item: T): Array<T> {
   return items.some(({ id }) => id === item.id)
     ? items.map((other) => (other.id === item.id ? item : other))
     : [...items, item];

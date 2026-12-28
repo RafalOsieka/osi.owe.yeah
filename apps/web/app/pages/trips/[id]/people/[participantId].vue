@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { expensesReferencing, type Participant, type TripInvitation } from '@osi/owe-yeah-domain';
+import { expensesReferencing } from '@osi/owe-yeah-domain';
+import type { Participant, TripInvitation } from '@osi/owe-yeah-domain';
 
 // A person's page (#315 B-05), from a row of the People page: their avatar, name and badges;
 // Name in this Trip, which anyone corrects (it queues offline too). For Admins and someone
@@ -60,8 +61,12 @@ type RoleChange = keyof typeof ROLE_CHANGES;
 // and steps down on their own page; no one changes the Owner's.
 const offeredRoleChange = computed((): RoleChange | null => {
   const role = account.value?.role;
-  if (!admin.value || !account.value || role === 'owner') return null;
-  if (yours.value) return 'stepDown';
+  if (!admin.value || !account.value || role === 'owner') {
+    return null;
+  }
+  if (yours.value) {
+    return 'stepDown';
+  }
   return role === 'admin' ? 'removeAdmin' : 'makeAdmin';
 });
 
@@ -79,7 +84,9 @@ function askRoleChange(change: RoleChange): void {
 // the server, saying when it is done; the Trip's next pull shows it.
 const accountBusy = ref(false);
 async function changeAccount(change: () => Promise<void>, done: string): Promise<void> {
-  if (accountBusy.value) return;
+  if (accountBusy.value) {
+    return;
+  }
   accountBusy.value = true;
   try {
     await change();
@@ -120,7 +127,9 @@ function askHandOver(to: Participant): void {
 async function confirmHandOver(): Promise<void> {
   handingOver.value = false;
   const to = newOwner.value;
-  if (!to) return;
+  if (!to) {
+    return;
+  }
   await changeAccount(() => handOver(to.id), t('people.handOver.done', { name: to.name }));
 }
 
@@ -139,13 +148,17 @@ async function confirmRemoveAccount(): Promise<void> {
 const leaving = ref(false);
 useCloseOnBack(leaving);
 const leaveBlocked = computed(() => {
-  if (!owner.value) return null;
+  if (!owner.value) {
+    return null;
+  }
   return otherAccounts.value.length > 0 ? t('people.leave.owner') : t('people.leave.onlyAccount');
 });
 
 // The same change as adding them, under their id: the last name saved wins (ADR 0002).
 async function rename(name: string): Promise<void> {
-  if (!person.value) return;
+  if (!person.value) {
+    return;
+  }
   await addParticipant({ ...person.value, name });
 }
 
@@ -154,7 +167,9 @@ async function rename(name: string): Promise<void> {
 const busy = ref(false);
 async function changeInvitation(change: (current: TripInvitation) => Promise<void>): Promise<void> {
   const current = invitation.value;
-  if (!current || busy.value) return;
+  if (!current || busy.value) {
+    return;
+  }
   busy.value = true;
   try {
     await change(current);
@@ -215,14 +230,18 @@ function askRemove(): void {
 // Once removed, the page leaves for the People page (below).
 async function remove(participant: Participant): Promise<void> {
   referencing.value = await removeParticipant(participant);
-  if (referencing.value === 0) removing.value = false;
+  if (referencing.value === 0) {
+    removing.value = false;
+  }
 }
 
 // Their sheets closed first, as an open sheet holds the page.
 watch(
   person,
   (now) => {
-    if (now) return;
+    if (now) {
+      return;
+    }
     replacing.value = revoking.value = editingEmail.value = removing.value = false;
     changingRole.value = handingOver.value = removingAccount.value = leaving.value = false;
     void back(parent.value);

@@ -1,5 +1,6 @@
 import { parseAmount } from './amount.ts';
-import { rational, roundHalfAwayFromZero, type Rational } from './rational.ts';
+import { rational, roundHalfAwayFromZero } from './rational.ts';
+import type { Rational } from './rational.ts';
 
 /**
  * How many decimal places a currency's amounts have (JPY 0, EUR 2, KWD 3), per the ISO 4217
@@ -17,10 +18,14 @@ export function minorUnits(currency: string): number {
  */
 export function parseMoney(text: string, currency: string): number | null {
   const amount = parseAmount(text);
-  if (!amount) return null;
+  if (!amount) {
+    return null;
+  }
 
   const scaled = amount.numerator * 10n ** BigInt(minorUnits(currency));
-  if (scaled % amount.denominator !== 0n) return null;
+  if (scaled % amount.denominator !== 0n) {
+    return null;
+  }
   const minor = scaled / amount.denominator;
   return minor > 0n && minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
 }
@@ -48,7 +53,6 @@ export function roundMoney(amount: Rational, currency: string): RoundedMoney {
   const whole = digits.slice(0, digits.length - units);
   const fraction = units > 0 ? `.${digits.slice(-units)}` : '';
   return {
-    // SAFETY: an optional minus, digits, and an optional dot with more digits form a number.
     decimal: `${minor < 0n ? '-' : ''}${whole}${fraction}` as `${number}`,
     exact: minor * amount.denominator === amount.numerator * scale,
   };

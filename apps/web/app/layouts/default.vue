@@ -21,7 +21,7 @@ const kept = useLiveQuery(() => device.readAccount());
 // The Account whose data this phone holds, while signed in or expired.
 const account = computed(() => (status.value === 'signedOut' ? null : kept.value));
 
-const menu = computed<DropdownMenuItem[]>(() => [
+const menu = computed<Array<DropdownMenuItem>>(() => [
   { type: 'label', label: t('colorMode.title') },
   ...COLOR_MODES.map(({ mode, icon }) => ({
     type: 'checkbox' as const,

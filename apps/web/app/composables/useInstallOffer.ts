@@ -14,8 +14,12 @@ export function useInstallOffer() {
   const ios = isIos(navigator);
 
   const offer = computed<InstallOffer>(() => {
-    if (pwa.isPWAInstalled) return null;
-    if (pwa.showInstallPrompt) return 'prompt';
+    if (pwa.isPWAInstalled) {
+      return null;
+    }
+    if (pwa.showInstallPrompt) {
+      return 'prompt';
+    }
     return ios ? 'homeScreen' : null;
   });
 

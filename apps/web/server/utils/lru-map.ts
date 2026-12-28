@@ -15,8 +15,9 @@ export class LruMap<K, V> {
   }
 
   get(key: K): V | undefined {
-    if (!this.#entries.has(key)) return undefined;
-    // SAFETY: `has` just found the key.
+    if (!this.#entries.has(key)) {
+      return undefined;
+    }
     const value = this.#entries.get(key) as V;
     this.#entries.delete(key);
     this.#entries.set(key, value);
@@ -27,7 +28,9 @@ export class LruMap<K, V> {
     this.#entries.delete(key);
     this.#entries.set(key, value);
     const [oldest] = this.#entries.keys();
-    if (this.#entries.size > this.limit && oldest !== undefined) this.#entries.delete(oldest);
+    if (this.#entries.size > this.limit && oldest !== undefined) {
+      this.#entries.delete(oldest);
+    }
   }
 
   delete(key: K): void {

@@ -1,4 +1,4 @@
-import type { RateLookup } from '@osi/owe-yeah-domain';
+import type { RateEntry, RateLookup } from '@osi/owe-yeah-domain';
 import { afterAll, expect, it } from 'vitest';
 import { createRates } from '../../../server/trip/rates';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
@@ -19,7 +19,13 @@ describeDb('looking up one rate for the Expense form', () => {
 
     const found = await createRates(db(), frankfurter.url).lookup('2026-07-14', 'HUF', 'EUR');
 
-    const entry = { date: '2026-07-14', from: 'HUF', to: 'EUR', rate: '0.0025', fixed: true };
+    const entry: RateEntry = {
+      date: '2026-07-14',
+      from: 'HUF',
+      to: 'EUR',
+      rate: '0.0025',
+      fixed: true,
+    };
     expect(found).toEqual<RateLookup>({ status: 'found', entry });
     const fetched = frankfurter.requests.length;
     frankfurter.set('2026-07-14', 'HUF', 'EUR', 0.003);

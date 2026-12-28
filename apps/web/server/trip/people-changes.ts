@@ -16,7 +16,7 @@ export type NotAdmin = Refused<'notAdmin'>;
 
 /** Whether the Participant `acting`, among the Trip's `people`, is its Owner or an Admin. */
 export function isAdminIn(
-  people: readonly { id: string; role: Role | null }[],
+  people: ReadonlyArray<{ id: string; role: Role | null }>,
   acting: string,
 ): boolean {
   return people.some(({ id, role }) => id === acting && role !== null);

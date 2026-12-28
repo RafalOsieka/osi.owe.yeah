@@ -15,7 +15,9 @@ const detail = computed(() => `/trips/${trip.value.id}/expenses/${expenseId}`);
 const expense = trip.value.expenses.find(({ id }) => id === expenseId);
 
 // The forms title the tab like their heading; only a missing Expense needs a title here.
-if (!expense) useHead({ title: () => t('expense.edit') });
+if (!expense) {
+  useHead({ title: () => t('expense.edit') });
+}
 </script>
 
 <template>

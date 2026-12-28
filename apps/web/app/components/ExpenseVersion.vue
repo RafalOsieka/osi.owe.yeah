@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { expenseKind, expenseShares, type Expense } from '@osi/owe-yeah-domain';
+import { expenseKind, expenseShares } from '@osi/owe-yeah-domain';
+import type { Expense } from '@osi/owe-yeah-domain';
 import type { ExpenseField } from '~/utils/revisions';
 
 // One version of an Expense on the Conflict screen of the open Trip, as a card under `heading`
@@ -19,7 +20,7 @@ const {
   heading: string;
   subtitle?: string;
   deleted: boolean;
-  changed: readonly ExpenseField[];
+  changed: ReadonlyArray<ExpenseField>;
 }>();
 
 const { trip, you, everyone } = useOpenTrip();
@@ -61,7 +62,7 @@ const shown = computed(() => {
 });
 
 // A field's look: highlighted where the versions differ, quiet where they agree.
-const look = (...fields: ExpenseField[]) =>
+const look = (...fields: Array<ExpenseField>) =>
   fields.some((field) => changed.includes(field))
     ? 'rounded-sm bg-accented box-decoration-clone px-1.5 -mx-1.5 text-highlighted'
     : 'text-muted';

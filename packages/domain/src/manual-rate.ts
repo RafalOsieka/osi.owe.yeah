@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { parseAmount } from './amount.ts';
 import { minorAmountSchema } from './line-item.ts';
-import { rational, type Rational } from './rational.ts';
+import { rational } from './rational.ts';
+import type { Rational } from './rational.ts';
 import { TRIP_CURRENCIES } from './trip.ts';
 
 /** A positive exchange rate as a plain decimal (`0.87593`), so it stays exact in JSON. */
@@ -23,10 +24,14 @@ export function decimal(text: string): Rational {
  */
 export function parseRate(text: string): string | null {
   const amount = parseAmount(text);
-  if (!amount) return null;
+  if (!amount) {
+    return null;
+  }
   // The denominator divides a power of ten: `parseAmount` reads decimals.
   let places = 0n;
-  while (10n ** places % amount.denominator !== 0n) places++;
+  while (10n ** places % amount.denominator !== 0n) {
+    places++;
+  }
   const digits = ((amount.numerator * 10n ** places) / amount.denominator)
     .toString()
     .padStart(Number(places) + 1, '0');

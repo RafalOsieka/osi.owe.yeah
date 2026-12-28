@@ -1,6 +1,8 @@
-import { rational, type Currency, type Expense, type Revision } from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { Currency, Expense, Revision } from '@osi/owe-yeah-domain';
 import { describe, expect, it } from 'vitest';
-import { changedFields, revisionEntries, type RevisionTotal } from '../../app/utils/revisions';
+import { changedFields, revisionEntries } from '../../app/utils/revisions';
+import type { RevisionTotal } from '../../app/utils/revisions';
 
 const kasia = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const tomek = '019a2b3c-4d5e-7f00-8a1b-000000000002';
@@ -98,7 +100,6 @@ describe('changedFields', () => {
   });
 
   it('finds nothing when only the order of the keys differs', () => {
-    // SAFETY: the same entries as `base`, an Expense, only in reverse order.
     const reordered = Object.fromEntries(Object.entries(base).reverse()) as Expense;
 
     expect(changedFields(base, reordered)).toEqual([]);

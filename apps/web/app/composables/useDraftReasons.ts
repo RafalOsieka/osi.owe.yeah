@@ -1,12 +1,8 @@
-import { minorUnits, type ExpenseProblem } from '@osi/owe-yeah-domain';
+import { minorUnits } from '@osi/owe-yeah-domain';
+import type { ExpenseProblem } from '@osi/owe-yeah-domain';
 import type { FormError } from '@nuxt/ui';
-import {
-  isProblem,
-  type DraftField,
-  type DraftReason,
-  type ExpenseDraft,
-  type LineItemReason,
-} from '~/utils/expense-draft';
+import { isProblem } from '~/utils/expense-draft';
+import type { DraftField, DraftReason, ExpenseDraft, LineItemReason } from '~/utils/expense-draft';
 
 /**
  * Words the reasons an Expense draft can't be saved (`readDraft`, `readLineItem`), with the
@@ -96,7 +92,7 @@ export function useDraftReasons() {
   }
 
   /** A draft's reasons as its form's errors, by field name, each message once. */
-  function formErrors(reasons: readonly DraftReason[], draft: ExpenseDraft): FormError[] {
+  function formErrors(reasons: ReadonlyArray<DraftReason>, draft: ExpenseDraft): Array<FormError> {
     const errors = reasons.map((reason) => ({
       name: reason.field,
       message: draftReason(reason, draft),
@@ -113,7 +109,7 @@ export function useDraftReasons() {
    * The Trip rule a draft would break at `field`, in words, shown while the form is filled
    * in rather than once the field is checked; `undefined` when none.
    */
-  function problemAt(reasons: readonly DraftReason[], field: DraftField): string | undefined {
+  function problemAt(reasons: ReadonlyArray<DraftReason>, field: DraftField): string | undefined {
     const found = reasons.filter(isProblem).find((reason) => reason.field === field);
     return found && problem(found.code);
   }

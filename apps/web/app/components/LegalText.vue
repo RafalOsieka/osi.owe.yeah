@@ -42,7 +42,7 @@ const { keypath, lead = false } = defineProps<{
 const { t } = useI18n();
 
 // Each placeholder as a private-use character while the message is cut into parts.
-const marker = (index: number) => String.fromCodePoint(0xe000 + index);
+const marker = (index: number) => String.fromCodePoint(0xe0_00 + index);
 const markers = Object.fromEntries(LEGAL_PLACEHOLDERS.map((name, index) => [name, marker(index)]));
 
 // What a message is cut at: a placeholder's marker, a cookie name with the punctuation after
@@ -53,14 +53,18 @@ const PIECES =
 const PIECE = new RegExp(`^${PIECES.source}$`, 'u');
 
 /** `text` in parts: placeholders by their marker, cookie names, unbreakable pieces, and the rest. */
-function partsOf(text: string): Part[] {
+function partsOf(text: string): Array<Part> {
   return text
     .split(PIECES)
     .filter((piece) => piece !== '')
     .map((piece): Part => {
-      if (!PIECE.test(piece)) return { kind: 'text', text: piece };
-      const placeholder = LEGAL_PLACEHOLDERS[(piece.codePointAt(0) ?? 0) - 0xe000];
-      if (piece.length === 1 && placeholder) return { kind: 'placeholder', name: placeholder };
+      if (!PIECE.test(piece)) {
+        return { kind: 'text', text: piece };
+      }
+      const placeholder = LEGAL_PLACEHOLDERS[(piece.codePointAt(0) ?? 0) - 0xe0_00];
+      if (piece.length === 1 && placeholder) {
+        return { kind: 'placeholder', name: placeholder };
+      }
       if (piece.startsWith('__Host-')) {
         const after = /[:,.]$/.test(piece) ? piece.slice(-1) : '';
         return { kind: 'code', text: piece.slice(0, piece.length - after.length), after };
@@ -72,7 +76,9 @@ function partsOf(text: string): Part[] {
 const message = computed(() => {
   const text = t(keypath, markers);
   const end = lead ? text.indexOf(': ') : -1;
-  if (end < 0) return { lead: [], rest: partsOf(text) };
+  if (end < 0) {
+    return { lead: [], rest: partsOf(text) };
+  }
   return { lead: partsOf(text.slice(0, end + 1)), rest: partsOf(text.slice(end + 1)) };
 });
 

@@ -4,7 +4,7 @@ import type { Rational } from '@osi/owe-yeah-domain';
  * How long each bar of a diverging bar chart is, as a percentage of the longest: amounts
  * are scaled to the largest one, ignoring sign. All zeros when every amount is zero.
  */
-export function barWidths(amounts: readonly Rational[]): number[] {
+export function barWidths(amounts: ReadonlyArray<Rational>): Array<number> {
   const sizes = amounts.map(({ numerator, denominator }) =>
     Math.abs(Number(numerator) / Number(denominator)),
   );

@@ -20,21 +20,25 @@ export function useAppUpdatePrompt(): void {
 
   // The server runs a newer version already: look for it now, not at the next hourly check.
   watch(updateNeeded, (needed) => {
-    if (needed) void $swRegistration.value?.update();
+    if (needed) {
+      void $swRegistration.value?.update();
+    }
   });
 
   // Shown again, or told that changes wait, as either becomes so; even if dismissed before.
   watch(
     () => [$pwa.needRefresh, updateNeeded.value] as const,
     ([waiting, needed]) => {
-      if (!waiting && !needed) return;
+      if (!waiting && !needed) {
+        return;
+      }
       toast.add({
         id: 'app-update',
         title: t('appUpdate.title'),
         description: needed ? t('appUpdate.syncWaits') : undefined,
         icon: 'i-lucide-sparkles',
         duration: Infinity,
-        actions: [{ label: t('appUpdate.reload'), onClick: reload }],
+        actions: [{ label: t('appUpdate.reload'), onClick: () => void reload() }],
       });
     },
     { immediate: true },
@@ -42,7 +46,9 @@ export function useAppUpdatePrompt(): void {
 
   async function reload(): Promise<void> {
     // A waiting service worker takes over and reloads the page.
-    if ($pwa.needRefresh) return $pwa.updateServiceWorker(true);
+    if ($pwa.needRefresh) {
+      return $pwa.updateServiceWorker(true);
+    }
     // Only the server knows of the new version yet (the 426 is online): without the old
     // service worker, which would serve the old app again, the reload comes from the network
     // and registers the new one.

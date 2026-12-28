@@ -2,7 +2,8 @@ import type { TripAccount } from '@osi/owe-yeah-domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Transaction, Database } from '../db/client';
 import { notificationSubscriptions, participants, sessions } from '../db/schema';
-import { isAdminIn, raiseVersion, type Refused } from './people-changes';
+import { isAdminIn, raiseVersion } from './people-changes';
+import type { Refused } from './people-changes';
 import { lockTrip } from './store';
 
 /**
@@ -50,9 +51,13 @@ export function createTripAccounts(db: Database) {
         .where(eq(participants.tripId, tripId));
       const admin = isAdminIn(people, acting);
       // An Account acting on itself needs no Admin: leaving, or stepping down.
-      if (participantId !== acting && !admin) return { refused: 'notAdmin' } as const;
+      if (participantId !== acting && !admin) {
+        return { refused: 'notAdmin' } as const;
+      }
       const account = people.find(({ id }) => id === participantId);
-      if (!account?.accountId) return null;
+      if (!account?.accountId) {
+        return null;
+      }
       return change(tx, {
         acting: people.find(({ id }) => id === acting),
         admin,
@@ -72,8 +77,12 @@ export function createTripAccounts(db: Database) {
     role: 'admin' | null,
   ): Promise<TripAccount | Refused<AccountRefusal> | null> {
     return changing(tripId, acting, participantId, async (tx, people) => {
-      if (!people.admin) return { refused: 'notAdmin' } as const;
-      if (people.account.role === 'owner') return { refused: 'owner' } as const;
+      if (!people.admin) {
+        return { refused: 'notAdmin' } as const;
+      }
+      if (people.account.role === 'owner') {
+        return { refused: 'owner' } as const;
+      }
       if (people.account.role !== role) {
         await tx.update(participants).set({ role }).where(eq(participants.id, participantId));
         await raiseVersion(tx, tripId);
@@ -106,7 +115,9 @@ export function createTripAccounts(db: Database) {
       participantId: string,
     ): Promise<TripAccount | Refused<AccountRefusal> | null> {
       return changing(tripId, acting, participantId, async (tx, people) => {
-        if (people.acting?.role !== 'owner') return { refused: 'notOwner' } as const;
+        if (people.acting?.role !== 'owner') {
+          return { refused: 'notOwner' } as const;
+        }
         if (people.account.role !== 'owner') {
           // The old Owner first: a Trip has one Owner at any moment, as the database checks.
           await tx.update(participants).set({ role: 'admin' }).where(eq(participants.id, acting));
@@ -134,7 +145,9 @@ export function createTripAccounts(db: Database) {
       participantId: string,
     ): Promise<{ participantId: string } | Refused<AccountRefusal> | null> {
       return changing(tripId, acting, participantId, async (tx, { account }) => {
-        if (account.role === 'owner') return { refused: 'owner' } as const;
+        if (account.role === 'owner') {
+          return { refused: 'owner' } as const;
+        }
         await tx
           .update(participants)
           .set({ accountId: null, role: null, joinedAt: null })

@@ -1,4 +1,5 @@
-import { expenseIdSchema, type RevisionsResponse } from '@osi/owe-yeah-domain';
+import { expenseIdSchema } from '@osi/owe-yeah-domain';
+import type { RevisionsResponse } from '@osi/owe-yeah-domain';
 import { defineEventHandler, getRouterParam } from 'nuxt/server';
 import { tripStore } from '../../../../../trip';
 import { requireReadOnly } from '../../../../../utils/invitation-access';
@@ -10,6 +11,8 @@ import { requireReadOnly } from '../../../../../utils/invitation-access';
 export default defineEventHandler(async (event): Promise<RevisionsResponse> => {
   const { tripId } = await requireReadOnly(event);
   const expenseId = expenseIdSchema.safeParse(getRouterParam(event, 'expenseId')).data;
-  if (!expenseId) return { revisions: [] };
+  if (!expenseId) {
+    return { revisions: [] };
+  }
   return { revisions: await tripStore().revisions(tripId, expenseId) };
 });

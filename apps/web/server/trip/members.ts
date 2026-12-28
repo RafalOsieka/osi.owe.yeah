@@ -1,14 +1,10 @@
-import {
-  tripChangeSchema,
-  tripIdSchema,
-  type Participant,
-  type PushEnvelope,
-  type TripChange,
-} from '@osi/owe-yeah-domain';
+import { tripChangeSchema, tripIdSchema } from '@osi/owe-yeah-domain';
+import type { Participant, PushEnvelope, TripChange } from '@osi/owe-yeah-domain';
 import { and, asc, eq, isNull, TransactionRollbackError } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { participants, trips } from '../db/schema';
-import { storedTripSchema, type StoredTrip } from './store';
+import { storedTripSchema } from './store';
+import type { StoredTrip } from './store';
 
 /** Why a push that would create a Trip is refused, when the creation isn't allowed. */
 export type TooManyTrips = 'tooManyTrips';
@@ -35,7 +31,9 @@ export function createTripMembers(db: Database) {
    */
   async function open(tripId: string, accountId: string): Promise<Membership | null> {
     const id = tripIdSchema.safeParse(tripId);
-    if (!id.success) return null;
+    if (!id.success) {
+      return null;
+    }
     const [found] = await db
       .select({
         id: trips.id,
@@ -53,7 +51,9 @@ export function createTripMembers(db: Database) {
           isNull(trips.blockedAt),
         ),
       );
-    if (!found) return null;
+    if (!found) {
+      return null;
+    }
     const { you, ...trip } = found;
     return { trip: storedTripSchema.parse(trip), you };
   }
@@ -70,8 +70,12 @@ export function createTripMembers(db: Database) {
     mayCreate: () => boolean,
   ): Promise<TooManyTrips | null> {
     const [existing] = await db.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId));
-    if (existing) return null;
-    if (!mayCreate()) return 'tooManyTrips';
+    if (existing) {
+      return null;
+    }
+    if (!mayCreate()) {
+      return 'tooManyTrips';
+    }
     try {
       await db.transaction(async (tx) => {
         const [created] = await tx
@@ -80,16 +84,22 @@ export function createTripMembers(db: Database) {
           .onConflictDoNothing()
           .returning({ id: trips.id });
         // Created meanwhile, e.g. by a retry of the same push.
-        if (!created) return;
+        if (!created) {
+          return;
+        }
         const [owner] = await tx
           .insert(participants)
           .values({ ...creator, tripId, accountId, role: 'owner', joinedAt: new Date() })
           .onConflictDoNothing()
           .returning({ id: participants.id });
-        if (!owner) tx.rollback();
+        if (!owner) {
+          tx.rollback();
+        }
       });
     } catch (error) {
-      if (!(error instanceof TransactionRollbackError)) throw error;
+      if (!(error instanceof TransactionRollbackError)) {
+        throw error;
+      }
     }
     return null;
   }
@@ -101,7 +111,7 @@ export function createTripMembers(db: Database) {
      * The Trips the Account is in, with their Trip versions, for My Trips on every device: the
      * operator's blocked ones left out, as `open` finds none of them.
      */
-    async tripsOf(accountId: string): Promise<{ id: string; version: number }[]> {
+    async tripsOf(accountId: string): Promise<Array<{ id: string; version: number }>> {
       return db
         .select({ id: trips.id, version: trips.version })
         .from(participants)
@@ -125,7 +135,9 @@ export function createTripMembers(db: Database) {
       mayCreate: () => boolean = () => true,
     ): Promise<Membership | TooManyTrips | null> {
       const id = tripIdSchema.safeParse(tripId);
-      if (!id.success) return null;
+      if (!id.success) {
+        return null;
+      }
       const creation = changes
         .map((change) => tripChangeSchema.safeParse(change).data)
         .find((change) => change !== undefined);
@@ -134,7 +146,9 @@ export function createTripMembers(db: Database) {
         creation &&
         creator &&
         (await createIfMissing(id.data, accountId, { ...creation, creator }, mayCreate));
-      if (refused) return refused;
+      if (refused) {
+        return refused;
+      }
       return open(id.data, accountId);
     },
   };

@@ -4,7 +4,7 @@ import type { HeldChange } from '~/composables/useHeldChanges';
 // The held changes Leave Trip and Sign out list (`useHeldChanges`): each Expense with whether
 // it is a Conflict or rejected, and with `withTrip`, the name of its Trip.
 const { held, withTrip = false } = defineProps<{
-  held: readonly HeldChange[];
+  held: ReadonlyArray<HeldChange>;
   withTrip?: boolean;
 }>();
 </script>

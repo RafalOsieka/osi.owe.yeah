@@ -41,8 +41,12 @@ const shown = computed(() => {
   const { path, params } = route.value;
   const readOnly = path.startsWith('/trips/') && readOnlyViewOf(String(params.id)) !== null;
   const open = OPEN_PATHS.has(path) || path.startsWith('/invitations/') || readOnly;
-  if (open || status.value === 'signedIn') return 'page';
-  if (status.value !== 'expired') return status.value;
+  if (open || status.value === 'signedIn') {
+    return 'page';
+  }
+  if (status.value !== 'expired') {
+    return status.value;
+  }
   return refusal.value && refusal.value.refused !== 'rateLimited' ? 'signedOut' : 'page';
 });
 </script>

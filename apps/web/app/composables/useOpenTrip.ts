@@ -44,9 +44,9 @@ export interface OpenTrip extends TripHandle {
    * Every Participant the Trip has had, removed ones included: to name them on older
    * versions and deleted Expenses. New Expenses only pick from `trip.participants`.
    */
-  everyone: Readonly<Ref<Participant[]>>;
+  everyone: Readonly<Ref<Array<Participant>>>;
   /** What sync has to tell about this device's changes, until dismissed. */
-  notices: Readonly<Ref<Notice[]>>;
+  notices: Readonly<Ref<Array<Notice>>>;
   /** Push notifications for the Trip on this device (#41). */
   notifications: Readonly<Ref<DeviceNotifications>>;
   /** How the Trip is seen read-only through an Invitation; `null` for an Account in the Trip. */
@@ -63,7 +63,9 @@ export function provideOpenTrip(openTrip: OpenTrip): void {
 /** The open Trip, from anywhere under `pages/trips/[id].vue`. */
 export function useOpenTrip(): OpenTrip {
   const openTrip = inject(openTripKey);
-  if (!openTrip) throw new Error('useOpenTrip() is only available inside an open Trip');
+  if (!openTrip) {
+    throw new Error('useOpenTrip() is only available inside an open Trip');
+  }
   return openTrip;
 }
 

@@ -98,7 +98,9 @@ async function rgb(locator: Locator, property: 'color' | 'background-color'): Pr
   return locator.evaluate((element, name) => {
     // A canvas paints any CSS colour (oklch, color-mix) and reads it back as sRGB.
     const context = document.createElement('canvas').getContext('2d');
-    if (!context) throw new Error('No 2D canvas');
+    if (!context) {
+      throw new Error('No 2D canvas');
+    }
     context.fillStyle = getComputedStyle(element).getPropertyValue(name);
     context.fillRect(0, 0, 1, 1);
     const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
@@ -106,12 +108,13 @@ async function rgb(locator: Locator, property: 'color' | 'background-color'): Pr
   }, property);
 }
 
+const linear = (channel: number) => {
+  const c = channel / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
 /** The WCAG 2 contrast ratio between two opaque colours, from 1 to 21. */
 function contrast(a: Rgb, b: Rgb): number {
-  const linear = (channel: number) => {
-    const c = channel / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
   const luminance = ([r, g, b]: Rgb) =>
     0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
   const [x, y] = [luminance(a), luminance(b)];

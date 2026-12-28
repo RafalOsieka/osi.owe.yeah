@@ -17,9 +17,12 @@ export type Author =
 export function whoMadeIt(
   by: string | null | undefined,
   you: Participant | null,
-  everyone: readonly Participant[],
+  everyone: ReadonlyArray<Participant>,
 ): Author {
-  const participant = by == null ? undefined : everyone.find(({ id }) => id === by);
-  if (!participant) return { is: 'nobody' };
+  const participant =
+    by === null || by === undefined ? undefined : everyone.find(({ id }) => id === by);
+  if (!participant) {
+    return { is: 'nobody' };
+  }
   return { is: you?.id === participant.id ? 'you' : 'named', participant };
 }

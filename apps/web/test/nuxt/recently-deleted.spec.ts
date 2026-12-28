@@ -9,7 +9,7 @@ import { withOpenTrip } from './open-trip';
 const kasia: Participant = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 
 // The page reads the open Trip only; each test sets what it holds.
-const open = { you: ref<Participant | null>(null), deleted: ref<LocalExpense[]>([]) };
+const open = { you: ref<Participant | null>(null), deleted: ref<Array<LocalExpense>>([]) };
 
 const openTrip = withOpenTrip({
   trip: computed(() => ({

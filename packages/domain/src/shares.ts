@@ -1,5 +1,6 @@
 import { takenOff } from './discount.ts';
-import { isRepayment, type Expense, type SplitExpense } from './expense.ts';
+import { isRepayment } from './expense.ts';
+import type { Expense, SplitExpense } from './expense.ts';
 import {
   depositMinor,
   goodsMinor,
@@ -8,10 +9,11 @@ import {
   lineTotalMinor,
   receiptTotalMinor,
   splitWeights,
-  type LineItem,
 } from './line-item.ts';
+import type { LineItem } from './line-item.ts';
 import { fromMinor } from './money.ts';
-import { add, divide, multiply, negate, rational, subtract, type Rational } from './rational.ts';
+import { add, divide, multiply, negate, rational, subtract } from './rational.ts';
+import type { Rational } from './rational.ts';
 
 /**
  * One Line item's full price, its Line discount, its Deposit, and who bears how much of what
@@ -67,9 +69,9 @@ export type ReceiptShares = {
    * Each Line item's part of `unassigned`, after the Receipt discount, in the Receipt's order:
    * what its own `unassigned` comes to once the Receipt discount is off, adding up to it.
    */
-  unassignedByLine: readonly Rational[];
+  unassignedByLine: ReadonlyArray<Rational>;
   /** Each Line item's shares before the Receipt discount, in the Receipt's order. */
-  lineItems: readonly LineItemShares[];
+  lineItems: ReadonlyArray<LineItemShares>;
 };
 
 /**
@@ -155,9 +157,13 @@ export function receiptShares({
     // A Deposit refund is not goods, so the Receipt discount leaves it whole.
     const left = add(isDepositRefund(item) ? net : multiply(net, kept), deposit);
     const parts = spread(item, left);
-    for (const [id, part] of parts.shares) assigned.set(id, add(assigned.get(id) ?? zero, part));
+    for (const [id, part] of parts.shares) {
+      assigned.set(id, add(assigned.get(id) ?? zero, part));
+    }
     deposits = add(deposits, deposit);
-    if (isDepositRefund(item)) depositRefunds = add(depositRefunds, net);
+    if (isDepositRefund(item)) {
+      depositRefunds = add(depositRefunds, net);
+    }
     return parts.unassigned;
   });
   return {
@@ -237,7 +243,9 @@ export function yourView(expense: Expense, you: string): YourView {
   const payer = expense.mainPayerId === you;
 
   if (isRepayment(expense)) {
-    if (payer) return { kind: 'repaid', amount: total };
+    if (payer) {
+      return { kind: 'repaid', amount: total };
+    }
     return own ? { kind: 'received', amount: total } : { kind: 'notForYou' };
   }
   if (payer && total.numerator < 0n) {
@@ -251,9 +259,13 @@ export function yourView(expense: Expense, you: string): YourView {
   const part = paid.get(you);
   if (part) {
     const lent = subtract(part, own ?? zero);
-    if (lent.numerator >= 0n) return { kind: 'lent', amount: lent };
+    if (lent.numerator >= 0n) {
+      return { kind: 'lent', amount: lent };
+    }
   }
-  if (!own) return { kind: 'notForYou' };
+  if (!own) {
+    return { kind: 'notForYou' };
+  }
   return own.numerator < 0n
     ? { kind: 'getBack', amount: negate(own) }
     : { kind: 'share', amount: own };

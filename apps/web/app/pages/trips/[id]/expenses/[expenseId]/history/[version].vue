@@ -38,7 +38,9 @@ const isCurrent = computed(() => {
 // "Added by Kasia · …" for the first Revision, so it isn't read as the Expense's own date in
 // the header below.
 const byline = computed(() => {
-  if (!revision.value) return '';
+  if (!revision.value) {
+    return '';
+  }
   const { by, at } = revision.value.edited;
   const verb = entry.value?.kind === 'added' ? 'added' : 'changed';
   const when = formatInstant(at, locale.value);
@@ -57,9 +59,13 @@ const byline = computed(() => {
 const now = computed(() => {
   const shown = current.value;
   const then = revision.value?.expense;
-  if (!then || !shown || isCurrent.value) return null;
+  if (!then || !shown || isCurrent.value) {
+    return null;
+  }
   const fields = changedFields(then, shown);
-  if (fields.length === 0) return t('history.sameAsNow');
+  if (fields.length === 0) {
+    return t('history.sameAsNow');
+  }
   // The amount moves the payer's part and the shares with it, as marked below; said last, so
   // the sentence ends on what that moves.
   const others = fields.filter((field) => field !== 'amount');
@@ -86,17 +92,21 @@ const title = computed(() =>
 );
 
 // Which Trip rules the restore broke; nothing was saved.
-const refusals = ref<string[]>([]);
+const refusals = ref<Array<string>>([]);
 const restoring = ref(false);
 
 async function restore(): Promise<void> {
-  if (!revision.value || !current.value) return;
+  if (!revision.value || !current.value) {
+    return;
+  }
   restoring.value = true;
   const refused = await saveExpense(revision.value.expense, current.value).finally(
     () => (restoring.value = false),
   );
   refusals.value = refused.map((problem) => t(`expense.refused.${problem}`));
-  if (refused.length === 0) await router.replace(detail.value);
+  if (refused.length === 0) {
+    await router.replace(detail.value);
+  }
 }
 
 useHead({ title });

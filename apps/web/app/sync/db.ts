@@ -3,18 +3,21 @@ import {
   expenseVersionSchema,
   participantChangeSchema,
   tripChangeSchema,
-  type ChangeResult,
-  type Currency,
-  type MeResponse,
-  type Participant,
-  type ParticipantChange,
-  type RateEntry,
-  type ServerTrip,
-  type SubscriptionRequest,
-  type TripChange,
-  type TripCurrency,
 } from '@osi/owe-yeah-domain';
-import { Dexie, type EntityTable } from 'dexie';
+import type {
+  ChangeResult,
+  Currency,
+  MeResponse,
+  Participant,
+  ParticipantChange,
+  RateEntry,
+  ServerTrip,
+  SubscriptionRequest,
+  TripChange,
+  TripCurrency,
+} from '@osi/owe-yeah-domain';
+import { Dexie } from 'dexie';
+import type { EntityTable } from 'dexie';
 import { z } from 'zod';
 import { migrations } from './migrations';
 
@@ -108,10 +111,10 @@ export type DeviceTrip = {
    * Every rate entry pulled for the Trip, the newest of each (ADR 0003): this device's cached
    * rates, which convert the Trip's Expenses into the Trip currency, offline too.
    */
-  rates: RateEntry[];
+  rates: Array<RateEntry>;
   /** The currency of the Expense last saved on this device, which a new Expense starts in. */
   lastCurrency: Currency | null;
-  notices: Notice[];
+  notices: Array<Notice>;
   notifications: DeviceNotifications;
   /**
    * The last change of each Expense this device had accepted, by Expense id, with the version
@@ -184,7 +187,9 @@ export class DeviceDb extends Dexie {
       const version = this.version(index + 2);
       if ('clears' in link) {
         version.stores({}).upgrade(async (tx) => {
-          for (const table of link.clears) await tx.table(table).clear();
+          for (const table of link.clears) {
+            await tx.table(table).clear();
+          }
         });
         continue;
       }

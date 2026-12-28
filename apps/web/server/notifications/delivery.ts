@@ -1,6 +1,8 @@
 import { ECDH } from 'node:crypto';
-import { pushKeysSchema, type PushKeys, type PushMessage } from '@osi/owe-yeah-domain';
-import { generateRequestDetails, type PushSubscription, type VapidKeys } from 'web-push';
+import { pushKeysSchema } from '@osi/owe-yeah-domain';
+import type { PushKeys, PushMessage } from '@osi/owe-yeah-domain';
+import { generateRequestDetails } from 'web-push';
+import type { PushSubscription, VapidKeys } from 'web-push';
 import type { NotificationSubscription, Subscriptions } from './subscriptions';
 
 // How long a push service keeps a notification for a device that is offline. The next pull
@@ -22,17 +24,21 @@ export type VapidDetails = VapidKeys & { subject: string };
  */
 export async function deliver(
   subscriptions: Subscriptions,
-  to: readonly NotificationSubscription[],
+  to: ReadonlyArray<NotificationSubscription>,
   messageOf: (subscription: NotificationSubscription) => PushMessage | null,
   vapid: VapidDetails,
 ): Promise<void> {
   const gone = new Set<string>();
-  const unencryptable: NotificationSubscription[] = [];
+  const unencryptable: Array<NotificationSubscription> = [];
   await eachAtMost(SENDING_AT_ONCE, to, async (subscription) => {
     const { endpoint, p256dh, auth } = subscription;
-    if (!subscriptions.sendsTo(endpoint)) return;
+    if (!subscriptions.sendsTo(endpoint)) {
+      return;
+    }
     const message = messageOf(subscription);
-    if (!message) return;
+    if (!message) {
+      return;
+    }
     const keys = encryptionKeys({ p256dh, auth });
     if (!keys) {
       console.warn("A notification subscription whose keys can't encrypt is removed");
@@ -40,7 +46,9 @@ export async function deliver(
       return;
     }
     const status = await send({ endpoint, keys }, message, vapid);
-    if (status === 404 || status === 410) gone.add(endpoint);
+    if (status === 404 || status === 410) {
+      gone.add(endpoint);
+    }
   });
   try {
     await subscriptions.prune({ gone: [...gone], unencryptable });
@@ -55,7 +63,9 @@ export async function deliver(
  * which only a hand-written registration sends.
  */
 function encryptionKeys(keys: PushKeys): PushKeys | null {
-  if (!pushKeysSchema.safeParse(keys).success) return null;
+  if (!pushKeysSchema.safeParse(keys).success) {
+    return null;
+  }
   try {
     ECDH.convertKey(keys.p256dh, 'prime256v1', 'base64url');
     return keys;
@@ -70,12 +80,14 @@ function encryptionKeys(keys: PushKeys): PushKeys | null {
  */
 async function eachAtMost<T>(
   limit: number,
-  items: readonly T[],
+  items: ReadonlyArray<T>,
   task: (item: T) => Promise<void>,
 ): Promise<void> {
   const queue = items.values();
   const worker = async () => {
-    for (const item of queue) await task(item).catch(() => {});
+    for (const item of queue) {
+      await task(item).catch(() => {});
+    }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }

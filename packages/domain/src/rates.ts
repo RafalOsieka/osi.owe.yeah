@@ -1,12 +1,17 @@
 import { Temporal } from 'temporal-polyfill';
 import { z } from 'zod';
-import { currencySchema, type Currency } from './currency.ts';
-import { localDay, type Expense } from './expense.ts';
-import { decimal, rateSchema, type ManualRate } from './manual-rate.ts';
+import { currencySchema } from './currency.ts';
+import type { Currency } from './currency.ts';
+import { localDay } from './expense.ts';
+import type { Expense } from './expense.ts';
+import { decimal, rateSchema } from './manual-rate.ts';
+import type { ManualRate } from './manual-rate.ts';
 import { fromMinor } from './money.ts';
-import { divide, multiply, rational, type Rational } from './rational.ts';
+import { divide, multiply, rational } from './rational.ts';
+import type { Rational } from './rational.ts';
 import { expenseShares } from './shares.ts';
-import { TRIP_CURRENCIES, type TripCurrency } from './trip.ts';
+import { TRIP_CURRENCIES } from './trip.ts';
+import type { TripCurrency } from './trip.ts';
 
 /**
  * One entry of the rate table our backend fills from Frankfurter (ADR 0003): how much one
@@ -41,7 +46,7 @@ export const rateLookupSchema = z.discriminatedUnion('status', [
 export type RateLookup = z.infer<typeof rateLookupSchema>;
 
 /** What an Expense is converted with: the Trip currency and the rate table at hand. */
-export type TripRates = { currency: TripCurrency; rates: readonly RateEntry[] };
+export type TripRates = { currency: TripCurrency; rates: ReadonlyArray<RateEntry> };
 
 /**
  * The rate converting an Expense into the Trip currency, exact, and whether it is a
@@ -84,8 +89,12 @@ export function conversionRate(conversion: Conversion, trip: TripRates): Expense
     return automaticRate(conversion.currency, date, trip);
   }
   const typed = manualRateValue(manualRate, conversion.total);
-  if (!typed) return null;
-  if (manualRate.currency === trip.currency) return { rate: typed, provisional: false };
+  if (!typed) {
+    return null;
+  }
+  if (manualRate.currency === trip.currency) {
+    return { rate: typed, provisional: false };
+  }
   const chained = automaticRate(manualRate.currency, date, trip);
   return chained && { ...chained, rate: multiply(typed, chained.rate) };
 }
@@ -95,8 +104,12 @@ export function conversionRate(conversion: Conversion, trip: TripRates): Expense
  * the magnitude of the total (`null` while the total is zero).
  */
 function manualRateValue(manualRate: ManualRate, total: Rational): Rational | null {
-  if (manualRate.kind === 'rate') return decimal(manualRate.rate);
-  if (total.numerator === 0n) return null;
+  if (manualRate.kind === 'rate') {
+    return decimal(manualRate.rate);
+  }
+  if (total.numerator === 0n) {
+    return null;
+  }
   const magnitude = rational(abs(total.numerator), total.denominator);
   return divide(fromMinor(manualRate.amount, manualRate.currency), magnitude);
 }
@@ -114,7 +127,9 @@ function automaticRate(from: Currency, date: string, trip: TripRates) {
   const sameDate = pair.find((entry) => entry.date === date);
   const latest = pair.toSorted((a, b) => b.date.localeCompare(a.date))[0];
   const found = sameDate ?? latest;
-  if (!found) return null;
+  if (!found) {
+    return null;
+  }
   return { rate: decimal(found.rate), provisional: found !== sameDate || !found.fixed };
 }
 
@@ -122,7 +137,7 @@ function automaticRate(from: Currency, date: string, trip: TripRates) {
  * How many Expenses are converted at a Provisional rate, and how many have no rate at all
  * and are left out of balances, as the Balances tab warns about them.
  */
-export function rateSummary(trip: TripRates & { expenses: readonly Expense[] }) {
+export function rateSummary(trip: TripRates & { expenses: ReadonlyArray<Expense> }) {
   const found = trip.expenses.map((expense) => expenseRate(expense, trip));
   return {
     provisional: found.filter((rate) => rate?.provisional).length,
@@ -137,13 +152,15 @@ export function rateSummary(trip: TripRates & { expenses: readonly Expense[] }) 
  * is `to`. The backend fills these lazily on the pull.
  */
 export function neededRates(
-  expenses: readonly Pick<Expense, 'currency' | 'time' | 'manualRate'>[],
+  expenses: ReadonlyArray<Pick<Expense, 'currency' | 'time' | 'manualRate'>>,
   to: TripCurrency,
-): { date: string; from: Currency }[] {
+): Array<{ date: string; from: Currency }> {
   const needed = new Map<string, { date: string; from: Currency }>();
   for (const { currency, time, manualRate } of expenses) {
     const from = currency === to ? to : (manualRate?.currency ?? currency);
-    if (from === to) continue;
+    if (from === to) {
+      continue;
+    }
     const date = localDay(time);
     needed.set(`${date} ${from}`, { date, from });
   }

@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  isSettled,
-  rational,
-  spendingTotal,
-  suggestedRepayments,
-  type StoredExpense,
-  type RateEntry,
-  type ServerTrip,
-} from '@osi/owe-yeah-domain';
+import { isSettled, rational, spendingTotal, suggestedRepayments } from '@osi/owe-yeah-domain';
+import type { StoredExpense, RateEntry, ServerTrip } from '@osi/owe-yeah-domain';
 
 const ania = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const bartek = '019a2b3c-4d5e-7f00-8a1b-000000000002';
@@ -51,7 +44,7 @@ describe('suggestedRepayments', () => {
 });
 
 /** A pulled Trip with the rate table its Expenses are converted with. */
-type Trip = ServerTrip & { rates: RateEntry[] };
+type Trip = ServerTrip & { rates: Array<RateEntry> };
 
 const trip: Trip = {
   id: '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b',

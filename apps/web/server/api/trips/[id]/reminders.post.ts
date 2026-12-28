@@ -1,4 +1,5 @@
-import { reminderRequestSchema, type ReminderRefusal } from '@osi/owe-yeah-domain';
+import { reminderRequestSchema } from '@osi/owe-yeah-domain';
+import type { ReminderRefusal } from '@osi/owe-yeah-domain';
 import { defineEventHandler, readValidatedBody } from 'nuxt/server';
 import { reminders } from '../../../trip';
 import { requireTrip } from '../../../utils/trip-access';

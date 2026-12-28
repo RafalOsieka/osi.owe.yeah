@@ -8,24 +8,22 @@ import {
   rateLookupSchema,
   revisionsResponseSchema,
   subscriptionRequestSchema,
-  type Currency,
-  type JoinResponse,
-  type MeResponse,
-  type MyTripsResponse,
-  type PullResponse,
-  type PushRequest,
-  type PushResponse,
-  type RateLookup,
-  type Revision,
-  type SubscriptionRequest,
+} from '@osi/owe-yeah-domain';
+import type {
+  Currency,
+  JoinResponse,
+  MeResponse,
+  MyTripsResponse,
+  PullResponse,
+  PushRequest,
+  PushResponse,
+  RateLookup,
+  Revision,
+  SubscriptionRequest,
 } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
-import {
-  OfflineError,
-  SignedOutError,
-  type Reminded,
-  type Transport,
-} from '../../../app/sync/device';
+import { OfflineError, SignedOutError } from '../../../app/sync/device';
+import type { Reminded, Transport } from '../../../app/sync/device';
 import type { Accounts, Session } from '../../../server/accounts/accounts';
 import { providerOf } from '../../../server/accounts/identity';
 import type { Subscriptions } from '../../../server/notifications/subscriptions';
@@ -87,9 +85,9 @@ export class Connection implements Transport {
   /** How many of the next pulls reach the server but lose their answer on the way back. */
   losePullResponses = 0;
   /** Every push that reached the server, in order, as the device sent it. */
-  readonly pushes: PushRequest[] = [];
+  readonly pushes: Array<PushRequest> = [];
   /** The Trip of every pull that reached the server, in order. */
-  readonly pulls: string[] = [];
+  readonly pulls: Array<string> = [];
   /** How many registrations of a push subscription reached the server. */
   subscribeCalls = 0;
 
@@ -102,7 +100,9 @@ export class Connection implements Transport {
   /** The session, as the server's guard finds it; throws as for a 401. */
   private async liveSession(): Promise<Session> {
     const session = this.session && (await this.server.accounts.session(this.session));
-    if (!session) throw new SignedOutError();
+    if (!session) {
+      throw new SignedOutError();
+    }
     return session;
   }
 
@@ -119,21 +119,29 @@ export class Connection implements Transport {
   /** The Trip as `opened` finds it, throwing as for the 404. */
   private async mustOpen(tripId: string): Promise<TripAccess> {
     const membership = await this.opened(tripId);
-    if (!membership) throw new Error('No such Trip');
+    if (!membership) {
+      throw new Error('No such Trip');
+    }
     return membership;
   }
 
   private throwIfOffline(): void {
-    if (this.offline) throw new OfflineError();
+    if (this.offline) {
+      throw new OfflineError();
+    }
   }
 
   private throwIfFailing(): void {
-    if (this.failing) throw new Error('The server failed');
+    if (this.failing) {
+      throw new Error('The server failed');
+    }
   }
 
   /** Throws for an answer lost on the way back, using up one of `counter`'s. */
   private throwIfLost(counter: 'losePushResponses' | 'losePullResponses'): void {
-    if (this[counter] === 0) return;
+    if (this[counter] === 0) {
+      return;
+    }
     this[counter]--;
     throw new OfflineError();
   }
@@ -152,7 +160,9 @@ export class Connection implements Transport {
     );
     if (!membership || membership === 'tooManyTrips') {
       this.throwIfLost('losePushResponses');
-      if (!membership) return 'notInTrip';
+      if (!membership) {
+        return 'notInTrip';
+      }
       throw new Error(`The push was refused: ${membership}`);
     }
     const response = await this.server.sync.push(membership.trip.id, membership.you, envelope);
@@ -168,7 +178,9 @@ export class Connection implements Transport {
     const response =
       membership && (await this.server.sync.pull(membership.trip.id, membership.you, since));
     this.throwIfLost('losePullResponses');
-    if (!response) return 'notInTrip';
+    if (!response) {
+      return 'notInTrip';
+    }
     return overTheWire(pullResponseSchema, response);
   }
 
@@ -187,7 +199,9 @@ export class Connection implements Transport {
     this.throwIfOffline();
     const { accountId } = await this.liveSession();
     const joined = await this.server.invitations.joinPending(invitationId, accountId);
-    if (!joined) throw new Error('No such Invitation');
+    if (!joined) {
+      throw new Error('No such Invitation');
+    }
     return overTheWire(joinResponseSchema, joined);
   }
 
@@ -199,7 +213,7 @@ export class Connection implements Transport {
     }
   }
 
-  async revisions(tripId: string, expenseId: string): Promise<Revision[]> {
+  async revisions(tripId: string, expenseId: string): Promise<Array<Revision>> {
     this.throwIfOffline();
     const { trip } = await this.mustOpen(tripId);
     const revisions = await this.server.store.revisions(trip.id, expenseId);
@@ -229,29 +243,36 @@ export class Connection implements Transport {
   async unsubscribe(tripId: string): Promise<void> {
     this.throwIfOffline();
     const membership = await this.opened(tripId);
-    if (membership)
+    if (membership) {
       await this.server.subscriptions.remove(membership.trip.id, membership.sessionId);
+    }
   }
 
   async leave(tripId: string, you: string): Promise<void> {
     this.throwIfOffline();
     const { trip, you: acting } = await this.mustOpen(tripId);
     const left = await this.server.tripAccounts.removeAccount(trip.id, acting, you);
-    if (!left || 'refused' in left) throw new Error(`Leaving was refused: ${JSON.stringify(left)}`);
+    if (!left || 'refused' in left) {
+      throw new Error(`Leaving was refused: ${JSON.stringify(left)}`);
+    }
   }
 
   async me(): Promise<MeResponse> {
     this.throwIfOffline();
     this.throwIfFailing();
     const account = await this.server.accounts.account((await this.liveSession()).accountId);
-    if (!account) throw new SignedOutError();
+    if (!account) {
+      throw new SignedOutError();
+    }
     const { issuer, ...shown } = account;
     return overTheWire(meResponseSchema, { ...shown, provider: providerOf(issuer) });
   }
 
   async signOut(): Promise<void> {
     this.throwIfOffline();
-    if (this.session) await this.server.accounts.signOut(this.session);
+    if (this.session) {
+      await this.server.accounts.signOut(this.session);
+    }
     this.session = null;
   }
 

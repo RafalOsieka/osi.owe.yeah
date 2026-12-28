@@ -1,4 +1,5 @@
-import { PARTICIPANT_LIMIT, type Participant } from '@osi/owe-yeah-domain';
+import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
+import type { Participant } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import { computed, nextTick, ref } from 'vue';
@@ -7,9 +8,9 @@ import People from '../../app/pages/trips/[id]/people/index.vue';
 import { withOpenTrip } from './open-trip';
 
 // The Trip's live Participants, as each test sets them.
-const participants = ref<Participant[]>([]);
+const participants = ref<Array<Participant>>([]);
 
-function everyone(count: number): Participant[] {
+function everyone(count: number): Array<Participant> {
   return Array.from({ length: count }, (_, index) => ({
     id: `019a2b3c-4d5e-7f00-8a1b-${String(index).padStart(12, '0')}`,
     name: `Participant ${index + 1}`,
@@ -58,13 +59,13 @@ describe('New Trip', () => {
   });
 });
 
-describe('People', () => {
-  const addParticipant = async (count: number) => {
-    participants.value = everyone(count);
-    const page = await mountSuspended(People, openTrip);
-    return { page, button: page.findAll('button').find((b) => b.text() === 'Add Participant')! };
-  };
+const addParticipant = async (count: number) => {
+  participants.value = everyone(count);
+  const page = await mountSuspended(People, openTrip);
+  return { page, button: page.findAll('button').find((b) => b.text() === 'Add Participant')! };
+};
 
+describe('People', () => {
   it('adds Participants until the Trip has 100', async () => {
     const { page, button } = await addParticipant(PARTICIPANT_LIMIT - 1);
 

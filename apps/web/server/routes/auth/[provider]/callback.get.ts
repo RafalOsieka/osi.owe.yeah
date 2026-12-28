@@ -18,9 +18,13 @@ import { refuseSignIn, startSession, takePendingSignIn } from '../../../utils/ac
  */
 export default defineEventHandler(async (event) => {
   const provider = getRouterParam(event, 'provider');
-  if (!signIn().offers(provider)) throw createError({ status: 404 });
+  if (!signIn().offers(provider)) {
+    throw createError({ status: 404 });
+  }
   const pending = takePendingSignIn(event);
-  if (!pending) return sendRedirect(event, '/', 302);
+  if (!pending) {
+    return sendRedirect(event, '/', 302);
+  }
   const { returnTo } = pending;
 
   let identity;
@@ -35,7 +39,9 @@ export default defineEventHandler(async (event) => {
   }
   const { email } = identity;
   const session = await accounts().signIn(identity);
-  if (session === 'notAllowed') return refuseSignIn(event, returnTo, { refused: session, email });
+  if (session === 'notAllowed') {
+    return refuseSignIn(event, returnTo, { refused: session, email });
+  }
   if ('emailTakenBy' in session) {
     const holder = providerOf(session.emailTakenBy);
     return refuseSignIn(event, returnTo, { refused: 'emailTaken', email, provider: holder });

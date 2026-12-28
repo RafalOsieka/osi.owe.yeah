@@ -1,4 +1,5 @@
-import { add, lineItemShares, type LineItem, type Participant } from '@osi/owe-yeah-domain';
+import { add, lineItemShares } from '@osi/owe-yeah-domain';
+import type { LineItem, Participant } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import { defineComponent } from 'vue';
@@ -100,7 +101,7 @@ describe('the headline of what is not assigned yet', () => {
   };
 
   /** The headline of a Receipt of `lineItems` paid by Kasia. */
-  async function headlineOf(lineItems: LineItem[], yours = false) {
+  async function headlineOf(lineItems: Array<LineItem>, yours = false) {
     const shares = lineItems.map((item) => lineItemShares(item, 'EUR'));
     return (await composed(useUnassignedHeadline))({
       lineItems: shares,

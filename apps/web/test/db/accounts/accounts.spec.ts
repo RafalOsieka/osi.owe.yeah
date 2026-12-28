@@ -25,7 +25,7 @@ describeDb('Accounts', () => {
   const db = useMigratedDatabase();
 
   /** Puts emails on the Allowlist, as the operator does. */
-  async function allow(...emails: string[]): Promise<void> {
+  async function allow(...emails: Array<string>): Promise<void> {
     await db()
       .insert(allowlist)
       .values(emails.map((email) => ({ email })))

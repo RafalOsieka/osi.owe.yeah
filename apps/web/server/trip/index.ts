@@ -21,7 +21,9 @@ import { createTripSync } from './sync';
  */
 const vapid = lazy((): VapidDetails | null => {
   const { vapidPublicKey, vapidPrivateKey, vapidSubject } = useRuntimeConfig();
-  if (!vapidPublicKey || !vapidPrivateKey) return null;
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    return null;
+  }
   return { subject: vapidSubject, publicKey: vapidPublicKey, privateKey: vapidPrivateKey };
 });
 

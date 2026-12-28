@@ -1,6 +1,8 @@
 /** A message in two parts: its lead, what happened, and the rest, which says why or what next. */
 export type LeadMessage = { lead: string; rest: string };
 
+const marker = (index: number) => String.fromCodePoint(0xe0_00 + index);
+
 /**
  * Translates a message split after its lead, its first sentence (all of it without a second),
  * so a Notice can set what happened apart from the rest. The split is found before the `params`
@@ -12,7 +14,6 @@ export function useLeadMessage() {
   return (keypath: string, params: Record<string, string> = {}, count?: number): LeadMessage => {
     // Each param as a private-use character while the message is split.
     const names = Object.keys(params);
-    const marker = (index: number) => String.fromCodePoint(0xe000 + index);
     const marked = Object.fromEntries(names.map((name, index) => [name, marker(index)]));
     const text =
       count === undefined
@@ -24,7 +25,9 @@ export function useLeadMessage() {
         part,
       );
     const end = /\.\s/.exec(text);
-    if (!end) return { lead: fill(text), rest: '' };
+    if (!end) {
+      return { lead: fill(text), rest: '' };
+    }
     return {
       lead: fill(text.slice(0, end.index + 1)),
       rest: fill(text.slice(end.index + 1).trimStart()),

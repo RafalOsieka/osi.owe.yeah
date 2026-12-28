@@ -20,7 +20,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * holds no one else's cookie. The session cookie's `SameSite=Strict` stands behind this.
  */
 export default defineEventHandler((event) => {
-  if (SAFE_METHODS.has(event.req.method)) return;
+  if (SAFE_METHODS.has(event.req.method)) {
+    return;
+  }
   const site = getRequestHeader(event, 'sec-fetch-site');
   const origin = getRequestHeader(event, 'origin');
   const crossSite =

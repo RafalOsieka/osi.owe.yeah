@@ -1,4 +1,5 @@
-import { rational, type ParticipantBalance } from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { ParticipantBalance } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import BalanceCard from '../../app/components/BalanceCard.vue';
@@ -13,7 +14,7 @@ async function line(balance: ParticipantBalance) {
   });
   return card
     .findAll('div.text-sm > p')
-    .map((row) => row.text().replace(/\s+/g, ' '))
+    .map((row) => row.text().replaceAll(/\s+/g, ' '))
     .join(' / ');
 }
 
@@ -39,12 +40,12 @@ describe('the balance card', () => {
     // Bartek paid €252.03 of Expenses, his Share is €127.00, and he got €81.30 back.
     const text = await line({
       participantId: 'bartek',
-      paid: cents(25203n),
+      paid: cents(25_203n),
       paidProvisional: false,
-      share: cents(20830n),
+      share: cents(20_830n),
       balance: cents(4373n),
       rounded: cents(4373n),
-      paidForExpenses: { amount: cents(25203n), provisional: false },
+      paidForExpenses: { amount: cents(25_203n), provisional: false },
       repaymentsMade: none,
       repaymentsReceived: { amount: cents(8130n), provisional: false },
     });
@@ -57,9 +58,9 @@ describe('the balance card', () => {
     // what the rounded balance leaves.
     const text = await line({
       participantId: 'celina',
-      paid: cents(12250n),
+      paid: cents(12_250n),
       paidProvisional: false,
-      share: rational(122501n, 1000n),
+      share: rational(122_501n, 1000n),
       balance: rational(-1n, 1000n),
       rounded: rational(0n),
       paidForExpenses: { amount: cents(9120n), provisional: false },

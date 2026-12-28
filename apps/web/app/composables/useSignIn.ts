@@ -1,11 +1,5 @@
-import {
-  PROVIDERS,
-  providersResponseSchema,
-  signInRefusalSchema,
-  type MeResponse,
-  type Provider,
-  type SignInRefusal,
-} from '@osi/owe-yeah-domain';
+import { PROVIDERS, providersResponseSchema, signInRefusalSchema } from '@osi/owe-yeah-domain';
+import type { MeResponse, Provider, SignInRefusal } from '@osi/owe-yeah-domain';
 import { z } from 'zod';
 
 /**
@@ -31,14 +25,14 @@ const status = ref<SignInStatus>('checking');
 // The Account the session is, as the server last said it during this run of the app.
 const account = ref<MeResponse | null>(null);
 const refusal = ref<SignInRefusal | null>(null);
-const providers = ref<readonly Provider[]>([]);
+const providers = ref<ReadonlyArray<Provider>>([]);
 let checked = false;
 
 /**
  * The providers the server offered when last asked, or every one before it ever answered, so
  * the sign-in screen has buttons while it asks, and offline.
  */
-function rememberedProviders(): readonly Provider[] {
+function rememberedProviders(): ReadonlyArray<Provider> {
   try {
     return providersResponseSchema.parse(JSON.parse(localStorage.getItem(PROVIDERS_KEY) ?? ''))
       .providers;
@@ -57,7 +51,9 @@ async function askProviders(): Promise<void> {
 /** Whether the device was signed in, or expired, as the server last said. */
 function rememberedStatus(): 'signedIn' | 'expired' | null {
   const remembered = localStorage.getItem(SIGNED_IN_KEY);
-  if (remembered === 'true') return 'signedIn';
+  if (remembered === 'true') {
+    return 'signedIn';
+  }
   return remembered === 'expired' ? 'expired' : null;
 }
 
@@ -105,7 +101,9 @@ async function check(): Promise<void> {
   watch(
     useDevice().signedOut,
     (signedOut) => {
-      if (signedOut && status.value === 'signedIn') expire();
+      if (signedOut && status.value === 'signedIn') {
+        expire();
+      }
     },
     { immediate: true },
   );
@@ -123,7 +121,9 @@ async function check(): Promise<void> {
 
   const checked = await useDevice().checkAccount();
   if (checked === 'signedOut') {
-    if (remembered) return expire();
+    if (remembered) {
+      return expire();
+    }
     signedOut();
     return;
   }
@@ -132,7 +132,9 @@ async function check(): Promise<void> {
     return;
   }
   account.value = checked.account;
-  if (checked.status === 'otherAccount') return expire();
+  if (checked.status === 'otherAccount') {
+    return expire();
+  }
   signedIn();
 }
 
@@ -186,7 +188,9 @@ export function useSignIn() {
     /** `Device.signOut`, after which the app shows the sign-in screen. */
     async signOut(options?: { discardHeld?: boolean }): Promise<'signedOut' | 'held'> {
       const result = await useDevice().signOut(options);
-      if (result === 'signedOut') signedOut();
+      if (result === 'signedOut') {
+        signedOut();
+      }
       return result;
     },
 
@@ -205,7 +209,9 @@ export function useSignIn() {
     /** Keeps the fragment of the page shown now for when the sign-in returns to it. */
     keepFragment(): void {
       const { path, hash } = route.value;
-      if (!hash) return;
+      if (!hash) {
+        return;
+      }
       const startedFrom = { path, hash };
       sessionStorage.setItem(STARTED_FROM_KEY, JSON.stringify(startedFrom));
     },

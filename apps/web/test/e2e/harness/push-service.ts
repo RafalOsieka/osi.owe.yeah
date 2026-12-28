@@ -14,7 +14,7 @@ export type ReceivedPush = { device: string; payload: unknown };
  * sent together overlap, and `mostAtOnce` says how many of them did.
  */
 export async function startPushService() {
-  const received: ReceivedPush[] = [];
+  const received: Array<ReceivedPush> = [];
   const statuses = new Map<string, number>();
   const redirects = new Map<string, string>();
   const keys = new Map<string, { ecdh: ReturnType<typeof createECDH>; auth: Buffer }>();
@@ -25,7 +25,7 @@ export async function startPushService() {
   const server = createServer((request, response) => {
     atOnce++;
     most = Math.max(most, atOnce);
-    const chunks: Buffer[] = [];
+    const chunks: Array<Buffer> = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       const device = (request.url ?? '/').slice(1);
@@ -35,7 +35,9 @@ export async function startPushService() {
         received.push({ device, payload: JSON.parse(text) });
       }
       const location = redirects.get(device);
-      if (location) response.setHeader('Location', location);
+      if (location) {
+        response.setHeader('Location', location);
+      }
       response.statusCode = location ? 307 : (statuses.get(device) ?? 201);
       setTimeout(() => {
         atOnce--;
@@ -43,8 +45,9 @@ export async function startPushService() {
       }, delayMs);
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  // SAFETY: a server listening on a TCP port has an `AddressInfo` address.
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   const { port } = server.address() as AddressInfo;
 
   return {
@@ -82,16 +85,21 @@ export async function startPushService() {
       return seen;
     },
     /** The payloads `device` got, in the order they came. */
-    payloadsOf(device: string): unknown[] {
+    payloadsOf(device: string): Array<unknown> {
       return received.filter((push) => push.device === device).map(({ payload }) => payload);
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
   };
 }
 
-const hmac = (key: Buffer, ...data: (Buffer | string)[]) => {
+const hmac = (key: Buffer, ...data: Array<Buffer | string>) => {
   const mac = createHmac('sha256', key);
-  for (const part of data) mac.update(part);
+  for (const part of data) {
+    mac.update(part);
+  }
   return mac.digest();
 };
 

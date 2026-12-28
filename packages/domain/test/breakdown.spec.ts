@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  add,
-  balances,
-  rational,
-  shareBreakdown,
-  shareBreakdowns,
-  type Expense,
-  type Rational,
-} from '@osi/owe-yeah-domain';
+import { add, balances, rational, shareBreakdown, shareBreakdowns } from '@osi/owe-yeah-domain';
+import type { Expense, Rational } from '@osi/owe-yeah-domain';
 import { subtract } from '../src/rational.ts';
 
 const rafal = '019a2b3c-4d5e-7f00-8a1b-000000000001';
@@ -18,7 +11,7 @@ const ola = '019a2b3c-4d5e-7f00-8a1b-000000000004';
 type LineItem = Extract<Expense, { lineItems: unknown }>['lineItems'][number];
 
 /** A Receipt paid by Rafał with these Line items, in EUR. */
-function receipt(...lineItems: LineItem[]): Extract<Expense, { lineItems: unknown }> {
+function receipt(...lineItems: Array<LineItem>): Extract<Expense, { lineItems: unknown }> {
   return {
     id: '019a2b3c-4d5e-7f00-8a1b-0000000000e1',
     title: 'Lidl Rovinj',
@@ -39,6 +32,8 @@ const beerSplit = {
 };
 
 const cents = (amount: bigint) => rational(amount, 100n);
+
+const sum = (amounts: Array<Rational>) => amounts.reduce(add, rational(0n));
 
 describe('shareBreakdown of a Receipt', () => {
   it('shows each share as the goods at full price less the Line discount', () => {
@@ -143,7 +138,6 @@ describe('shareBreakdown of a Receipt', () => {
     };
 
     const breakdown = [...shareBreakdown(lidl).values()];
-    const sum = (amounts: Rational[]) => amounts.reduce(add, rational(0n));
 
     expect(sum(breakdown.map(({ share }) => share))).toEqual(cents(2093n));
     expect(

@@ -18,7 +18,9 @@ export function createNotifications(
   async function set(tripId: string, change: Partial<DeviceNotifications>): Promise<void> {
     await db.transaction('rw', db.trips, async () => {
       const device = await db.trips.get(tripId);
-      if (!device) return;
+      if (!device) {
+        return;
+      }
       await db.trips.update(tripId, { notifications: { ...device.notifications, ...change } });
     });
   }
@@ -27,12 +29,14 @@ export function createNotifications(
    * Takes the browser's push subscription as it is now, e.g. renewed by the browser, for every
    * Trip with notifications on. Resolves to the Trips it changed, which need a sync.
    */
-  async function renew(subscription: BrowserSubscription): Promise<string[]> {
+  async function renew(subscription: BrowserSubscription): Promise<Array<string>> {
     return db.transaction('rw', db.trips, async () => {
-      const ids: string[] = [];
+      const ids: Array<string> = [];
       for (const device of await db.trips.toArray()) {
         const kept = device.notifications.subscription;
-        if (!kept || kept.endpoint === subscription.endpoint) continue;
+        if (!kept || kept.endpoint === subscription.endpoint) {
+          continue;
+        }
         await db.trips.update(device.id, {
           notifications: { ...device.notifications, subscription },
         });
@@ -51,11 +55,15 @@ export function createNotifications(
    */
   async function reconcile(tripId: string): Promise<void> {
     const device = await db.trips.get(tripId);
-    if (!device) return;
+    if (!device) {
+      return;
+    }
     const { subscription, registered } = device.notifications;
     const wanted = subscription && { endpoint: subscription.endpoint };
     const same = wanted?.endpoint === registered?.endpoint;
-    if (same && (!wanted || subscribedThisRun.has(tripId))) return;
+    if (same && (!wanted || subscribedThisRun.has(tripId))) {
+      return;
+    }
     if (subscription) {
       await transport.subscribe(tripId, subscription);
       subscribedThisRun.add(tripId);

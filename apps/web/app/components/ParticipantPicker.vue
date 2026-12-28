@@ -13,7 +13,7 @@ const {
   unavailableId = undefined,
   unavailableReason = undefined,
 } = defineProps<{
-  participants: readonly Participant[];
+  participants: ReadonlyArray<Participant>;
   label: string;
   name: string;
   unavailableId?: string;
@@ -33,7 +33,9 @@ const group = useTemplateRef('group');
 async function pick(participantId: string): Promise<void> {
   picked.value = participantId;
   await nextTick();
-  if (picked.value === participantId) return;
+  if (picked.value === participantId) {
+    return;
+  }
   // The browser has already moved the check; nothing re-renders when the model stays.
   group.value?.querySelectorAll('input').forEach((input, index) => {
     input.checked = participants[index]?.id === picked.value;

@@ -33,7 +33,7 @@ const typed = computed(() => {
   return trimmed !== '' && trimmed !== name;
 });
 
-function validate(form: Partial<typeof state>): FormError[] {
+function validate(form: Partial<typeof state>): Array<FormError> {
   return participantNameSchema.safeParse(form.name).success
     ? []
     : [{ name: 'name', message: t('participants.nameInvalid') }];
@@ -41,9 +41,13 @@ function validate(form: Partial<typeof state>): FormError[] {
 
 function submit(): void {
   // Enter submits even while the button is unavailable.
-  if (!typed.value) return;
+  if (!typed.value) {
+    return;
+  }
   emit('submit', participantNameSchema.parse(state.name));
-  if (name === '') state.name = '';
+  if (name === '') {
+    state.name = '';
+  }
 }
 </script>
 

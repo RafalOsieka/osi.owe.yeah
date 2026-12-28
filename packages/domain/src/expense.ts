@@ -10,8 +10,8 @@ import {
   minorAmountSchema,
   receiptTotalMinor,
   splitParticipantIds,
-  type LineItem,
 } from './line-item.ts';
+import type { LineItem } from './line-item.ts';
 import { currencySchema } from './currency.ts';
 import { manualRateSchema } from './manual-rate.ts';
 import { compare, rational } from './rational.ts';
@@ -99,7 +99,7 @@ const contributionSchema = z.object({
 
 export type Contribution = z.infer<typeof contributionSchema>;
 
-const onePerParticipant = (contributions: readonly Contribution[]) =>
+const onePerParticipant = (contributions: ReadonlyArray<Contribution>) =>
   new Set(contributions.map(({ participantId }) => participantId)).size === contributions.length;
 
 /**
@@ -161,9 +161,9 @@ export type KindedExpense<E extends Expense = Expense> =
  *   outweigh its goods stays a Receipt.
  */
 export function expenseKind<E extends Expense>(expense: E): KindedExpense<E> {
-  if (isRepayment(expense)) return { kind: 'repayment', expense };
-  // SAFETY: an Expense without a recipient is a split one; TS can't narrow a generic `E` on
-  // the false branch of `isRepayment`.
+  if (isRepayment(expense)) {
+    return { kind: 'repayment', expense };
+  }
   const split = expense as Exclude<E, Repayment>;
   const { lineItems, discount } = split;
   const [only, ...more] = lineItems;
@@ -175,8 +175,9 @@ export function expenseKind<E extends Expense>(expense: E): KindedExpense<E> {
     only!.discount !== undefined ||
     only!.depositPerUnit !== undefined ||
     discount !== undefined;
-  if (receipt) return { kind: 'receipt', expense: split };
-  // SAFETY: not a Receipt means `more` is empty, so its one Line item is `only`.
+  if (receipt) {
+    return { kind: 'receipt', expense: split };
+  }
   const single = split as Exclude<E, Repayment> & { lineItems: [LineItem] };
   return { kind: isDepositRefund(only!) ? 'income' : 'plain', expense: single };
 }
@@ -208,7 +209,7 @@ export const expenseProblemSchema = z.enum([
 export type ExpenseProblem = z.infer<typeof expenseProblemSchema>;
 
 /** Who an Expense is for besides its Main payer: its split, its Contributions or its recipient. */
-function tickedParticipantIds(expense: Expense): string[] {
+function tickedParticipantIds(expense: Expense): Array<string> {
   return isRepayment(expense)
     ? [expense.recipientId]
     : [
@@ -226,7 +227,10 @@ export function referencedParticipantIds(expense: Expense): Set<string> {
  * How many of `expenses` reference a Participant, e.g. "Ania is on 4 Expenses": while any
  * does, the Participant cannot be removed, so money never loses its owner.
  */
-export function expensesReferencing(expenses: readonly Expense[], participantId: string): number {
+export function expensesReferencing(
+  expenses: ReadonlyArray<Expense>,
+  participantId: string,
+): number {
   return expenses.filter((expense) => referencedParticipantIds(expense).has(participantId)).length;
 }
 
@@ -236,7 +240,7 @@ export function expensesReferencing(expenses: readonly Expense[], participantId:
  * that settled someone exactly in one Trip currency stops doing so in another. The device
  * checks it before queuing a Trip change and the server again before accepting one.
  */
-export function tripCurrencyLocked(expenses: readonly Expense[]): boolean {
+export function tripCurrencyLocked(expenses: ReadonlyArray<Expense>): boolean {
   return expenses.some((expense) => isRepayment(expense));
 }
 
@@ -257,13 +261,17 @@ export function expenseProblems(
   expense: Expense,
   trip: Pick<TripWithParticipants, 'participants'>,
   now: string = Temporal.Now.instant().toString(),
-): ExpenseProblem[] {
+): Array<ExpenseProblem> {
   const known = new Set(trip.participants.map(({ id }) => id));
   const ticked = tickedParticipantIds(expense);
-  const problems: ExpenseProblem[] = [];
+  const problems: Array<ExpenseProblem> = [];
 
-  if (!known.has(expense.mainPayerId)) problems.push('unknownMainPayer');
-  if (ticked.some((id) => !known.has(id))) problems.push('unknownParticipant');
+  if (!known.has(expense.mainPayerId)) {
+    problems.push('unknownMainPayer');
+  }
+  if (ticked.some((id) => !known.has(id))) {
+    problems.push('unknownParticipant');
+  }
   if (isRepayment(expense) && expense.recipientId === expense.mainPayerId) {
     problems.push('repaymentToSelf');
   }
@@ -271,19 +279,27 @@ export function expenseProblems(
     const { lineItems } = expense;
     const lineProblems = new Set(lineItems.flatMap(lineItemProblems));
     problems.push(...LINE_ITEM_PROBLEMS.filter((problem) => lineProblems.has(problem)));
-    if (receiptDiscountExceeds(expense)) problems.push('receiptDiscountExceedsLineItems');
+    if (receiptDiscountExceeds(expense)) {
+      problems.push('receiptDiscountExceedsLineItems');
+    }
     const contributions = expense.contributions ?? [];
     if (contributions.some(({ participantId }) => participantId === expense.mainPayerId)) {
       problems.push('contributionFromMainPayer');
     }
-    if (contributionsExceed(expense)) problems.push('contributionsExceedTotal');
+    if (contributionsExceed(expense)) {
+      problems.push('contributionsExceedTotal');
+    }
     const total = receiptTotalMinor(lineItems, expense.discount);
     if (expense.manualRate?.kind === 'charged' && total.numerator === 0n) {
       problems.push('chargedWithoutTotal');
     }
   }
-  if (expense.manualRate?.currency === expense.currency) problems.push('manualRateToOwnCurrency');
-  if (!inTimeRange(expense.time, now)) problems.push('timeOutOfRange');
+  if (expense.manualRate?.currency === expense.currency) {
+    problems.push('manualRateToOwnCurrency');
+  }
+  if (!inTimeRange(expense.time, now)) {
+    problems.push('timeOutOfRange');
+  }
   return problems;
 }
 
@@ -307,7 +323,9 @@ function contributionsExceed({
   discount,
   contributions = [],
 }: Pick<SplitExpense, 'lineItems' | 'discount' | 'contributions'>): boolean {
-  if (contributions.length === 0) return false;
+  if (contributions.length === 0) {
+    return false;
+  }
   const contributed = contributions.reduce((sum, { amount }) => sum + BigInt(amount), 0n);
   return compare(rational(contributed), receiptTotalMinor(lineItems, discount)) > 0;
 }
@@ -346,8 +364,8 @@ export function deviceTimeZone(): string {
  * Expense first within a day, as the Expense list shows them.
  */
 export function groupByLocalDay<T extends Pick<Expense, 'time'>>(
-  expenses: readonly T[],
-): { day: string; expenses: T[] }[] {
+  expenses: ReadonlyArray<T>,
+): Array<{ day: string; expenses: Array<T> }> {
   const newestFirst = expenses.toSorted((a, b) =>
     Temporal.Instant.compare(b.time.instant, a.time.instant),
   );

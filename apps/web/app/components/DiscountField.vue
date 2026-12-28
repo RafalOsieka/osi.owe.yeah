@@ -30,7 +30,7 @@ const discount = defineModel<DraftDiscount>({ required: true });
 const { locale } = useI18n();
 
 const kinds = computed(() =>
-  (['amount', 'percent'] as const satisfies readonly Discount['kind'][]).map((value) => ({
+  (['amount', 'percent'] as const satisfies ReadonlyArray<Discount['kind']>).map((value) => ({
     value,
     label: value === 'amount' ? currencySymbol(currency, locale.value).text : '%',
   })),

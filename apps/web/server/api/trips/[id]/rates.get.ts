@@ -1,4 +1,5 @@
-import { rateQuerySchema, type RateLookup } from '@osi/owe-yeah-domain';
+import { rateQuerySchema } from '@osi/owe-yeah-domain';
+import type { RateLookup } from '@osi/owe-yeah-domain';
 import { createError, defineEventHandler, getValidatedQuery } from 'nuxt/server';
 import { tripRates } from '../../../trip';
 import { requireTrip } from '../../../utils/trip-access';

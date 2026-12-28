@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  expenseChangeProblems,
-  restoredBy,
-  type Expense,
-  type TripPeople,
-} from '@osi/owe-yeah-domain';
+import { expenseChangeProblems, restoredBy } from '@osi/owe-yeah-domain';
+import type { Expense, TripPeople } from '@osi/owe-yeah-domain';
 import { pushRequestSchema } from '../src/sync.ts';
 
 describe('pushRequestSchema', () => {
@@ -55,11 +51,12 @@ describe('pushRequestSchema', () => {
   });
 });
 
+const participant = (n: number, name: string) => ({
+  id: `019a2b3c-4d5e-7f00-8a1b-00000000001${n}`,
+  name,
+});
+
 describe('an Expense change and removed Participants', () => {
-  const participant = (n: number, name: string) => ({
-    id: `019a2b3c-4d5e-7f00-8a1b-00000000001${n}`,
-    name,
-  });
   const kasia = participant(1, 'Kasia');
   const ania = participant(2, 'Ania');
   const ola = participant(3, 'Ola');

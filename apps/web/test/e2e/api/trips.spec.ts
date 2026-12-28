@@ -10,26 +10,29 @@ import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
   tripInvitationsResponseSchema,
-  type ChangeResult,
-  type Expense,
-  type InvitationEmailRequest,
-  type InvitationRequest,
-  type Participant,
-  type PushKeys,
-  type PushResponse,
-  type RateLookup,
-  type ReminderStatus,
-  type ServerTrip,
-  type SubscriptionRequest,
-  type SyncChange,
-  type TripWithParticipants,
+} from '@osi/owe-yeah-domain';
+import type {
+  ChangeResult,
+  Expense,
+  InvitationEmailRequest,
+  InvitationRequest,
+  Participant,
+  PushKeys,
+  PushResponse,
+  RateLookup,
+  ReminderStatus,
+  ServerTrip,
+  SubscriptionRequest,
+  SyncChange,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { createTest, fetch, startServer } from '@nuxt/test-utils/e2e';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { generateVAPIDKeys } from 'web-push';
-import { createDatabaseClient, type DatabaseClient } from '../../../server/db/client';
+import { createDatabaseClient } from '../../../server/db/client';
+import type { DatabaseClient } from '../../../server/db/client';
 import { accounts, notificationSubscriptions, sessions, trips } from '../../../server/db/schema';
 import { join, signedInAccount, signedInAgain } from '../../db/database';
 import { startFrankfurter } from '../harness/frankfurter';
@@ -58,8 +61,8 @@ const vapid = generateVAPIDKeys();
 const commit = '0123456789abcdef0123456789abcdef01234567';
 
 /** A Content Security Policy's directives by name, each with its sources. */
-function directives(policy: string | null | undefined): Map<string, string[]> {
-  const parsed = (policy ?? '').split(';').flatMap((directive): [string, string[]][] => {
+function directives(policy: string | null | undefined): Map<string, Array<string>> {
+  const parsed = (policy ?? '').split(';').flatMap((directive): Array<[string, Array<string>]> => {
     const [name, ...sources] = directive.trim().split(/\s+/);
     return name ? [[name, sources]] : [];
   });
@@ -72,7 +75,9 @@ let database: DatabaseClient | undefined;
 
 /** The database the server under test uses. */
 function db() {
-  if (!database) throw new Error('The database is open only once the tests run');
+  if (!database) {
+    throw new Error('The database is open only once the tests run');
+  }
   return database.db;
 }
 
@@ -96,15 +101,19 @@ async function signedInAgainOn(accountId: string): Promise<string> {
  */
 function deviceHeaders(cookie?: string, schema: number | null = SYNC_SCHEMA_VERSION): Headers {
   const headers = new Headers({ 'content-type': 'application/json' });
-  if (cookie) headers.set('cookie', cookie);
-  if (schema !== null) headers.set(SYNC_SCHEMA_HEADER, String(schema));
+  if (cookie) {
+    headers.set('cookie', cookie);
+  }
+  if (schema !== null) {
+    headers.set(SYNC_SCHEMA_HEADER, String(schema));
+  }
   return headers;
 }
 
 /** A push as a device sends it; its changes may be ones the server refuses as malformed. */
 function pushResponse(
   tripId: string,
-  changes: unknown[],
+  changes: Array<unknown>,
   cookie?: string,
   schema?: number | null,
 ): Promise<Response> {
@@ -116,10 +125,9 @@ function pushResponse(
 }
 
 /** Pushes changes and returns their results, expecting the push itself to succeed. */
-async function push(tripId: string, cookie: string, ...changes: SyncChange[]) {
+async function push(tripId: string, cookie: string, ...changes: Array<SyncChange>) {
   const response = await pushResponse(tripId, changes, cookie);
   expect(response.status).toBe(200);
-  // SAFETY: a 200 from the push endpoint is a PushResponse, checked just above.
   const { results } = (await response.json()) as PushResponse;
   return results;
 }
@@ -188,7 +196,9 @@ function invite(tripId: string, cookie: string | undefined, request: InvitationR
 /** The headers of a request about an Invitation: a device's, and the token, if it has one. */
 function invitationHeaders(token?: string, cookie?: string): Headers {
   const headers = deviceHeaders(cookie);
-  if (token !== undefined) headers.set(INVITATION_TOKEN_HEADER, token);
+  if (token !== undefined) {
+    headers.set(INVITATION_TOKEN_HEADER, token);
+  }
   return headers;
 }
 
@@ -282,7 +292,7 @@ async function refusalOf(sending: Promise<Response>) {
 }
 
 /** The Reminders `device` got, in the order they came, leaving out news of changes. */
-function remindersOf(device: string): unknown[] {
+function remindersOf(device: string): Array<unknown> {
   return pushService
     .payloadsOf(device)
     .filter((payload) => reminderMessageSchema.safeParse(payload).success);
@@ -294,7 +304,6 @@ async function reminderStatus(tripId: string, cookie: string): Promise<ReminderS
     headers: deviceHeaders(cookie),
   });
   expect(response.status).toBe(200);
-  // SAFETY: a 200 from the Reminders endpoint is a ReminderStatus, checked just above.
   return (await response.json()) as ReminderStatus;
 }
 
@@ -314,6 +323,21 @@ function activity(
     latest: { expenseId: expense.id, title: expense.title, ...latest },
   };
 }
+
+// The answer, but for the address it names.
+const answers = async (response: Promise<Response>) => {
+  const answer = await response;
+  const { url: _, ...body } = await answer.json();
+  return { status: answer.status, body };
+};
+
+const answer = (id: string, cookie: string | undefined, method: 'POST' | 'DELETE') =>
+  fetch(`/api/me/invitations/${id}${method === 'POST' ? '/join' : ''}`, {
+    method,
+    headers: deviceHeaders(cookie),
+  });
+
+const myTrips = (cookie?: string) => fetch('/api/trips', { headers: deviceHeaders(cookie) });
 
 describeApi('Trip API', () => {
   // Builds and serves the app. The hooks are registered here rather than through `setup()`,
@@ -346,7 +370,9 @@ describeApi('Trip API', () => {
   afterAll(pushService.close);
   beforeAll(() => {
     const url = inject('databaseUrl');
-    if (!url) throw new Error('No database for the server under test');
+    if (!url) {
+      throw new Error('No database for the server under test');
+    }
     database = createDatabaseClient(url, 2);
   });
   afterAll(() => database?.sql.end({ timeout: 5 }));
@@ -445,7 +471,7 @@ describeApi('Trip API', () => {
     const untitled = change({ ...plainExpense(kasia), title: ' ' });
     const lidl = change(plainExpense(kasia));
 
-    expect(await push(trip.id, kasias, blank, untitled, lidl)).toEqual<ChangeResult[]>([
+    expect(await push(trip.id, kasias, blank, untitled, lidl)).toEqual<Array<ChangeResult>>([
       { changeId: blank.id, status: 'rejected', problems: ['malformed'] },
       { changeId: untitled.id, status: 'rejected', problems: ['malformed'] },
       { changeId: lidl.id, status: 'accepted', version: 1 },
@@ -497,18 +523,11 @@ describeApi('Trip API', () => {
     const blocked = await tripWithKasiaAndAnia();
     await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, blocked.trip.id));
     const { cookie: stranger } = await signedIn('Ewa');
-    // The answer, but for the address it names.
-    const answers = async (tripId: string, cookie: string) => {
-      const response = await pullTrip(tripId, cookie);
-      const { url: _, ...body } = await response.json();
-      return { status: response.status, body };
-    };
-
-    const notInIt = await answers(trip.id, stranger);
+    const notInIt = await answers(pullTrip(trip.id, stranger));
     expect(notInIt.status).toBe(404);
-    expect(await answers(uuidv7(), kasias)).toEqual(notInIt);
-    expect(await answers(blocked.trip.id, blocked.kasias)).toEqual(notInIt);
-    expect(await answers('not-a-uuid', kasias)).toEqual(notInIt);
+    expect(await answers(pullTrip(uuidv7(), kasias))).toEqual(notInIt);
+    expect(await answers(pullTrip(blocked.trip.id, blocked.kasias))).toEqual(notInIt);
+    expect(await answers(pullTrip('not-a-uuid', kasias))).toEqual(notInIt);
     // Every route of the Trip, a push that names a creator included: it takes no Trip over.
     const takeover = creation({ ...trip, participants: [participant('Ewa')] });
     expect((await pushResponse(trip.id, takeover, stranger)).status).toBe(404);
@@ -558,12 +577,6 @@ describeApi('Trip API', () => {
       );
     const toAnia = await invited({ kind: 'existing', id: ania.id });
     const toOla = await invited({ kind: 'new', ...participant('Ola') });
-    const myTrips = (cookie?: string) => fetch('/api/trips', { headers: deviceHeaders(cookie) });
-    const answer = (id: string, cookie: string | undefined, method: 'POST' | 'DELETE') =>
-      fetch(`/api/me/invitations/${id}${method === 'POST' ? '/join' : ''}`, {
-        method,
-        headers: deviceHeaders(cookie),
-      });
 
     expect((await myTrips()).status).toBe(401);
     const listed = myTripsResponseSchema.parse(await (await myTrips(anias.cookie)).json());
@@ -605,13 +618,6 @@ describeApi('Trip API', () => {
       ).json(),
     );
     await db().update(trips).set({ blockedAt: new Date() }).where(eq(trips.id, blocked.trip.id));
-    // The answer, but for the address it names.
-    const answers = async (response: Promise<Response>) => {
-      const answer = await response;
-      const { url: _, ...body } = await answer.json();
-      return { status: answer.status, body };
-    };
-
     const wrongToken = await answers(openInvitation(id, 'a'.repeat(43)));
     expect(wrongToken.status).toBe(404);
     expect(await answers(openInvitation(id))).toEqual(wrongToken);
@@ -660,11 +666,6 @@ describeApi('Trip API', () => {
       email: null,
     });
     const { id, token } = newInvitationSchema.parse(await created.json());
-    const answers = async (response: Promise<Response>) => {
-      const answer = await response;
-      const { url: _, ...body } = await answer.json();
-      return { status: answer.status, body };
-    };
     const dead = await answers(openInvitation(id, 'a'.repeat(43)));
     expect(dead.status).toBe(404);
 
@@ -803,7 +804,7 @@ describeApi('Trip API', () => {
 
   it('creates at most 10 Trips an hour per Account, and still takes pushes to the Trips it has', async () => {
     const { cookie } = await signedIn('Kasia');
-    const created: TripWithParticipants[] = [];
+    const created: Array<TripWithParticipants> = [];
     for (let count = 0; count < 10; count++) {
       const trip = newTrip(`Trip ${count + 1}`, [participant('Kasia')]);
       expect((await pushResponse(trip.id, creation(trip), cookie)).status).toBe(200);

@@ -5,12 +5,8 @@ import {
   expenseShares,
   isRepayment,
   revisionKind,
-  type Currency,
-  type Expense,
-  type Rational,
-  type Revision,
-  type RevisionKind,
 } from '@osi/owe-yeah-domain';
+import type { Currency, Expense, Rational, Revision, RevisionKind } from '@osi/owe-yeah-domain';
 
 /**
  * What can differ between two versions of an Expense, as History and the Conflict screen name
@@ -35,24 +31,28 @@ function same<T>(a: T, b: T): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// Who it is for, not their shares: those move with the amount.
+const forWhom = (expense: Expense) => [...expenseShares(expense).shares.keys()].sort();
+
+const items = (expense: Expense) =>
+  isRepayment(expense) ? null : { lineItems: expense.lineItems, discount: expense.discount };
+
+const paidBy = (expense: Expense) => ({
+  mainPayerId: expense.mainPayerId,
+  contributions: isRepayment(expense) ? undefined : expense.contributions,
+});
+
+const receipt = (expense: Expense) => expenseKind(expense).kind === 'receipt';
+
 /**
  * What differs between two versions of the same Expense, in `EXPENSE_FIELDS` order; only
  * what the Expense is, not the device's sync state, so either can be a device's own version.
  * A currency change changes the amount too: the same number in another currency is other money.
  */
-export function changedFields(given: Expense, now: Expense): ExpenseField[] {
+export function changedFields(given: Expense, now: Expense): Array<ExpenseField> {
   // Read through the schema, so their keys come in its order, whichever device wrote them.
   const before = expenseSchema.parse(given);
   const after = expenseSchema.parse(now);
-  const receipt = (expense: Expense) => expenseKind(expense).kind === 'receipt';
-  const items = (expense: Expense) =>
-    isRepayment(expense) ? null : { lineItems: expense.lineItems, discount: expense.discount };
-  const paidBy = (expense: Expense) => ({
-    mainPayerId: expense.mainPayerId,
-    contributions: isRepayment(expense) ? undefined : expense.contributions,
-  });
-  // Who it is for, not their shares: those move with the amount.
-  const forWhom = (expense: Expense) => [...expenseShares(expense).shares.keys()].sort();
   const differs = {
     title: before.title !== after.title,
     amount: !sameTotal(revisionTotal(before), revisionTotal(after)),
@@ -88,14 +88,14 @@ export type RevisionEntry = {
   before: RevisionTotal | null;
   after: RevisionTotal;
   /** What an edit changed; empty for any other change. */
-  changed: ExpenseField[];
+  changed: Array<ExpenseField>;
 };
 
 /**
  * An Expense's History from its Revisions, newest first: what each change did, how it moved
  * the total and, for an edit, what it changed.
  */
-export function revisionEntries(newestFirst: readonly Revision[]): RevisionEntry[] {
+export function revisionEntries(newestFirst: ReadonlyArray<Revision>): Array<RevisionEntry> {
   return newestFirst.map((revision, index) => {
     const previous = newestFirst[index + 1] ?? null;
     const kind = revisionKind(previous, revision.deleted);

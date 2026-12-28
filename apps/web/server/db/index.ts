@@ -1,4 +1,5 @@
-import { createDatabaseClient, type Database, type DatabaseClient } from './client';
+import { createDatabaseClient } from './client';
+import type { Database, DatabaseClient } from './client';
 
 let client: DatabaseClient | undefined;
 

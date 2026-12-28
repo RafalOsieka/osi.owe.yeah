@@ -12,7 +12,9 @@ export function useMoneyDisplay(typed: Ref<string>, currency: MaybeRefOrGetter<s
   const { locale } = useI18n();
   const focused = ref(false);
   const shown = computed(() => {
-    if (focused.value) return typed.value;
+    if (focused.value) {
+      return typed.value;
+    }
     const code = toValue(currency);
     const minor = parseMoney(typed.value, code);
     return minor === null
@@ -27,7 +29,9 @@ export function useMoneyDisplay(typed: Ref<string>, currency: MaybeRefOrGetter<s
   function onFocus(event: FocusEvent): void {
     focused.value = true;
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || typed.value === '') return;
+    if (!(field instanceof HTMLInputElement) || typed.value === '') {
+      return;
+    }
     field.value = typed.value;
     field.select();
   }

@@ -1,3 +1,5 @@
+const visible = () => document.visibilityState === 'visible';
+
 // Syncs on its own (ADR 0002): on app open and on reconnect, My Trips from the server
 // (`refreshTrips`), which brings the Trips new to this device and pulls those that changed; on
 // open, on focus, on reconnect and about every 30 s while visible, the open Trip and any Trip
@@ -10,10 +12,11 @@ export default defineNuxtPlugin(() => {
   async function syncTrips(): Promise<void> {
     const open = router.currentRoute.value.params.id;
     for (const { id, unsynced } of await device.readAll()) {
-      if (unsynced > 0 || id === open) void device.sync(id);
+      if (unsynced > 0 || id === open) {
+        void device.sync(id);
+      }
     }
   }
-  const visible = () => document.visibilityState === 'visible';
   const syncSome = () => void syncTrips();
   const refresh = () => {
     void device.refreshTrips();

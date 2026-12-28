@@ -15,7 +15,7 @@ describe('parseMoney', () => {
   it.each([
     ['0,29', 'EUR', 29],
     ['12', 'EUR', 1200],
-    ['1.234,5', 'EUR', 123450],
+    ['1.234,5', 'EUR', 123_450],
     ['1 500', 'JPY', 1500],
     ['1,234', 'KWD', 1234],
   ])('reads %j in %s as %i minor units', (text, currency, expected) => {

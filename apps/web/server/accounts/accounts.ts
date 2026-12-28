@@ -48,7 +48,9 @@ export function createAccounts(db: Database) {
       let accountId = existing?.id;
       if (!accountId) {
         const [allowed] = await tx.select().from(allowlist).where(eq(allowlist.email, email));
-        if (!allowed) return 'notAllowed';
+        if (!allowed) {
+          return 'notAllowed';
+        }
         // A first sign-in of the same person on another device at once may have created it.
         const [created] = await tx
           .insert(accounts)
@@ -58,7 +60,6 @@ export function createAccounts(db: Database) {
             set: { email, name, lastSignedInAt: now },
           })
           .returning({ id: accounts.id });
-        // SAFETY: an insert that updates on conflict returns its row or throws.
         accountId = created!.id;
       }
       const token = newToken();
@@ -87,13 +88,17 @@ export function createAccounts(db: Database) {
       try {
         return await signInOnce(identity);
       } catch (error) {
-        if (!emailTakenError.safeParse(error).success) throw error;
+        if (!emailTakenError.safeParse(error).success) {
+          throw error;
+        }
         const [holder] = await db
           .select({ issuer: accounts.issuer })
           .from(accounts)
           .where(eq(accounts.email, identity.email));
         // Gone only if it let go of the email in between: rare, and signing in again works.
-        if (!holder) throw error;
+        if (!holder) {
+          throw error;
+        }
         return { emailTakenBy: holder.issuer };
       }
     },
@@ -110,7 +115,9 @@ export function createAccounts(db: Database) {
         .select()
         .from(sessions)
         .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
-      if (!found) return null;
+      if (!found) {
+        return null;
+      }
       const { id, accountId } = found;
       if (now.getTime() - found.lastSeenAt.getTime() < DAY_MS) {
         return { id, accountId, expiresAt: found.expiresAt, slid: false };

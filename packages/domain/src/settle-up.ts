@@ -1,4 +1,5 @@
-import { isRepayment, type Expense } from './expense.ts';
+import { isRepayment } from './expense.ts';
+import type { Expense } from './expense.ts';
 import { minorUnits } from './money.ts';
 import {
   add,
@@ -9,9 +10,10 @@ import {
   rational,
   roundHalfAwayFromZero,
   subtract,
-  type Rational,
 } from './rational.ts';
-import { expenseRate, type RateEntry, type TripRates } from './rates.ts';
+import type { Rational } from './rational.ts';
+import { expenseRate } from './rates.ts';
+import type { RateEntry, TripRates } from './rates.ts';
 import type { ServerTrip } from './server-trip.ts';
 import { expenseShares } from './shares.ts';
 
@@ -20,8 +22,8 @@ import { expenseShares } from './shares.ts';
  * the rate table that converts them into the Trip currency.
  */
 export type TripExpenses = Pick<ServerTrip, 'currency' | 'participants'> & {
-  expenses: readonly Expense[];
-  rates: readonly RateEntry[];
+  expenses: ReadonlyArray<Expense>;
+  rates: ReadonlyArray<RateEntry>;
 };
 
 /**
@@ -30,8 +32,8 @@ export type TripExpenses = Pick<ServerTrip, 'currency' | 'participants'> & {
  * totals.
  */
 export function convertible<E extends Expense>(
-  trip: TripRates & { expenses: readonly E[] },
-): { expense: E; rate: Rational; provisional: boolean }[] {
+  trip: TripRates & { expenses: ReadonlyArray<E> },
+): Array<{ expense: E; rate: Rational; provisional: boolean }> {
   return trip.expenses.flatMap((expense) => {
     const found = expenseRate(expense, trip);
     return found ? [{ expense, ...found }] : [];
@@ -78,7 +80,7 @@ export type ParticipantBalance = {
  * recipient (`expenseShares`). Each Expense is converted into the Trip currency at its rate,
  * and one without a rate is left out (`convertible`).
  */
-export function balances(trip: TripExpenses): ParticipantBalance[] {
+export function balances(trip: TripExpenses): Array<ParticipantBalance> {
   const none: Converted = { amount: rational(0n), provisional: false };
   const totals = {
     paidForExpenses: new Map<string, Converted>(),
@@ -106,7 +108,9 @@ export function balances(trip: TripExpenses): ParticipantBalance[] {
     const repayment = isRepayment(expense);
     credit(repayment ? totals.repaymentsMade : totals.paidForExpenses, parts.paid, conversion);
     credit(totals.share, parts.shares, conversion);
-    if (repayment) credit(totals.repaymentsReceived, parts.shares, conversion);
+    if (repayment) {
+      credit(totals.repaymentsReceived, parts.shares, conversion);
+    }
   }
 
   const exact = trip.participants.map(({ id }) => {
@@ -155,7 +159,7 @@ export function isSettled(trip: TripExpenses): boolean {
  * What the Trip spent in the Trip currency: every Expense's total, net of Income, with
  * Repayments and Expenses without a rate left out.
  */
-export function spendingTotal(trip: TripRates & { expenses: readonly Expense[] }): Rational {
+export function spendingTotal(trip: TripRates & { expenses: ReadonlyArray<Expense> }): Rational {
   return convertible(trip)
     .filter(({ expense }) => !isRepayment(expense))
     .reduce(
@@ -181,11 +185,11 @@ const byId = (a: { participantId: string }, b: { participantId: string }) =>
  * device suggests the same, in the same order.
  */
 export function suggestedRepayments(
-  balances: readonly { participantId: string; rounded: Rational }[],
-): SuggestedRepayment[] {
+  balances: ReadonlyArray<{ participantId: string; rounded: Rational }>,
+): Array<SuggestedRepayment> {
   const zero = rational(0n);
   const open = balances.map(({ participantId, rounded }) => ({ participantId, left: rounded }));
-  const suggestions: SuggestedRepayment[] = [];
+  const suggestions: Array<SuggestedRepayment> = [];
 
   for (;;) {
     const debtor = open
@@ -194,7 +198,9 @@ export function suggestedRepayments(
     const creditor = open
       .filter(({ left }) => compare(left, zero) > 0)
       .toSorted((a, b) => compare(b.left, a.left) || byId(a, b))[0];
-    if (!debtor || !creditor) return suggestions;
+    if (!debtor || !creditor) {
+      return suggestions;
+    }
 
     const owed = negate(debtor.left);
     const amount = compare(owed, creditor.left) < 0 ? owed : creditor.left;
@@ -215,9 +221,9 @@ export function suggestedRepayments(
  * Participant id. Every device rounds the same balances the same way. Keeps the order given.
  */
 function roundBalances(
-  exact: readonly { participantId: string; balance: Rational }[],
+  exact: ReadonlyArray<{ participantId: string; balance: Rational }>,
   currency: string,
-): Rational[] {
+): Array<Rational> {
   const scale = 10n ** BigInt(minorUnits(currency));
   const scaled = exact.map(({ balance }) =>
     rational(balance.numerator * scale, balance.denominator),

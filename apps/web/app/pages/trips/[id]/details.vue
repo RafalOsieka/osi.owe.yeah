@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import {
-  TRIP_CURRENCIES,
-  tripCurrencyLocked,
-  tripNameSchema,
-  type Trip,
-} from '@osi/owe-yeah-domain';
+import { TRIP_CURRENCIES, tripCurrencyLocked, tripNameSchema } from '@osi/owe-yeah-domain';
+import type { Trip } from '@osi/owe-yeah-domain';
 import type { FormError } from '@nuxt/ui';
 
 // "Name and Trip currency", opened from the Trip tab: the last change wins, with no Conflict
@@ -26,7 +22,9 @@ const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
 watch(
   admin,
   (isAdminNow) => {
-    if (!isAdminNow) void back(parent.value);
+    if (!isAdminNow) {
+      void back(parent.value);
+    }
   },
   { immediate: true },
 );
@@ -40,7 +38,9 @@ const changed = computed(
 // clock once it has the change.
 const lastChanged = computed(() => {
   const { edited } = trip.value;
-  if (!edited) return null;
+  if (!edited) {
+    return null;
+  }
   const author = whoMadeIt(edited.by, you.value, everyone.value);
   const when = formatEditedAt(edited.at, new Date(), locale.value, {
     justNow: t('history.justNow'),
@@ -56,8 +56,8 @@ const lastChanged = computed(() => {
   }
 });
 
-function validate(details: Partial<typeof state>): FormError[] {
-  const errors: FormError[] = [];
+function validate(details: Partial<typeof state>): Array<FormError> {
+  const errors: Array<FormError> = [];
   if (!tripNameSchema.safeParse(details.name).success) {
     errors.push({ name: 'name', message: t('trip.create.nameInvalid') });
   }

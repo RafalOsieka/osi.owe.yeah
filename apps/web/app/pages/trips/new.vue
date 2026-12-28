@@ -5,8 +5,8 @@ import {
   participantNameSchema,
   tripNameSchema,
   tripWithParticipantsSchema,
-  type Trip,
 } from '@osi/owe-yeah-domain';
+import type { Trip } from '@osi/owe-yeah-domain';
 import type { FormError } from '@nuxt/ui';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -20,7 +20,7 @@ const device = useDevice();
 useHead({ title: () => t('trip.create.title') });
 
 // Names as typed, one field each; blank "Who else is coming?" fields are left out.
-type TripForm = Omit<Trip, 'id'> & { me: string; others: string[] };
+type TripForm = Omit<Trip, 'id'> & { me: string; others: Array<string> };
 
 const state = reactive<TripForm>({ name: '', currency: 'EUR', me: '', others: [''] });
 
@@ -28,7 +28,9 @@ const { account } = useSignIn();
 watch(
   account,
   (known) => {
-    if (known && state.me === '') state.me = participantNameSchema.safeParse(known.name).data ?? '';
+    if (known && state.me === '') {
+      state.me = participantNameSchema.safeParse(known.name).data ?? '';
+    }
   },
   { immediate: true },
 );
@@ -39,8 +41,8 @@ const currencies = useCurrencyItems(TRIP_CURRENCIES);
 const full = computed(() => 1 + state.others.length >= PARTICIPANT_LIMIT);
 
 // The domain rules for names, worded for the form; the currency picker only offers valid ones.
-function validate(trip: Partial<TripForm>): FormError[] {
-  const errors: FormError[] = [];
+function validate(trip: Partial<TripForm>): Array<FormError> {
+  const errors: Array<FormError> = [];
   if (!tripNameSchema.safeParse(trip.name).success) {
     errors.push({ name: 'name', message: t('trip.create.nameInvalid') });
   }
@@ -70,7 +72,6 @@ async function create(): Promise<void> {
     participants: [me, ...others],
   });
   const [creator, ...rest] = participants;
-  // SAFETY: the parsed Trip keeps its Participants, and "Your name" is the first of them.
   await device.createTrip(trip, creator!, rest);
   // Replaced, so back from the Trip goes to My Trips rather than to this finished form.
   await navigateTo(`/trips/${trip.id}`, { replace: true });

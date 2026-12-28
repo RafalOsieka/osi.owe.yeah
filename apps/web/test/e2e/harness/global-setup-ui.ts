@@ -15,7 +15,9 @@ import {
 // provider signs in `DEFAULT_PERSON`, whom the Allowlist lets in, unless a journey's browser has
 // a `personCookie`.
 export default async function setup(): Promise<() => Promise<void>> {
-  if (!isDockerAvailable()) throw new Error('Docker is required for the ui e2e suite');
+  if (!isDockerAvailable()) {
+    throw new Error('Docker is required for the ui e2e suite');
+  }
 
   // First: a taken port fails here, before there is a container to leave behind.
   const frankfurter = await startFrankfurter(UI_FRANKFURTER_PORT);

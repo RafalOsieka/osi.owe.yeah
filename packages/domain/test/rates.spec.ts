@@ -10,12 +10,8 @@ import {
   rational,
   shareBreakdowns,
   spendingTotal,
-  type Currency,
-  type Expense,
-  type ManualRate,
-  type RateEntry,
-  type TripCurrency,
 } from '@osi/owe-yeah-domain';
+import type { Currency, Expense, ManualRate, RateEntry, TripCurrency } from '@osi/owe-yeah-domain';
 
 const kasia = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 const ania = { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' };
@@ -32,7 +28,7 @@ function expense(
     local = '2026-07-14T23:30:00Z',
     manualRate,
     also = [],
-  }: { local?: string; manualRate?: ManualRate; also?: number[] } = {},
+  }: { local?: string; manualRate?: ManualRate; also?: Array<number> } = {},
 ): Expense {
   return expenseSchema.parse({
     id: '019a2b3c-4d5e-7f00-8a1b-0000000000e1',
@@ -56,7 +52,7 @@ function rate(date: string, from: Currency, value: string, fixed = true): RateEn
 
 const eur: TripCurrency = 'EUR';
 
-function inEur(rates: RateEntry[], ...expenses: Expense[]) {
+function inEur(rates: Array<RateEntry>, ...expenses: Array<Expense>) {
   return {
     currency: eur,
     participants: [kasia, ania],

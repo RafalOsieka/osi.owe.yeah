@@ -1,4 +1,5 @@
-import { neededRates, type Currency, type Expense, type RateLookup } from '@osi/owe-yeah-domain';
+import { neededRates } from '@osi/owe-yeah-domain';
+import type { Currency, Expense, RateLookup } from '@osi/owe-yeah-domain';
 
 /**
  * What is known of the automatic rate an Expense being typed needs, beyond the rates on the
@@ -28,7 +29,9 @@ export function useRateLookup(
   const wanted = computed(() => {
     const conversion = typed();
     const [needed] = conversion ? neededRates([conversion], trip.value.currency) : [];
-    if (!needed) return null;
+    if (!needed) {
+      return null;
+    }
     const fixed = trip.value.rates.some(
       (entry) =>
         entry.fixed &&
@@ -48,15 +51,20 @@ export function useRateLookup(
     [wantedKey, online],
     (_, __, onCleanup) => {
       const needed = wanted.value;
-      if (!needed || !online.value) return;
+      if (!needed || !online.value) {
+        return;
+      }
       let latest = true;
-      const timer = setTimeout(async () => {
+      const look = async () => {
         const status = await lookupRate(needed.from, needed.date).then(
           (found) => found.status,
           () => 'unknown' as const,
         );
-        if (latest) answer.value = { from: needed.from, status };
-      }, LOOKUP_DELAY_MS);
+        if (latest) {
+          answer.value = { from: needed.from, status };
+        }
+      };
+      const timer = setTimeout(() => void look(), LOOKUP_DELAY_MS);
       onCleanup(() => {
         latest = false;
         clearTimeout(timer);
@@ -66,8 +74,12 @@ export function useRateLookup(
   );
 
   return computed(() => {
-    if (!wanted.value) return null;
-    if (!online.value) return 'unknown';
+    if (!wanted.value) {
+      return null;
+    }
+    if (!online.value) {
+      return 'unknown';
+    }
     return answer.value?.from === wanted.value.from ? answer.value.status : 'checking';
   });
 }

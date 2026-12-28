@@ -6,7 +6,7 @@ import { describe } from 'vitest';
 
 const CONTAINER_NAME = 'osi-owe-yeah-e2e-pg';
 // Below the dynamic port range (49152+), which Windows/Hyper-V may reserve in blocks.
-const HOST_PORT = 25810;
+const HOST_PORT = 25_810;
 const SERVER_URL = `postgres://postgres:postgres@127.0.0.1:${HOST_PORT}`;
 const ADMIN_URL = `${SERVER_URL}/postgres`;
 
@@ -28,9 +28,12 @@ export function isDockerAvailable(): boolean {
  * In CI a missing Docker fails the suite instead of skipping it silently.
  */
 export function describeWithDocker(): typeof describe | typeof describe.skip {
-  if (isDockerAvailable()) return describe;
-  if (process.env.CI)
+  if (isDockerAvailable()) {
+    return describe;
+  }
+  if (process.env.CI) {
     throw new Error('Docker is required in CI (skipping is only allowed locally)');
+  }
   return describe.skip;
 }
 
@@ -62,7 +65,9 @@ export async function startPostgres(): Promise<void> {
       return;
     } catch (error) {
       lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1000);
+      });
     } finally {
       await sql.end({ timeout: 5 });
     }
@@ -118,7 +123,7 @@ export function runRequest(
   databaseUrl: string,
   script: RequestScript,
   vars: Readonly<Record<string, string>>,
-  flags: readonly string[] = [],
+  flags: ReadonlyArray<string> = [],
 ): RequestOutput {
   const database = new URL(databaseUrl).pathname.slice(1);
   const input = readFileSync(
@@ -143,7 +148,9 @@ export function runRequest(
     ],
     { input, encoding: 'utf8' },
   );
-  if (psql.status !== 0) throw new Error(`${script} failed: ${psql.stderr.trim()}`);
+  if (psql.status !== 0) {
+    throw new Error(`${script} failed: ${psql.stderr.trim()}`);
+  }
   return { output: psql.stdout.trim(), notices: psql.stderr.trim() };
 }
 

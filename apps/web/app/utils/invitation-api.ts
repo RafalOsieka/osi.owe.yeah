@@ -22,7 +22,9 @@ export function askInvitation(path: string, token: string, method: 'GET' | 'POST
  * the rate limiter, can be tried again (`failed`), and never reads as a dead Invitation.
  */
 export function invitationFailure(response: InvitationAnswer): 'offline' | 'dead' | 'failed' {
-  if (!response) return navigator.onLine ? 'failed' : 'offline';
+  if (!response) {
+    return navigator.onLine ? 'failed' : 'offline';
+  }
   const dead = response.status === 404 && noSuchInvitationSchema.safeParse(response._data).success;
   return dead ? 'dead' : 'failed';
 }

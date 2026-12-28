@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -9,7 +10,7 @@ import { z } from 'zod';
  * The ui suite's port for the stand-in, fixed so that the servers the suite starts can be
  * pointed at it. Next to the Frankfurter stand-in's.
  */
-export const UI_OIDC_PORT = 25812;
+export const UI_OIDC_PORT = 25_812;
 
 /** The port `vp run dev:oidc` serves the stand-in on, for local development. */
 const DEV_OIDC_PORT = 5556;
@@ -121,7 +122,7 @@ export async function startOidcProvider(port = 0) {
   >();
   let issuer = '';
 
-  const server = createServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', issuer);
     const query = url.searchParams;
     const json = <Body>(status: number, body: Body) =>
@@ -169,7 +170,9 @@ export async function startOidcProvider(port = 0) {
         const callback = new URL(redirectUri);
         callback.searchParams.set('code', code);
         const state = query.get('state');
-        if (state !== null) callback.searchParams.set('state', state);
+        if (state !== null) {
+          callback.searchParams.set('state', state);
+        }
         return response.writeHead(302, { location: callback.href }).end();
       }
       case 'POST /token': {
@@ -222,13 +225,13 @@ export async function startOidcProvider(port = 0) {
       default:
         return response.writeHead(404).end();
     }
-  });
+  };
+  const server = createServer((request, response) => void answer(request, response));
   // A fixed port may be taken: that rejects instead of waiting for ever.
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, '127.0.0.1', resolve);
   });
-  // SAFETY: a server listening on a TCP port has an `AddressInfo` address.
   const { port: listening } = server.address() as AddressInfo;
   issuer = `http://127.0.0.1:${listening}`;
 
@@ -237,7 +240,10 @@ export async function startOidcProvider(port = 0) {
     signInAs(person: Person): void {
       chosen = personSchema.parse(person);
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
   };
 }
 
