@@ -29,7 +29,7 @@ test('the tab, the home screen and the installed app all get the Owe Yeah icons'
     .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
-  const manifest: { icons: { src: string; sizes: string; purpose: string }[] } = await (
+  const manifest: { icons: Array<{ src: string; sizes: string; purpose: string }> } = await (
     await request.get(manifestHref!)
   ).json();
 

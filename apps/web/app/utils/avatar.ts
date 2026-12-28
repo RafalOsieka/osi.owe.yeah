@@ -31,7 +31,9 @@ export function initialOf(name: string): string {
  */
 export function avatarColor(id: string): AvatarColor {
   let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (const char of id) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
   return AVATAR_COLORS[hash % AVATAR_COLORS.length]!;
 }
 
@@ -41,7 +43,7 @@ export function avatarColor(id: string): AvatarColor {
  * the palette in its order, so the first few are as far apart in hue as it allows, then the
  * palette again. A newer id never changes the tint of an older one.
  */
-export function distinctAvatarColors(ids: readonly string[]): Map<string, AvatarColor> {
+export function distinctAvatarColors(ids: ReadonlyArray<string>): Map<string, AvatarColor> {
   return new Map(
     ids.toSorted().map((id, index) => [id, AVATAR_COLORS[index % AVATAR_COLORS.length]!]),
   );

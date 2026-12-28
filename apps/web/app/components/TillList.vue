@@ -1,19 +1,8 @@
 <script setup lang="ts">
-import {
-  MAX_UNITS,
-  lineItemShares,
-  minorUnits,
-  newLineItemSplit,
-  type Participant,
-  type Rational,
-} from '@osi/owe-yeah-domain';
-import {
-  draftLineItem,
-  noDiscount,
-  readLineItem,
-  type DraftLineItem,
-  type LineItemReason,
-} from '~/utils/expense-draft';
+import { MAX_UNITS, lineItemShares, minorUnits, newLineItemSplit } from '@osi/owe-yeah-domain';
+import type { Participant, Rational } from '@osi/owe-yeah-domain';
+import { draftLineItem, noDiscount, readLineItem } from '~/utils/expense-draft';
+import type { DraftLineItem, LineItemReason } from '~/utils/expense-draft';
 
 // A Receipt's Line items as the Till list enters them, at the till, as one card under its
 // heading: one line after the other, each opened in place to edit it (one at a time, `openKey`),
@@ -33,7 +22,7 @@ const {
   currency,
   unassignedAfter = null,
 } = defineProps<{
-  participants: readonly Participant[];
+  participants: ReadonlyArray<Participant>;
   currency: string;
   /**
    * What each line's unassigned value comes to after the Receipt discount, by its key
@@ -41,7 +30,7 @@ const {
    */
   unassignedAfter?: ReadonlyMap<string, Rational> | null;
 }>();
-const lineItems = defineModel<DraftLineItem[]>({ required: true });
+const lineItems = defineModel<Array<DraftLineItem>>({ required: true });
 /** The key of the line open for editing; `null` while none is. */
 const openKey = defineModel<string | null>('openKey', { default: null });
 /** Whether an add form holds a line that isn't on the Receipt yet. */
@@ -54,7 +43,9 @@ const { lineItemReason } = useDraftReasons();
 const splitText = useSplitText();
 
 // A Receipt just itemised opens on its one line, the amount carried over, as the thing to edit.
-if (openKey.value === null && lineItems.value.length === 1) openKey.value = lineItems.value[0]!.key;
+if (openKey.value === null && lineItems.value.length === 1) {
+  openKey.value = lineItems.value[0]!.key;
+}
 
 const everyone = () => participants.map(({ id }) => id);
 
@@ -63,9 +54,13 @@ const everyone = () => participants.map(({ id }) => id);
  * amount it can't read asks for one in the currency's decimals; `null` when it can be added.
  */
 function addRefusal(line: DraftLineItem): string | null {
-  const [reason]: LineItemReason[] = readLineItem(line, currency).reasons;
-  if (!reason) return null;
-  if (reason.field !== 'price' && reason.field !== 'amount') return lineItemReason(reason);
+  const [reason]: Array<LineItemReason> = readLineItem(line, currency).reasons;
+  if (!reason) {
+    return null;
+  }
+  if (reason.field !== 'price' && reason.field !== 'amount') {
+    return lineItemReason(reason);
+  }
   const decimals = minorUnits(currency);
   return t('expense.amountInvalid', { decimals }, decimals);
 }
@@ -133,10 +128,14 @@ watchEffect(() => {
 const open = reactive<Record<AddForm, boolean>>({ goods: false, refund: false });
 async function compose(form: AddForm): Promise<void> {
   const other = form === 'goods' ? 'refund' : 'goods';
-  if (!typed.value[other]) discard(other);
+  if (!typed.value[other]) {
+    discard(other);
+  }
   open[form] = true;
   await nextTick();
-  if (form === 'goods') priceInput.value?.focus();
+  if (form === 'goods') {
+    priceInput.value?.focus();
+  }
 }
 
 // Folds an add form and clears what was typed in it.
@@ -155,7 +154,9 @@ function discard(form: AddForm): void {
 function add(): void {
   const line = goodsLine();
   addError.value = addRefusal(line);
-  if (addError.value) return;
+  if (addError.value) {
+    return;
+  }
   lineItems.value = [...lineItems.value, line];
   Object.assign(adding, blankGoods());
   priceInput.value?.focus();
@@ -170,7 +171,9 @@ function addRefund(): void {
     split: { mode: 'even', participantIds: everyone() },
   });
   refundError.value = addRefusal(line);
-  if (refundError.value) return;
+  if (refundError.value) {
+    return;
+  }
   lineItems.value = [...lineItems.value, line];
   refundAmount.value = '';
 }
@@ -180,7 +183,9 @@ function addRefund(): void {
 // still typing, so it adds nothing; Safari tells that one only by its key code.
 function onEnter(event: KeyboardEvent, addLine: () => void): void {
   event.preventDefault();
-  if (event.isComposing || event.keyCode === 229) return;
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
   addLine();
 }
 

@@ -1,5 +1,6 @@
 import { INVITATION_TOKEN_HEADER, NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
-import { createError, getRequestHeader, getRouterParam, type RequestEvent } from 'nuxt/server';
+import { createError, getRequestHeader, getRouterParam } from 'nuxt/server';
+import type { RequestEvent } from 'nuxt/server';
 import { invitations } from '../trip';
 import type { SeenReadOnly } from '../trip/invitations';
 import type { NotAdmin } from '../trip/people-changes';
@@ -12,7 +13,9 @@ import { notAdminError } from './trip-access';
  */
 export function invitationToken(event: RequestEvent): string {
   const token = getRequestHeader(event, INVITATION_TOKEN_HEADER);
-  if (!token) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if (!token) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
   return token;
 }
 
@@ -22,8 +25,12 @@ export function invitationToken(event: RequestEvent): string {
  * doesn't have, whether it never had it or it died meanwhile.
  */
 export function managed<T extends object>(result: T | NotAdmin | null): T {
-  if (result === null) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
-  if ('refused' in result) throw notAdminError();
+  if (result === null) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
+  if ('refused' in result) {
+    throw notAdminError();
+  }
   return result;
 }
 
@@ -37,6 +44,8 @@ export async function requireReadOnly(event: RequestEvent): Promise<SeenReadOnly
     getRouterParam(event, 'id') ?? '',
     invitationToken(event),
   );
-  if (!access) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if (!access) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
   return access;
 }

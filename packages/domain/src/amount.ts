@@ -11,11 +11,13 @@ const DIGITS = /^\d*$/;
  * Sign is not typed: Income and refunds are recorded with toggles, not negative numbers.
  */
 export function parseAmount(text: string): Rational | null {
-  const cleaned = text.replace(IGNORED, '');
+  const cleaned = text.replaceAll(IGNORED, '');
   const decimalAt = Math.max(cleaned.lastIndexOf(','), cleaned.lastIndexOf('.'));
-  const whole = decimalAt < 0 ? cleaned : cleaned.slice(0, decimalAt).replace(/[.,]/g, '');
+  const whole = decimalAt < 0 ? cleaned : cleaned.slice(0, decimalAt).replaceAll(/[.,]/g, '');
   const fraction = decimalAt < 0 ? '' : cleaned.slice(decimalAt + 1);
 
-  if (!DIGITS.test(whole) || !DIGITS.test(fraction) || whole + fraction === '') return null;
+  if (!DIGITS.test(whole) || !DIGITS.test(fraction) || whole + fraction === '') {
+    return null;
+  }
   return rational(BigInt(whole + fraction), 10n ** BigInt(fraction.length));
 }

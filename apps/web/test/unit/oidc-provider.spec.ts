@@ -53,6 +53,19 @@ async function signIn(verifier?: string, cookie?: string) {
   return { tokens, nonce };
 }
 
+const choose = (emailVerified: boolean) =>
+  fetch(`${provider.issuer}/person`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      looksLike: 'microsoft',
+      subject: '00000000-0000-0000-0123-456789abcdef',
+      email: 'kasia@outlook.com',
+      emailVerified,
+      name: 'Kasia',
+    }),
+  });
+
 describe('the stand-in OIDC provider', () => {
   it('exchanges a code with PKCE for an ID token signed with a key from its JWKS', async () => {
     provider.signInAs({
@@ -86,19 +99,6 @@ describe('the stand-in OIDC provider', () => {
   });
 
   it('signs in whom it is told over HTTP, looking like a personal Microsoft account', async () => {
-    const choose = (emailVerified: boolean) =>
-      fetch(`${provider.issuer}/person`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          looksLike: 'microsoft',
-          subject: '00000000-0000-0000-0123-456789abcdef',
-          email: 'kasia@outlook.com',
-          emailVerified,
-          name: 'Kasia',
-        }),
-      });
-
     expect((await choose(true)).status).toBe(204);
     const verified = (await signIn()).tokens.claims();
     expect((await choose(false)).status).toBe(204);

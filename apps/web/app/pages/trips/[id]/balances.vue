@@ -49,7 +49,9 @@ watch(
   () => route.query,
   (current) => {
     const reminded = reminderQuerySchema.safeParse(current);
-    if (!reminded.success) return;
+    if (!reminded.success) {
+      return;
+    }
     const { payer, recipient } = reminded.data;
     highlight.value = suggestionKey({ payerId: payer, recipientId: recipient });
     const { payer: _, recipient: __, ...query } = current;
@@ -115,8 +117,12 @@ const reminderNote = computed(() => {
     ({ by }) => by === 'share' || by === 'copy',
   );
   const how = byMessage[0]?.by;
-  if (how !== 'share' && how !== 'copy') return null;
-  if (reminders.offline.value) return t(`reminder.offline.${how}`);
+  if (how !== 'share' && how !== 'copy') {
+    return null;
+  }
+  if (reminders.offline.value) {
+    return t(`reminder.offline.${how}`);
+  }
   const names = new Intl.ListFormat(locale.value).format(byMessage.map(({ debtor }) => debtor));
   return t(`reminder.unreachable.${how}`, { names });
 });
@@ -124,7 +130,9 @@ const reminderNote = computed(() => {
 // The help line under "To settle"'s actions, in line with the names: when to record what you
 // pay, or, for money coming in, how Remind reaches whom it can't notify.
 const settleNote = computed(() => {
-  if (readOnly.value) return null;
+  if (readOnly.value) {
+    return null;
+  }
   const creditor = suggestions.value.own.some(({ recipientId }) => recipientId === you.value?.id);
   return creditor ? reminderNote.value : t('balances.recordWhenPaid');
 });

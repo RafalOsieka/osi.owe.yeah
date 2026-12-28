@@ -57,13 +57,19 @@ export function verifiedIdentity(
 ): VerifiedIdentity | IdentityRefusal {
   if (provider === 'google') {
     const parsed = googleClaims.safeParse(claims);
-    if (!parsed.success) return 'noVerifiedEmail';
+    if (!parsed.success) {
+      return 'noVerifiedEmail';
+    }
     return verified(claims.iss, claims.sub, parsed.data.email, parsed.data.name);
   }
   const { tid, oid } = microsoftKey.parse(claims);
-  if (tid !== MICROSOFT_PERSONAL_TENANT) return 'workAccount';
+  if (tid !== MICROSOFT_PERSONAL_TENANT) {
+    return 'workAccount';
+  }
   const parsed = microsoftClaims.safeParse(claims);
-  if (!parsed.success) return 'noVerifiedEmail';
+  if (!parsed.success) {
+    return 'noVerifiedEmail';
+  }
   return verified(microsoftIssuer(tid), oid, parsed.data.email, parsed.data.name);
 }
 

@@ -9,8 +9,8 @@ import {
   rational,
   roundMoney,
   splitFromScratch,
-  type Expense,
 } from '@osi/owe-yeah-domain';
+import type { Expense } from '@osi/owe-yeah-domain';
 
 const rafal = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const ania = '019a2b3c-4d5e-7f00-8a1b-000000000002';
@@ -35,7 +35,7 @@ const balancesOf = (expense: Expense) =>
 type LineItem = Extract<Expense, { lineItems: unknown }>['lineItems'][number];
 
 /** A Receipt paid by Rafał with these Line items, in EUR. */
-function receipt(...lineItems: LineItem[]): Expense {
+function receipt(...lineItems: Array<LineItem>): Expense {
   return {
     id: '019a2b3c-4d5e-7f00-8a1b-0000000000e1',
     title: 'Lidl Rovinj',
@@ -46,7 +46,7 @@ function receipt(...lineItems: LineItem[]): Expense {
   };
 }
 
-const even = (participantIds: string[]) => ({ mode: 'even' as const, participantIds });
+const even = (participantIds: Array<string>) => ({ mode: 'even' as const, participantIds });
 
 describe('expenseShares of a Receipt', () => {
   it('splits a Line item by Units: each Participant bears their units at the unit price', () => {
@@ -74,18 +74,18 @@ describe('expenseShares of a Receipt', () => {
   });
 });
 
-describe('a Line item split by Amounts', () => {
-  const dinner = (...amounts: [string, number][]) =>
-    receipt({
-      name: 'Dinner',
-      unitPrice: 6400,
-      quantity: 1,
-      split: {
-        mode: 'amounts',
-        parts: amounts.map(([participantId, amount]) => ({ participantId, amount })),
-      },
-    });
+const dinner = (...amounts: Array<[string, number]>) =>
+  receipt({
+    name: 'Dinner',
+    unitPrice: 6400,
+    quantity: 1,
+    split: {
+      mode: 'amounts',
+      parts: amounts.map(([participantId, amount]) => ({ participantId, amount })),
+    },
+  });
 
+describe('a Line item split by Amounts', () => {
   it('gives each Participant their amount, and leaves what is not typed unassigned', () => {
     const { shares, unassigned } = expenseShares(dinner([ania, 2000], [kuba, 1500]));
 
@@ -112,6 +112,20 @@ describe('a Line item split by Amounts', () => {
   });
 });
 
+const melon = (discount: NonNullable<LineItem['discount']>) =>
+  receipt({ name: 'Melon', unitPrice: 199, quantity: 2, discount, split: even(everyone) });
+
+const offOf = (unitPrice: number) =>
+  expenseShares(
+    receipt({
+      name: 'Peach',
+      unitPrice,
+      quantity: 1,
+      discount: { kind: 'percent', basisPoints: 1000 },
+      split: even(everyone),
+    }),
+  ).lineItems[0]!.discountOff;
+
 describe('Line discounts', () => {
   it('takes a percent off the full-price Line total, rounded to the cent', () => {
     const wine = receipt({
@@ -131,25 +145,11 @@ describe('Line discounts', () => {
   });
 
   it('rounds a percent half up, as a till does', () => {
-    const offOf = (unitPrice: number) =>
-      expenseShares(
-        receipt({
-          name: 'Peach',
-          unitPrice,
-          quantity: 1,
-          discount: { kind: 'percent', basisPoints: 1000 },
-          split: even(everyone),
-        }),
-      ).lineItems[0]!.discountOff;
-
     expect(offOf(125)).toEqual(rational(13n, 100n));
     expect(offOf(124)).toEqual(rational(12n, 100n));
   });
 
   it('may take off the whole Line total, and not a cent more', () => {
-    const melon = (discount: NonNullable<LineItem['discount']>) =>
-      receipt({ name: 'Melon', unitPrice: 199, quantity: 2, discount, split: even(everyone) });
-
     expect(expenseProblems(melon({ kind: 'amount', amount: 398 }), trip)).toEqual([]);
     expect(expenseProblems(melon({ kind: 'percent', basisPoints: 10_000 }), trip)).toEqual([]);
     expect(expenseProblems(melon({ kind: 'amount', amount: 399 }), trip)).toEqual([
@@ -174,6 +174,10 @@ describe('Receipt discounts', () => {
     discount: { kind: 'percent' as const, basisPoints: 5000 },
     split: even([kuba]),
   };
+  const off = (amount: number) => ({
+    ...receipt(dinner, wine),
+    discount: { kind: 'amount' as const, amount },
+  });
 
   it('is spread in proportion to each total after Line discounts, as an amount or a percent', () => {
     for (const discount of [
@@ -220,11 +224,6 @@ describe('Receipt discounts', () => {
   });
 
   it('may take off everything after Line discounts, and not a cent more', () => {
-    const off = (amount: number) => ({
-      ...receipt(dinner, wine),
-      discount: { kind: 'amount' as const, amount },
-    });
-
     expect(expenseProblems(off(5000), trip)).toEqual([]);
     expect(expenseProblems(off(5001), trip)).toEqual(['receiptDiscountExceedsLineItems']);
   });

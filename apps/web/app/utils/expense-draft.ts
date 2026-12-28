@@ -15,23 +15,25 @@ import {
   receiptShares,
   roundMoney,
   splitFromScratch,
-  type Contribution,
-  type Currency,
-  type Discount,
-  type Expense,
-  type ExpenseProblem,
-  type ExpenseTime,
-  type LineItem,
-  type LineItemShares,
-  type ManualRate,
-  type Rational,
-  type ReceiptShares,
-  type Repayment,
-  type Split,
-  type SplitExpense,
-  type SplitMode,
-  type TripCurrency,
-  type TripWithParticipants,
+} from '@osi/owe-yeah-domain';
+import type {
+  Contribution,
+  Currency,
+  Discount,
+  Expense,
+  ExpenseProblem,
+  ExpenseTime,
+  LineItem,
+  LineItemShares,
+  ManualRate,
+  Rational,
+  ReceiptShares,
+  Repayment,
+  Split,
+  SplitExpense,
+  SplitMode,
+  TripCurrency,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -46,7 +48,7 @@ import { v7 as uuidv7 } from 'uuid';
 /** A split as the Till list edits it: Amounts are kept as typed until the Receipt is saved. */
 export type DraftSplit =
   | Exclude<Split, { mode: 'amounts' }>
-  | { mode: 'amounts'; parts: { participantId: string; amount: string }[] };
+  | { mode: 'amounts'; parts: Array<{ participantId: string; amount: string }> };
 
 /**
  * A Line or Receipt discount as typed: an amount in the currency or a percentage. Left empty,
@@ -102,13 +104,13 @@ export type SplitDraft = DraftBase & {
   /** Income: money received rather than paid. */
   received: boolean;
   /** Who a plain Expense or Income is for. */
-  participantIds: string[];
+  participantIds: Array<string>;
   /** The Till list's Line items once itemised as a Receipt; `null` before. */
-  lineItems: DraftLineItem[] | null;
+  lineItems: Array<DraftLineItem> | null;
   /** The Receipt discount, used once itemised. */
   discount: DraftDiscount;
   /** Contributions from Participants other than the Main payer, in the order added. */
-  contributions: DraftContribution[];
+  contributions: Array<DraftContribution>;
 };
 
 /**
@@ -163,7 +165,7 @@ export type LineItemReason = { field: LineItemField; code: 'unreadable' };
 /** A Line item read from its draft, or every reason it can't be. */
 export type LineItemReading =
   | { lineItem: LineItem; reasons: [] }
-  | { lineItem: null; reasons: [LineItemReason, ...LineItemReason[]] };
+  | { lineItem: null; reasons: [LineItemReason, ...Array<LineItemReason>] };
 
 /** A Receipt as far as it can be read: its readable Line items and Receipt discount. */
 export type ReceiptReading = Pick<
@@ -194,7 +196,7 @@ type Reading<E extends Expense> = {
    * (it is dropped once the Expense is in the Trip currency).
    */
   manualRate: ManualRate | undefined | 'unreadable';
-  reasons: DraftReason[];
+  reasons: Array<DraftReason>;
 };
 
 export type SplitReading = Reading<SplitExpense> & {
@@ -223,7 +225,9 @@ export function draftLineItem(
 }
 
 function draftFromDiscount(discount: Discount | undefined, currency: string): DraftDiscount {
-  if (!discount) return noDiscount();
+  if (!discount) {
+    return noDiscount();
+  }
   return discount.kind === 'amount'
     ? { kind: 'amount', value: typedMoney(discount.amount, currency) }
     : { kind: 'percent', value: String(discount.basisPoints / 100) };
@@ -258,7 +262,9 @@ function draftFromManualRate(
   manualRate: ManualRate | undefined,
   tripCurrency: TripCurrency,
 ): DraftManualRate {
-  if (!manualRate) return { kind: 'charged', value: '', currency: tripCurrency };
+  if (!manualRate) {
+    return { kind: 'charged', value: '', currency: tripCurrency };
+  }
   const { kind, currency } = manualRate;
   return kind === 'rate'
     ? { kind, currency, value: manualRate.rate }
@@ -430,7 +436,9 @@ type Unread = 'missing' | 'unreadable';
 
 /** An amount as typed: `missing` when nothing is, `unreadable` when it can't be read. */
 function readMoney(text: string, currency: string): number | Unread {
-  if (blank(text)) return 'missing';
+  if (blank(text)) {
+    return 'missing';
+  }
   return parseMoney(text, currency) ?? 'unreadable';
 }
 
@@ -438,7 +446,9 @@ const isUnread = (read: number | Unread): read is Unread =>
   read === 'missing' || read === 'unreadable';
 
 function readDiscount(draft: DraftDiscount, currency: string): Discount | undefined | 'unreadable' {
-  if (blank(draft.value)) return undefined;
+  if (blank(draft.value)) {
+    return undefined;
+  }
   if (draft.kind === 'amount') {
     const amount = parseMoney(draft.value, currency);
     return amount === null ? 'unreadable' : { kind: 'amount', amount };
@@ -448,16 +458,22 @@ function readDiscount(draft: DraftDiscount, currency: string): Discount | undefi
 }
 
 function readLineSplit(split: DraftSplit, currency: string): Split | 'unreadable' {
-  if (split.mode === 'even') return { mode: 'even', participantIds: [...split.participantIds] };
+  if (split.mode === 'even') {
+    return { mode: 'even', participantIds: [...split.participantIds] };
+  }
   if (split.mode === 'units') {
     return { mode: 'units', parts: split.parts.map((part) => ({ ...part })) };
   }
-  const parts: { participantId: string; amount: number }[] = [];
+  const parts: Array<{ participantId: string; amount: number }> = [];
   for (const { participantId, amount } of split.parts) {
     // An Amount left empty is nobody's yet.
-    if (blank(amount)) continue;
+    if (blank(amount)) {
+      continue;
+    }
     const minor = parseMoney(amount, currency);
-    if (minor === null) return 'unreadable';
+    if (minor === null) {
+      return 'unreadable';
+    }
     parts.push({ participantId, amount: minor });
   }
   return { mode: 'amounts', parts };
@@ -470,22 +486,29 @@ function readLineSplit(split: DraftSplit, currency: string): Split | 'unreadable
  * reactive proxies, which the device store cannot keep.
  */
 export function readLineItem(draft: DraftLineItem, currency: string): LineItemReading {
-  const reasons: LineItemReason[] = [];
+  const reasons: Array<LineItemReason> = [];
   const unreadable = (field: LineItemField) => reasons.push({ field, code: 'unreadable' });
 
   const price = parseMoney(draft.price, currency);
-  if (price === null) unreadable(draft.refund ? 'amount' : 'price');
+  if (price === null) {
+    unreadable(draft.refund ? 'amount' : 'price');
+  }
   const discount = draft.refund ? undefined : readDiscount(draft.discount, currency);
-  if (discount === 'unreadable') unreadable('discount');
+  if (discount === 'unreadable') {
+    unreadable('discount');
+  }
   const deposit =
     draft.refund || blank(draft.deposit) ? undefined : parseMoney(draft.deposit, currency);
-  if (deposit === null) unreadable('deposit');
+  if (deposit === null) {
+    unreadable('deposit');
+  }
   const split = readLineSplit(draft.split, currency);
-  if (split === 'unreadable') unreadable('amounts');
+  if (split === 'unreadable') {
+    unreadable('amounts');
+  }
 
   if (price === null || discount === 'unreadable' || deposit === null || split === 'unreadable') {
-    // SAFETY: each part that can't be read added its reason above.
-    return { lineItem: null, reasons: reasons as [LineItemReason, ...LineItemReason[]] };
+    return { lineItem: null, reasons: reasons as [LineItemReason, ...Array<LineItemReason>] };
   }
   const name = draft.name.trim();
   const lineItem: LineItem = draft.refund
@@ -505,7 +528,9 @@ export function readLineItem(draft: DraftLineItem, currency: string): LineItemRe
 function readManualRate(draft: ExpenseDraft): ManualRate | undefined | 'unreadable' {
   const { manualRate } = draft;
   // Pointed at the Expense's own currency once the Expense is in the Trip currency.
-  if (manualRate.currency === draft.currency || blank(manualRate.value)) return undefined;
+  if (manualRate.currency === draft.currency || blank(manualRate.value)) {
+    return undefined;
+  }
   const { currency } = manualRate;
   if (manualRate.kind === 'rate') {
     const rate = parseRate(manualRate.value);
@@ -516,13 +541,15 @@ function readManualRate(draft: ExpenseDraft): ManualRate | undefined | 'unreadab
 }
 
 function readContributions(
-  drafts: readonly DraftContribution[],
+  drafts: ReadonlyArray<DraftContribution>,
   currency: string,
-): Contribution[] | 'unreadable' {
-  const contributions: Contribution[] = [];
+): Array<Contribution> | 'unreadable' {
+  const contributions: Array<Contribution> = [];
   for (const { participantId, amount } of drafts) {
     const minor = parseMoney(amount, currency);
-    if (minor === null) return 'unreadable';
+    if (minor === null) {
+      return 'unreadable';
+    }
     contributions.push({ participantId, amount: minor });
   }
   return contributions;
@@ -530,9 +557,9 @@ function readContributions(
 
 /** Ticked Participants in the Trip's order, whatever order they were ticked in. */
 function inTripOrder(
-  participantIds: readonly string[],
+  participantIds: ReadonlyArray<string>,
   trip: Pick<TripWithParticipants, 'participants'>,
-): string[] {
+): Array<string> {
   const ticked = new Set(participantIds);
   return trip.participants.map(({ id }) => id).filter((id) => ticked.has(id));
 }
@@ -543,7 +570,9 @@ function problemField(problem: ExpenseProblem, draft: ExpenseDraft): DraftField 
     case 'unknownMainPayer':
       return 'mainPayerId';
     case 'unknownParticipant':
-      if (draft.kind === 'repayment') return 'recipientId';
+      if (draft.kind === 'repayment') {
+        return 'recipientId';
+      }
       return draft.lineItems ? 'lineItems' : 'participantIds';
     case 'repaymentToSelf':
       return 'recipientId';
@@ -566,16 +595,22 @@ function problemField(problem: ExpenseProblem, draft: ExpenseDraft): DraftField 
 }
 
 /** What both kinds of draft read the same way, adding their reasons. */
-function readBase(draft: ExpenseDraft, reasons: DraftReason[]) {
+function readBase(draft: ExpenseDraft, reasons: Array<DraftReason>) {
   const title = draft.title.trim();
   if (!expenseTitleSchema.safeParse(title).success) {
     reasons.push({ field: 'title', code: title === '' ? 'missing' : 'tooLong' });
   }
   const manualRate = readManualRate(draft);
-  if (manualRate === 'unreadable') reasons.push({ field: 'manualRate', code: 'unreadable' });
-  if (!draft.mainPayerId) reasons.push({ field: 'mainPayerId', code: 'missing' });
+  if (manualRate === 'unreadable') {
+    reasons.push({ field: 'manualRate', code: 'unreadable' });
+  }
+  if (!draft.mainPayerId) {
+    reasons.push({ field: 'mainPayerId', code: 'missing' });
+  }
   const time = draft.local ? expenseTimeFromLocal(draft.local, draft.zone) : null;
-  if (!time) reasons.push({ field: 'local', code: 'missing' });
+  if (!time) {
+    reasons.push({ field: 'local', code: 'missing' });
+  }
   return {
     base: {
       id: draft.id,
@@ -601,17 +636,20 @@ function checked<E extends Expense>(
   time: ExpenseTime | null,
   draft: ExpenseDraft,
   trip: TripWithParticipants,
-  reasons: DraftReason[],
+  reasons: Array<DraftReason>,
 ): E | null {
-  if (!candidate) return null;
+  if (!candidate) {
+    return null;
+  }
   // Until the time is set, it stands in as now, which breaks no rule.
   const stand = { instant: new Date().toISOString(), zone: draft.zone };
-  // SAFETY: an Expense without its time, given one back.
   const expense = { ...candidate, time: time ?? stand } as E;
   const blocked = new Set(reasons.map(({ field }) => field));
   for (const problem of expenseProblems(expense, trip)) {
     const field = problemField(problem, draft);
-    if (!blocked.has(field)) reasons.push({ field, code: problem });
+    if (!blocked.has(field)) {
+      reasons.push({ field, code: problem });
+    }
   }
   return reasons.length === 0 ? expense : null;
 }
@@ -634,14 +672,18 @@ export function readDraft(
 }
 
 function readRepayment(draft: RepaymentDraft, trip: TripWithParticipants): RepaymentReading {
-  const reasons: DraftReason[] = [];
+  const reasons: Array<DraftReason> = [];
   const amount = readMoney(draft.amount, draft.currency);
-  if (isUnread(amount)) reasons.push({ field: 'amount', code: amount });
+  if (isUnread(amount)) {
+    reasons.push({ field: 'amount', code: amount });
+  }
   const { base, manualRate, time } = readBase(
     { ...draft, title: draft.title.trim() || draft.defaultTitle },
     reasons,
   );
-  if (!draft.recipientId) reasons.push({ field: 'recipientId', code: 'missing' });
+  if (!draft.recipientId) {
+    reasons.push({ field: 'recipientId', code: 'missing' });
+  }
 
   const candidate =
     !isUnread(amount) && manualRate !== 'unreadable'
@@ -668,15 +710,21 @@ type LinesReading = {
 function readLines(
   draft: SplitDraft,
   trip: TripWithParticipants,
-  reasons: DraftReason[],
+  reasons: Array<DraftReason>,
 ): LinesReading {
   const { currency } = draft;
   if (!draft.lineItems) {
     const price = readMoney(draft.amount, currency);
-    if (isUnread(price)) reasons.push({ field: 'amount', code: price });
+    if (isUnread(price)) {
+      reasons.push({ field: 'amount', code: price });
+    }
     const participantIds = inTripOrder(draft.participantIds, trip);
-    if (participantIds.length === 0) reasons.push({ field: 'participantIds', code: 'missing' });
-    if (isUnread(price)) return { complete: null, total: null, receipt: null };
+    if (participantIds.length === 0) {
+      reasons.push({ field: 'participantIds', code: 'missing' });
+    }
+    if (isUnread(price)) {
+      return { complete: null, total: null, receipt: null };
+    }
     // Income is saved with a negative amount, so nobody types a minus.
     const unitPrice = draft.received ? -price : price;
     const only: LineItem = {
@@ -692,15 +740,21 @@ function readLines(
     };
   }
 
-  if (draft.lineItems.length === 0) reasons.push({ field: 'lineItems', code: 'missing' });
+  if (draft.lineItems.length === 0) {
+    reasons.push({ field: 'lineItems', code: 'missing' });
+  }
   const read = draft.lineItems.flatMap((line) => {
     const { lineItem } = readLineItem(line, currency);
-    if (!lineItem) reasons.push({ field: 'lineItems', code: 'unreadable', line: line.key });
+    if (!lineItem) {
+      reasons.push({ field: 'lineItems', code: 'unreadable', line: line.key });
+    }
     return lineItem ? [{ key: line.key, lineItem }] : [];
   });
   const lineItems = read.map(({ lineItem }) => lineItem);
   const typed = readDiscount(draft.discount, currency);
-  if (typed === 'unreadable') reasons.push({ field: 'discount', code: 'unreadable' });
+  if (typed === 'unreadable') {
+    reasons.push({ field: 'discount', code: 'unreadable' });
+  }
   const discount = typed === 'unreadable' ? undefined : typed;
   const shares = receiptShares({ lineItems, discount, currency });
   const complete =
@@ -731,12 +785,14 @@ function readLines(
 }
 
 function readSplitDraft(draft: SplitDraft, trip: TripWithParticipants): SplitReading {
-  const reasons: DraftReason[] = [];
+  const reasons: Array<DraftReason> = [];
   const { currency } = draft;
   const lines = readLines(draft, trip, reasons);
   const { base, manualRate, time } = readBase(draft, reasons);
   const contributions = readContributions(draft.contributions, currency);
-  if (contributions === 'unreadable') reasons.push({ field: 'contributions', code: 'unreadable' });
+  if (contributions === 'unreadable') {
+    reasons.push({ field: 'contributions', code: 'unreadable' });
+  }
 
   const candidate =
     lines.complete && manualRate !== 'unreadable' && contributions !== 'unreadable'
@@ -813,9 +869,11 @@ export function pickMainPayer(
 export function chooseSplitMode(
   line: DraftLineItem,
   mode: SplitMode,
-  participants: readonly { id: string }[],
+  participants: ReadonlyArray<{ id: string }>,
 ): DraftLineItem {
-  if (mode === line.split.mode) return line;
+  if (mode === line.split.mode) {
+    return line;
+  }
   return {
     ...line,
     split: splitFromScratch(
@@ -831,15 +889,19 @@ type Plain =
   | number
   | boolean
   | null
-  | readonly Plain[]
+  | ReadonlyArray<Plain>
   | { readonly [key: string]: Plain };
 
-const isList = (value: Plain): value is readonly Plain[] => Array.isArray(value);
+const isList = (value: Plain): value is ReadonlyArray<Plain> => Array.isArray(value);
 
 function sameValue(a: Plain, b: Plain): boolean {
-  if (a === b) return true;
+  if (a === b) {
+    return true;
+  }
   // Two different texts, numbers or flags, or one of them and a list or record.
-  if (!(a instanceof Object) || !(b instanceof Object)) return false;
+  if (!(a instanceof Object) || !(b instanceof Object)) {
+    return false;
+  }
   if (isList(a) || isList(b)) {
     return (
       isList(a) &&
@@ -858,7 +920,9 @@ function sameValue(a: Plain, b: Plain): boolean {
 // A draft's values only: the Line items' keys are never saved, and a line added again gets a
 // new one.
 function values(draft: ExpenseDraft): Plain {
-  if (draft.kind === 'repayment' || !draft.lineItems) return draft;
+  if (draft.kind === 'repayment' || !draft.lineItems) {
+    return draft;
+  }
   return { ...draft, lineItems: draft.lineItems.map(({ key: _key, ...line }) => line) };
 }
 

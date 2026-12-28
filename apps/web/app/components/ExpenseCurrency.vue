@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import {
-  conversionRate,
-  multiply,
-  rational,
-  type Currency,
-  type ManualRate,
-} from '@osi/owe-yeah-domain';
+import { conversionRate, multiply, rational } from '@osi/owe-yeah-domain';
+import type { Currency, ManualRate } from '@osi/owe-yeah-domain';
 import type { DraftManualRate, RepaymentReading } from '~/utils/expense-draft';
 
 // What the Expense and Repayment forms say under their amount about its currency (picked with
@@ -52,7 +47,9 @@ const missing = computed(
 
 const lookup = useRateLookup(() => {
   const { time, manualRate: typed } = reading;
-  if (time === null) return null;
+  if (time === null) {
+    return null;
+  }
   return { currency: currency.value, time, manualRate: typed === 'unreadable' ? undefined : typed };
 });
 
@@ -61,7 +58,9 @@ const notCovered = computed(() => missing.value && lookup.value === 'notCovered'
 
 // Why there is no rate to convert at; nothing while the server is asked.
 const noRate = computed(() => {
-  if (lookup.value === 'checking' || lookup.value === 'found') return null;
+  if (lookup.value === 'checking' || lookup.value === 'found') {
+    return null;
+  }
   return lookup.value === 'unknown' ? t('rate.onSync') : t('rate.noRate');
 });
 
@@ -74,7 +73,9 @@ const shown = computed(
 // total, time or Manual rate can't be read, or there is no rate.
 const found = computed(() => {
   const { time, total, manualRate: typed } = reading;
-  if (!foreign.value || time === null || total === null || typed === 'unreadable') return null;
+  if (!foreign.value || time === null || total === null || typed === 'unreadable') {
+    return null;
+  }
   return conversionRate({ currency: currency.value, time, manualRate: typed, total }, trip.value);
 });
 
@@ -82,10 +83,18 @@ const found = computed(() => {
 // as when it is the amount charged typed in the field.
 const converted = computed(() => {
   const { time, total, manualRate: typed } = reading;
-  if (!foreign.value || time === null || typed === 'unreadable') return null;
-  if (typed?.kind === 'charged') return null;
-  if (total === null) return typed === undefined && missing.value ? noRate.value : null;
-  if (!found.value) return noRate.value;
+  if (!foreign.value || time === null || typed === 'unreadable') {
+    return null;
+  }
+  if (typed?.kind === 'charged') {
+    return null;
+  }
+  if (total === null) {
+    return typed === undefined && missing.value ? noRate.value : null;
+  }
+  if (!found.value) {
+    return noRate.value;
+  }
   return formatMoney(
     multiply(total, found.value.rate),
     trip.value.currency,
@@ -116,7 +125,7 @@ const help = computed(() =>
 );
 
 const kinds = computed(() =>
-  (['charged', 'rate'] as const satisfies readonly ManualRate['kind'][]).map((value) => ({
+  (['charged', 'rate'] as const satisfies ReadonlyArray<ManualRate['kind']>).map((value) => ({
     value,
     label: value === 'rate' ? t('rate.kindRate') : t('rate.kindCharged'),
   })),

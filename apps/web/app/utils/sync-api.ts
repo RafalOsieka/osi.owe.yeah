@@ -8,6 +8,8 @@ import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
 export const syncApi = $fetch.create({
   headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
   onResponse({ response }) {
-    if (response.status === 426) useUpdateNeeded().value = true;
+    if (response.status === 426) {
+      useUpdateNeeded().value = true;
+    }
   },
 });

@@ -1,4 +1,5 @@
-import { minorUnits, roundMoney, type Rational } from '@osi/owe-yeah-domain';
+import { minorUnits, roundMoney } from '@osi/owe-yeah-domain';
+import type { Rational } from '@osi/owe-yeah-domain';
 
 /**
  * How `formatMoney` writes an amount: with its currency (`€3.33`), with its currency and sign

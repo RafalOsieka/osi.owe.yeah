@@ -11,7 +11,7 @@ const {
   label,
   onCanvas = false,
 } = defineProps<{
-  options: readonly { value: T; label: string; icon?: string }[];
+  options: ReadonlyArray<{ value: T; label: string; icon?: string }>;
   /** Names the group for screen readers. */
   label: string;
   onCanvas?: boolean;

@@ -1,4 +1,5 @@
-import { pushEnvelopeSchema, type PushResponse } from '@osi/owe-yeah-domain';
+import { pushEnvelopeSchema } from '@osi/owe-yeah-domain';
+import type { PushResponse } from '@osi/owe-yeah-domain';
 import { defineEventHandler, readValidatedBody, useRuntimeConfig } from 'nuxt/server';
 import { tripSync } from '../../../trip';
 import { LruMap } from '../../../utils/lru-map';

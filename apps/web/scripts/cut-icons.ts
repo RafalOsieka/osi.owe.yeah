@@ -3,7 +3,8 @@
 // `node scripts/cut-icons.ts` whenever app/assets/icons/app-mark.svg changes, and commit the
 // results. The asset list lives in that file's header comment.
 import { readFile, writeFile } from 'node:fs/promises';
-import { chromium, type Page } from '@playwright/test';
+import { chromium } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 const tile = '#10b981';
 
@@ -26,7 +27,7 @@ async function cut(page: Page, svg: string, size: number, fullBleed = false) {
 }
 
 /** Packs PNGs into an .ico, which browsers and Windows read as PNG entries. */
-function ico(images: { size: number; png: Buffer }[]) {
+function ico(images: Array<{ size: number; png: Buffer }>) {
   const header = Buffer.alloc(6 + 16 * images.length);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(images.length, 4);

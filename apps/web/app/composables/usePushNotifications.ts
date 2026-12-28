@@ -17,7 +17,9 @@ export type Subscribed =
   | { status: 'denied' | 'dismissed' | 'failed' };
 
 function currentSupport(installed: boolean): PushSupport {
-  if (isIos(navigator) && !installed) return 'homeScreen';
+  if (isIos(navigator) && !installed) {
+    return 'homeScreen';
+  }
   if (
     !('serviceWorker' in navigator) ||
     !('PushManager' in window) ||
@@ -46,7 +48,9 @@ const sameKey = (a: ArrayBuffer | null, b: Uint8Array) =>
  */
 export async function browserSubscription(): Promise<BrowserSubscription> {
   const registration = await navigator.serviceWorker.getRegistration();
-  if (!registration) throw new Error('The app has no service worker yet');
+  if (!registration) {
+    throw new Error('The app has no service worker yet');
+  }
   const { publicKey } = pushKeyResponseSchema.parse(await syncApi('/api/vapid-key'));
   const applicationServerKey = keyBytes(publicKey);
   let subscription = await registration.pushManager.getSubscription();

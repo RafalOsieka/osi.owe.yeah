@@ -7,7 +7,8 @@ const at = '2026-11-06T20:42:00Z';
 // `deviceLocale`, and here the UTC zone.
 function onDevice(deviceLocale: string): void {
   const Real = Intl.DateTimeFormat;
-  vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
+  // A named function, not an arrow: the app calls it with `new`.
+  vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function DateTimeFormat(
     locale?: Intl.LocalesArgument,
     options?: Intl.DateTimeFormatOptions,
   ) {

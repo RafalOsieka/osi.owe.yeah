@@ -7,7 +7,10 @@ import type { RouteLocationRaw } from 'vue-router';
 export function useBack(): (parent: RouteLocationRaw) => Promise<void> {
   const router = useRouter();
   return async (parent) => {
-    if (router.options.history.state.back) router.back();
-    else await router.replace(parent);
+    if (router.options.history.state.back) {
+      router.back();
+    } else {
+      await router.replace(parent);
+    }
   };
 }

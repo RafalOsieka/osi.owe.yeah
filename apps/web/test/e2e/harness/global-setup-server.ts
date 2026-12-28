@@ -11,7 +11,9 @@ declare module 'vitest' {
 
 // Without Docker the suites skip locally (and fail in CI), see `describeWithDocker`.
 export async function setup(project: TestProject): Promise<void> {
-  if (!isDockerAvailable()) return;
+  if (!isDockerAvailable()) {
+    return;
+  }
 
   await startPostgres();
   const databaseUrl = await provisionEmptyDatabase();
@@ -20,5 +22,7 @@ export async function setup(project: TestProject): Promise<void> {
 }
 
 export function teardown(): void {
-  if (isDockerAvailable()) stopPostgres();
+  if (isDockerAvailable()) {
+    stopPostgres();
+  }
 }

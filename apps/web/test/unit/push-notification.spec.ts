@@ -4,8 +4,8 @@ import {
   notificationFor,
   notificationLocale,
   pushMessage,
-  type NotificationLocale,
 } from '../../app/service-worker/notification';
+import type { NotificationLocale } from '../../app/service-worker/notification';
 
 const message: ActivityMessage = {
   kind: 'activity',

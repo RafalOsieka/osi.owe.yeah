@@ -24,8 +24,11 @@ async function turnOn(): Promise<void> {
   stillBlocked.value = false;
   const result = await subscribe();
   asking.value = false;
-  if (result.status === 'subscribed') emit('subscribed', result.subscription);
-  else failed.value = result.status === 'failed';
+  if (result.status === 'subscribed') {
+    emit('subscribed', result.subscription);
+  } else {
+    failed.value = result.status === 'failed';
+  }
   stillBlocked.value = blocked && result.status === 'denied';
 }
 </script>

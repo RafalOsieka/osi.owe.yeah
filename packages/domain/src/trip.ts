@@ -37,7 +37,7 @@ export const TRIP_CURRENCIES = [
   'TRY',
   'USD',
   'ZAR',
-] as const satisfies readonly Currency[];
+] as const satisfies ReadonlyArray<Currency>;
 
 export type TripCurrency = (typeof TRIP_CURRENCIES)[number];
 

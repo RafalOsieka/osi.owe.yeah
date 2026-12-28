@@ -6,7 +6,7 @@ const UNITS = [
   ['day', 24 * 3600],
   ['hour', 3600],
   ['minute', 60],
-] as const satisfies readonly (readonly [Intl.RelativeTimeFormatUnit, number])[];
+] as const satisfies ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]>;
 
 /**
  * How long before `now` an ISO instant was, in the largest whole unit, spelled out (e.g. "2
@@ -17,7 +17,9 @@ export function formatTimeAgo(at: string, now: Date, locale: string, justNow?: s
   const seconds = (new Date(at).getTime() - now.getTime()) / 1000;
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'long' });
   const unit = UNITS.find(([, length]) => Math.abs(seconds) >= length);
-  if (unit) return format.format(Math.round(seconds / unit[1]), unit[0]);
+  if (unit) {
+    return format.format(Math.round(seconds / unit[1]), unit[0]);
+  }
   return justNow ?? format.format(0, 'second');
 }
 

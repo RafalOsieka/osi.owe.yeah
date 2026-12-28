@@ -23,7 +23,9 @@ const full = computed(() => trip.value.participants.length >= PARTICIPANT_LIMIT)
 /** The line under a Participant without an Account, for Admins: their Invitation. */
 function invitationLine(participantId: string): string | null {
   const invitation = invitationOf(participantId);
-  if (!invitation) return null;
+  if (!invitation) {
+    return null;
+  }
   return invitation.email
     ? t('people.invitedWithEmail', { email: invitation.email })
     : t('people.invitedReadOnly');

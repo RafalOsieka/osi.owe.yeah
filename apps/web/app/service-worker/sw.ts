@@ -6,13 +6,8 @@ import {
   precacheAndRoute,
 } from '@vite-pwa/workbox-swkit/precaching';
 import { NavigationRoute, registerRoute } from '@vite-pwa/workbox-swkit/routing';
-import {
-  activityTag,
-  notificationFor,
-  notificationLocale,
-  pushMessage,
-  type NotificationData,
-} from './notification';
+import { activityTag, notificationFor, notificationLocale, pushMessage } from './notification';
+import type { NotificationData } from './notification';
 
 // The app's service worker (`pwa` in `nuxt.config.ts`): precaches the app shell, serves `/`
 // for every page while offline and never caches the API (ADR 0002), as `generateSW` did; and
@@ -21,7 +16,15 @@ declare const self: ServiceWorkerGlobalScope;
 
 // A new version waits until the "New version" toast asks it to take over.
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
+  const message: unknown = event.data;
+  const asked =
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    message.type === 'SKIP_WAITING';
+  if (asked) {
+    void self.skipWaiting();
+  }
 });
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -44,7 +47,6 @@ self.addEventListener('push', (event) => {
       const [shown] = message
         ? await self.registration.getNotifications({ tag: activityTag(message.tripId) })
         : [];
-      // SAFETY: every notification this worker shows carries NotificationData.
       const count = (shown?.data as NotificationData | undefined)?.count ?? 0;
       const locale = notificationLocale(self.navigator.languages);
       const { title, options } = notificationFor(message, count, locale);
@@ -58,7 +60,6 @@ self.addEventListener('push', (event) => {
 // app's window if one is open (`notifications.client.ts` navigates it), else in a new one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  // SAFETY: every notification this worker shows carries NotificationData.
   const { url } = event.notification.data as NotificationData;
   event.waitUntil(
     (async () => {

@@ -24,14 +24,20 @@ const opened = shallowRef<Card | null>(null);
 const open = computed({
   get: () => opened.value !== null,
   set: (value) => {
-    if (!value) opened.value = null;
+    if (!value) {
+      opened.value = null;
+    }
   },
 });
 useCloseOnBack(open);
 // An Invitation that left My Trips meanwhile, e.g. dead once answering it failed, closes.
 watch(cards, (now) => {
-  if (opened.value && !now.some(({ invitation }) => invitation.id === opened.value?.invitation.id))
+  if (
+    opened.value &&
+    !now.some(({ invitation }) => invitation.id === opened.value?.invitation.id)
+  ) {
     opened.value = null;
+  }
 });
 
 const busy = ref<'join' | 'decline' | null>(null);

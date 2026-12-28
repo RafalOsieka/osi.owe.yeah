@@ -29,16 +29,16 @@ import {
   SYNC_SCHEMA_VERSION,
   myTripsResponseSchema,
   pushResponseSchema,
-  type Expense,
-  type ExpenseTime,
-  type Participant,
-  type SyncChange,
 } from '@osi/owe-yeah-domain';
-import { chromium, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import type { Expense, ExpenseTime, Participant, SyncChange } from '@osi/owe-yeah-domain';
+import { chromium } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
 
 const [out, base = 'http://localhost:3000'] = process.argv.slice(2);
-if (!out) throw new Error('Usage: capture <outDir> [baseUrl]');
+if (!out) {
+  throw new Error('Usage: capture <outDir> [baseUrl]');
+}
 mkdirSync(out, { recursive: true });
 
 /**
@@ -417,7 +417,7 @@ type NewExpense = DistributiveOmit<Expense, 'id' | 'currency'>;
 type Seed<Name extends string> = {
   people: Record<Name, Participant>;
   at: (day: number, hour: number) => ExpenseTime;
-  even: (who?: readonly Name[]) => Split;
+  even: (who?: ReadonlyArray<Name>) => Split;
   units: (parts: Partial<Record<Name, number>>) => Split;
   amounts: (parts: Partial<Record<Name, number>>) => Split;
 };
@@ -438,6 +438,14 @@ type Remote<Name extends string> = {
   remove: (title: string) => Promise<void>;
 };
 
+const created = (expense: NewExpense): Expense => ({ id: uuidv7(), currency: 'EUR', ...expense });
+
+const expenseChange = (
+  expense: Expense,
+  baseVersion: number | null,
+  deleted = false,
+): SyncChange => ({ id: uuidv7(), kind: 'expense', baseVersion, expense, deleted });
+
 /**
  * Creates a Trip in EUR as another device of the Account signed in on `request` would, by its
  * first push: `names` are its Participants, the first the Account's, and `build` its Expenses.
@@ -445,13 +453,14 @@ type Remote<Name extends string> = {
 async function seed<const Name extends string>(
   request: APIRequestContext,
   tripName: string,
-  names: readonly [Name, ...Name[]],
-  build: (seed: Seed<Name>) => NewExpense[] = () => [],
+  names: readonly [Name, ...Array<Name>],
+  build: (seed: Seed<Name>) => Array<NewExpense> = () => [],
 ): Promise<Remote<Name>> {
   const id = uuidv7();
-  // SAFETY: the loop right below gives every name its Participant before `people` is read.
   const people = {} as Record<Name, Participant>;
-  for (const name of names) people[name] = { id: uuidv7(), name };
+  for (const name of names) {
+    people[name] = { id: uuidv7(), name };
+  }
   // The named Participants' parts, in the Trip's order.
   const given = (parts: Partial<Record<Name, number>>) =>
     names.flatMap((name) => {
@@ -478,26 +487,25 @@ async function seed<const Name extends string>(
 
   // Each Expense by its seeded title, as the server has it now.
   const stored = new Map<string, { expense: Expense; version: number }>();
-  const expenseChange = (
-    expense: Expense,
-    baseVersion: number | null,
-    deleted = false,
-  ): SyncChange => ({ id: uuidv7(), kind: 'expense', baseVersion, expense, deleted });
 
   /** Pushes `changes`, all of which must be accepted, and keeps the Expenses' versions. */
-  async function send(changes: SyncChange[]): Promise<void> {
+  async function send(changes: Array<SyncChange>): Promise<void> {
     const response = await request.post(`${base}/api/trips/${id}/push`, {
       headers: { [SYNC_SCHEMA_HEADER]: String(SYNC_SCHEMA_VERSION) },
       data: { changes },
     });
-    if (!response.ok()) throw new Error(`push ${response.status()}: ${await response.text()}`);
+    if (!response.ok()) {
+      throw new Error(`push ${response.status()}: ${await response.text()}`);
+    }
     const { results } = pushResponseSchema.parse(await response.json());
     for (const [index, result] of results.entries()) {
-      const change = changes[index]!;
+      const change = changes[index];
       if (result.status !== 'accepted') {
         throw new Error(`${change.kind} change ${result.status}: ${JSON.stringify(result)}`);
       }
-      if (change.kind !== 'expense' || result.version === null) continue;
+      if (change.kind !== 'expense' || result.version === null) {
+        continue;
+      }
       const key =
         [...stored].find(([, { expense }]) => expense.id === change.expense.id)?.[0] ??
         change.expense.title;
@@ -505,10 +513,11 @@ async function seed<const Name extends string>(
     }
   }
 
-  const created = (expense: NewExpense): Expense => ({ id: uuidv7(), currency: 'EUR', ...expense });
   const found = (title: string) => {
     const known = stored.get(title);
-    if (!known) throw new Error(`No Expense "${title}" in ${tripName}`);
+    if (!known) {
+      throw new Error(`No Expense "${title}" in ${tripName}`);
+    }
     return known;
   };
 
@@ -566,7 +575,7 @@ async function seedTrips(request: APIRequestContext) {
         title: 'Apartment in Split',
         time: at(3, 16),
         mainPayerId: people.Marta.id,
-        lineItems: plain(48000, even()),
+        lineItems: plain(48_000, even()),
       },
       {
         title: 'Parking in Split',
@@ -631,7 +640,7 @@ async function seedTrips(request: APIRequestContext) {
         title: 'Dinner at Konoba Fetivi',
         time: at(4, 21),
         mainPayerId: people.Ania.id,
-        lineItems: plain(15680, even()),
+        lineItems: plain(15_680, even()),
         contributions: [{ participantId: people.Tomek.id, amount: 4000 }],
       },
       {
@@ -666,7 +675,7 @@ async function seedTrips(request: APIRequestContext) {
   // free after all, so Recently deleted has an Expense in it.
   await croatia.edit('Dinner at Konoba Fetivi', (dinner) =>
     'lineItems' in dinner
-      ? { ...dinner, lineItems: plain(16240, dinner.lineItems[0].split) }
+      ? { ...dinner, lineItems: plain(16_240, dinner.lineItems[0].split) }
       : dinner,
   );
   await croatia.remove('Parking in Split');
@@ -677,7 +686,7 @@ async function seedTrips(request: APIRequestContext) {
       title: 'Mountain hut',
       time: at(1, 18),
       mainPayerId: people.Ania.id,
-      lineItems: plain(12000, even()),
+      lineItems: plain(12_000, even()),
     },
     {
       title: 'Repayment',
@@ -721,7 +730,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
    */
   async function phone(
     kind: 'fresh' | 'blocked' | 'iphone' | 'signedOut' = 'fresh',
-    trips: readonly string[] = [],
+    trips: ReadonlyArray<string> = [],
   ) {
     const context = await browser.newContext({
       viewport: PHONE,
@@ -759,7 +768,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
         });
       });
     }
-    const myTrips = (ids: readonly string[]) => {
+    const myTrips = (ids: ReadonlyArray<string>) => {
       listed = new Set(ids);
     };
     const page = await context.newPage();
@@ -790,8 +799,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     };
     const capture = async (id: ScreenId, fullPage = false) => {
       shot.add(id);
-      const themes: readonly string[] = SHOTS[SCREENS[id][2]];
-      if (!themes.includes(scheme)) return;
+      const themes: ReadonlyArray<string> = SHOTS[SCREENS[id][2]];
+      if (!themes.includes(scheme)) {
+        return;
+      }
       await page.evaluate(() => document.fonts.ready);
       // Lets sheets and popovers finish sliding in.
       await page.waitForTimeout(700);
@@ -802,7 +813,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
         await page.waitForTimeout(300);
       }
       await page.screenshot({ path: `${out}/${scheme}-${id}.png` });
-      if (fullPage) await page.setViewportSize(PHONE);
+      if (fullPage) {
+        await page.setViewportSize(PHONE);
+      }
     };
     const api = `${base}/api/**`;
     // The server unreachable, as offline: the app keeps its changes and syncs them later.
@@ -892,7 +905,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await page.getByLabel('Trip name').fill('Lake Bled 2026');
   await page.getByLabel('Your name').fill('Ania');
   for (const [index, other] of ['Kasia', 'Tomek', 'Marta'].entries()) {
-    if (index > 0) await button('Add another Participant').click();
+    if (index > 0) {
+      await button('Add another Participant').click();
+    }
     await page.getByLabel(`Participant ${index + 2}`).fill(other);
   }
   await snap('a03-new-trip-filled', true);
@@ -994,7 +1009,9 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   const charged = page.getByRole('textbox', { name: 'Amount charged in EUR' });
   const typeManual = button('Type a Manual rate');
   await charged.or(typeManual).first().waitFor();
-  if (await typeManual.isVisible()) await typeManual.click();
+  if (await typeManual.isVisible()) {
+    await typeManual.click();
+  }
   await charged.fill('80.50');
   await text('Rate: 1 EUR ≈').waitFor();
   await snap('c06-new-expense-foreign-currency', true);
@@ -1198,7 +1215,7 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
     title: 'Sailboat rental',
     time: { instant: '2026-08-08T08:00:00.000Z', zone: 'Europe/Warsaw' },
     mainPayerId: mazury.people.Ola.id,
-    lineItems: plain(36000, {
+    lineItems: plain(36_000, {
       mode: 'even',
       participantIds: [mazury.people.Ola.id, mazury.people.Bartek.id],
     }),
@@ -1210,9 +1227,10 @@ async function capture(scheme: 'light' | 'dark'): Promise<void> {
   await snap('a17-trip-notice', true);
   await context.close();
 
-  // SAFETY: `SCREENS` has exactly these keys.
-  const missed = (Object.keys(SCREENS) as ScreenId[]).filter((id) => !shot.has(id));
-  if (missed.length > 0) throw new Error(`${scheme}: not captured: ${missed.join(', ')}`);
+  const missed = (Object.keys(SCREENS) as Array<ScreenId>).filter((id) => !shot.has(id));
+  if (missed.length > 0) {
+    throw new Error(`${scheme}: not captured: ${missed.join(', ')}`);
+  }
 }
 
 await capture('light');

@@ -3,6 +3,7 @@ import type {
   ExpenseChange,
   Participant,
   ParticipantChange,
+  SplitExpense,
   StoredExpense,
   SyncChange,
   TripChange,
@@ -22,7 +23,7 @@ export function participant(name: string): Participant {
 /** A Trip in EUR, not yet on the server. */
 export function newTrip(
   name = 'Croatia 2026',
-  participants: Participant[] = [],
+  participants: Array<Participant> = [],
 ): TripWithParticipants {
   return { id: uuidv7(), name, currency: 'EUR', participants };
 }
@@ -52,16 +53,20 @@ export function deletion(expense: Expense, baseVersion: number): ExpenseChange {
 
 /** `expense` as the pull returns it at `version`, made by the Participant `by` at whatever time. */
 export function stored(expense: Expense, version: number, by: string): StoredExpense {
-  return { ...expense, version, deleted: false, edited: { by, at: expect.any(String) } };
+  // The matcher is untyped; it stands in for the time string.
+  const at = expect.any(String) as string;
+  return { ...expense, version, deleted: false, edited: { by, at } };
 }
 
 /**
  * The Trip's creation, as a device's outbox holds it: the Trip change naming its first
  * Participant as its creator, and the others added after it.
  */
-export function creation({ participants, ...trip }: TripWithParticipants): SyncChange[] {
+export function creation({ participants, ...trip }: TripWithParticipants): Array<SyncChange> {
   const [creator, ...others] = participants;
-  if (!creator) throw new Error('A Trip is created by its first Participant');
+  if (!creator) {
+    throw new Error('A Trip is created by its first Participant');
+  }
   return [tripChange(trip, creator), ...others.map((added) => participantChange(added))];
 }
 
@@ -71,9 +76,9 @@ export function creation({ participants, ...trip }: TripWithParticipants): SyncC
  */
 export function plainExpense(
   payer: Participant,
-  ticked: Participant[] = [payer],
+  ticked: Array<Participant> = [payer],
   { title = 'Lidl Rovinj', unitPrice = 2450 }: { title?: string; unitPrice?: number } = {},
-): Expense {
+): SplitExpense {
   return {
     id: uuidv7(),
     title,

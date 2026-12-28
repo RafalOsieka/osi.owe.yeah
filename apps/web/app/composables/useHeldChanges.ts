@@ -21,7 +21,7 @@ export function useHeldChanges({
   failed,
 }: {
   open: Ref<boolean>;
-  trips: () => readonly LocalTrip[];
+  trips: () => ReadonlyArray<LocalTrip>;
   letGo: (discardHeld: boolean) => Promise<'held' | 'done'>;
   failed: string;
 }) {
@@ -32,7 +32,7 @@ export function useHeldChanges({
 
   const held = computed(() =>
     trips().flatMap((trip) =>
-      [...trip.expenses, ...trip.deletedExpenses].flatMap((expense): HeldChange[] => {
+      [...trip.expenses, ...trip.deletedExpenses].flatMap((expense): Array<HeldChange> => {
         const status = expense.unsynced?.status;
         return status === 'conflict' || status === 'rejected' ? [{ trip, expense, status }] : [];
       }),
@@ -40,10 +40,14 @@ export function useHeldChanges({
   );
 
   async function confirm(discardHeld = false): Promise<void> {
-    if (phase.value === 'sending') return;
+    if (phase.value === 'sending') {
+      return;
+    }
     phase.value = 'sending';
     try {
-      if ((await letGo(discardHeld)) === 'held') phase.value = 'held';
+      if ((await letGo(discardHeld)) === 'held') {
+        phase.value = 'held';
+      }
     } catch {
       phase.value = 'confirm';
       toast.add({ title: t(failed), color: 'error' });
@@ -54,7 +58,9 @@ export function useHeldChanges({
   function resolve(): void {
     const [first] = held.value;
     open.value = false;
-    if (!first) return;
+    if (!first) {
+      return;
+    }
     const base = `/trips/${first.trip.id}`;
     const live = first.trip.expenses.some(({ id }) => id === first.expense.id);
     void navigateTo(live ? `${base}/expenses/${first.expense.id}` : `${base}/deleted`);

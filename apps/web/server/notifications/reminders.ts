@@ -1,18 +1,17 @@
-import {
-  balances,
-  roundMoney,
-  suggestedRepayments,
-  type ReminderMessage,
-  type ReminderPair,
-  type ReminderRefusal,
-  type ReminderStatus,
+import { balances, roundMoney, suggestedRepayments } from '@osi/owe-yeah-domain';
+import type {
+  ReminderMessage,
+  ReminderPair,
+  ReminderRefusal,
+  ReminderStatus,
 } from '@osi/owe-yeah-domain';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { reminders } from '../db/schema';
 import type { Rates } from '../trip/rates';
 import type { TripStore, WholeTrip } from '../trip/store';
-import { deliver, type VapidDetails } from './delivery';
+import { deliver } from './delivery';
+import type { VapidDetails } from './delivery';
 import type { Subscriptions } from './subscriptions';
 
 // A pair is reminded at most once per calendar day, in UTC: the Trip has no time zone of its own.
@@ -59,10 +58,14 @@ export function createReminders(
       const suggestion = trip && (await currentSuggestion(trip, { from, to }));
       // Always found with a suggestion: its creditor has a balance in the Trip.
       const creditor = trip?.participants.find(({ id }) => id === from);
-      if (!trip || !suggestion || !creditor) return { refused: 'notSuggested' };
+      if (!trip || !suggestion || !creditor) {
+        return { refused: 'notSuggested' };
+      }
 
       const devices = vapid ? await subscriptions.ofParticipant(trip.id, to) : [];
-      if (!vapid || devices.length === 0) return { refused: 'unreachable' };
+      if (!vapid || devices.length === 0) {
+        return { refused: 'unreachable' };
+      }
 
       // One statement, so two Reminders sent at once can't both get through.
       const [sent] = await db
@@ -74,7 +77,9 @@ export function createReminders(
           setWhere: sql`${reminders.sentAt} < ${startOfToday}`,
         })
         .returning({ sentAt: reminders.sentAt });
-      if (!sent) return { refused: 'remindedToday' };
+      if (!sent) {
+        return { refused: 'remindedToday' };
+      }
 
       const message: ReminderMessage = {
         kind: 'reminder',

@@ -1,11 +1,12 @@
-import { createServer, type AddressInfo } from 'node:net';
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
   providersResponseSchema,
-  type Provider,
 } from '@osi/owe-yeah-domain';
+import type { Provider } from '@osi/owe-yeah-domain';
 import { createTest, fetch, startServer } from '@nuxt/test-utils/e2e';
 import { afterAll, beforeAll, expect, inject, it, onTestFinished } from 'vitest';
 import { DEFAULT_PERSON, STAND_IN_CLIENT, startOidcProvider } from '../harness/oidc-provider';
@@ -19,10 +20,13 @@ const provider = await startOidcProvider();
 /** A free port on 127.0.0.1, so the server's public origin is known before it starts. */
 async function freePort(): Promise<number> {
   const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  // SAFETY: a server listening on a TCP port has an `AddressInfo` address.
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
+  await new Promise((resolve) => {
+    server.close(resolve);
+  });
   return port;
 }
 
@@ -77,15 +81,27 @@ async function signIn(
 async function sessionCookie(): Promise<string> {
   const { back } = await signIn();
   const session = setCookieOf(back, SESSION_COOKIE);
-  if (!session) throw new Error('No session cookie');
+  if (!session) {
+    throw new Error('No session cookie');
+  }
   return sentBack(session);
 }
 
 function me(cookie?: string): Promise<Response> {
   const headers = new Headers(appHeaders);
-  if (cookie) headers.set('cookie', cookie);
+  if (cookie) {
+    headers.set('cookie', cookie);
+  }
   return fetch('/api/me', { headers });
 }
+
+// Starting again uses up what is left, until the limiter stops it.
+const startAgain = () => fetch('/auth/google?returnTo=/trips/abc', { redirect: 'manual' });
+
+const offered = async () =>
+  providersResponseSchema.parse(
+    await (await fetch('/api/providers', { headers: appHeaders })).json(),
+  );
 
 describeApi('Signing in', () => {
   const server = createTest({
@@ -150,7 +166,7 @@ describeApi('Signing in', () => {
     });
   });
 
-  it.each(['https://evil.example/', '//evil.example/trips', '/\\evil.example', 'trips'])(
+  it.each(['https://evil.example/', '//evil.example/trips', String.raw`/\evil.example`, 'trips'])(
     'returns to the app, never to %s',
     async (returnTo) => {
       const { back } = await signIn(`?returnTo=${encodeURIComponent(returnTo)}`);
@@ -262,10 +278,6 @@ describeApi('Signing in', () => {
   });
 
   it('offers each provider it is configured with, and no other', async () => {
-    const offered = async () =>
-      providersResponseSchema.parse(
-        await (await fetch('/api/providers', { headers: appHeaders })).json(),
-      );
     expect(await offered()).toEqual({ providers: ['google', 'microsoft'] });
 
     onTestFinished(() => startServer());
@@ -289,8 +301,6 @@ describeApi('Signing in', () => {
       redirect: 'manual',
     });
     const callback = new URL(authorize.headers.get('location') ?? '');
-    // Starting again uses up what is left, until the limiter stops it.
-    const startAgain = () => fetch('/auth/google?returnTo=/trips/abc', { redirect: 'manual' });
     let stopped = await startAgain();
     for (
       let tries = 1;

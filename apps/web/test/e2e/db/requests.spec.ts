@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { beforeEach, expect, it } from 'vitest';
 import { DAY_MS } from '../../../server/accounts/accounts';
-import { createDatabaseClient, type Database } from '../../../server/db/client';
+import { createDatabaseClient } from '../../../server/db/client';
+import type { Database } from '../../../server/db/client';
 import {
   accounts,
   allowlist,
@@ -23,6 +24,19 @@ const describeDb = describeWithDocker();
 
 // When each Account joined its Trips, in order: the earliest first.
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 1, 12, minute));
+
+const person = (
+  tripId: string,
+  name: string,
+  account?: { id: string; role: 'owner' | 'admin' | null; joined: number },
+) => ({
+  id: uuidv7(),
+  tripId,
+  name,
+  accountId: account?.id ?? null,
+  role: account?.role ?? null,
+  joinedAt: account ? at(account.joined) : null,
+});
 
 /**
  * Ola, Kasia and Piotr, with Ola in four Trips: Lisbon, which she owns, with Piotr (joined
@@ -48,18 +62,6 @@ async function seed(db: Database) {
     .insert(trips)
     .values(['Lisbon', 'Kraków', 'Solo', 'Gdańsk'].map((name) => ({ name, currency: 'EUR' })))
     .returning({ id: trips.id });
-  const person = (
-    tripId: string,
-    name: string,
-    account?: { id: string; role: 'owner' | 'admin' | null; joined: number },
-  ) => ({
-    id: uuidv7(),
-    tripId,
-    name,
-    accountId: account?.id ?? null,
-    role: account?.role ?? null,
-    joinedAt: account ? at(account.joined) : null,
-  });
   const people = {
     olaInLisbon: person(lisbon!.id, 'Ola', { id: ola!.id, role: 'owner', joined: 0 }),
     piotrInLisbon: person(lisbon!.id, 'Piotr', { id: piotr!.id, role: null, joined: 1 }),

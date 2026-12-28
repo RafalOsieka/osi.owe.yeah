@@ -1,4 +1,5 @@
-import { invitationEmailRequestSchema, type TripInvitation } from '@osi/owe-yeah-domain';
+import { invitationEmailRequestSchema } from '@osi/owe-yeah-domain';
+import type { TripInvitation } from '@osi/owe-yeah-domain';
 import { defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server';
 import { invitations } from '../../../../trip';
 import { managed } from '../../../../utils/invitation-access';

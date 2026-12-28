@@ -5,7 +5,9 @@ describe('LruMap', () => {
   it('stays within its limit under many distinct keys, keeping the newest', () => {
     const retryAt = new LruMap<string, number>(100);
 
-    for (let day = 0; day < 1000; day++) retryAt.set(`day ${day} HUF EUR`, day);
+    for (let day = 0; day < 1000; day++) {
+      retryAt.set(`day ${day} HUF EUR`, day);
+    }
 
     expect(retryAt.size).toBe(100);
     expect(retryAt.get('day 899 HUF EUR')).toBeUndefined();

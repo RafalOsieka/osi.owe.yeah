@@ -7,8 +7,12 @@ export default defineNuxtPlugin(() => {
   const device = useDevice();
 
   async function persist(): Promise<void> {
-    if (!navigator.storage?.persist || (await navigator.storage.persisted())) return;
-    if ((await device.readAll()).length > 0) await navigator.storage.persist();
+    if (!navigator.storage?.persist || (await navigator.storage.persisted())) {
+      return;
+    }
+    if ((await device.readAll()).length > 0) {
+      await navigator.storage.persist();
+    }
   }
 
   // Best effort: storage that isn't persisted still works, the browser may only clear it.

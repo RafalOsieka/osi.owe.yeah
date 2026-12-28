@@ -6,23 +6,26 @@ import {
   restoredBy,
   syncChangeSchema,
   tripCurrencyLocked,
-  type ChangeResult,
-  type ExpenseChange,
-  type ParticipantChange,
-  type PullResponse,
-  type PushEnvelope,
-  type PushResponse,
-  type ServerTrip,
-  type SyncChange,
-  type TripChange,
-  type TripPeople,
+} from '@osi/owe-yeah-domain';
+import type {
+  ChangeResult,
+  ExpenseChange,
+  ParticipantChange,
+  PullResponse,
+  PushEnvelope,
+  PushResponse,
+  ServerTrip,
+  SyncChange,
+  TripChange,
+  TripPeople,
 } from '@osi/owe-yeah-domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../db/client';
 import { changes, expenses, invitations, participants, revisions, trips } from '../db/schema';
 import type { Rates } from './rates';
 import { isAdminIn } from './people-changes';
-import { createTripStore, lockTrip, tripAccounts, tripPeople, type WholeTrip } from './store';
+import { createTripStore, lockTrip, tripAccounts, tripPeople } from './store';
+import type { WholeTrip } from './store';
 
 /**
  * An Expense change the sync push has just applied (not a retry), with the version it made and
@@ -33,7 +36,7 @@ export type AppliedExpenseChange = { change: ExpenseChange; version: number; by:
 /** Who hears about the Expense changes a push has just applied: the Web Push adapter in production. */
 export type Notifier = {
   /** Called once a push has answered, fire-and-forget; never with no changes. */
-  notifyAffected(tripId: string, applied: readonly AppliedExpenseChange[]): Promise<void>;
+  notifyAffected(tripId: string, applied: ReadonlyArray<AppliedExpenseChange>): Promise<void>;
 };
 
 /**
@@ -54,7 +57,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       .select({ version: changes.version, restored: changes.restored })
       .from(changes)
       .where(and(eq(changes.id, change.id), eq(changes.tripId, tripId)));
-    if (!applied) return null;
+    if (!applied) {
+      return null;
+    }
     return accepted(change.id, applied.version, applied.restored ?? []);
   }
 
@@ -69,7 +74,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     acting: string,
   ): Promise<{ result: ChangeResult; fresh: boolean }> {
     const before = await appliedBefore(change, tripId);
-    if (before) return { result: before, fresh: false };
+    if (before) {
+      return { result: before, fresh: false };
+    }
 
     switch (change.kind) {
       case 'trip':
@@ -78,7 +85,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         return { result: await applyParticipantChange(change, tripId, acting), fresh: true };
       case 'expense': {
         const applied = await applyExpenseChange(change, tripId, acting);
-        if (applied) return { result: applied, fresh: true };
+        if (applied) {
+          return { result: applied, fresh: true };
+        }
         // Not applied, unless a retry of the same change racing this one applied it.
         const result = (await appliedBefore(change, tripId)) ?? (await refusal(change, tripId));
         return { result, fresh: false };
@@ -101,8 +110,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
     const changeId = change.id;
     return db.transaction(async (tx): Promise<ChangeResult> => {
       const trip = await lockAndReadTrip(tx, tripId);
-      if (!isAdminIn(trip.participants, acting))
+      if (!isAdminIn(trip.participants, acting)) {
         return { changeId, status: 'rejected', problems: ['notAdmin'] };
+      }
       const { name, currency } = change.trip;
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       if (currency !== trip.currency && tripCurrencyLocked(live)) {
@@ -144,7 +154,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       }
       const live = trip.expenses.filter(({ deleted }) => !deleted);
       const referenced = removed && expensesReferencing(live, participant.id) > 0;
-      if (referenced) return { changeId, status: 'rejected', problems: ['participantReferenced'] };
+      if (referenced) {
+        return { changeId, status: 'rejected', problems: ['participantReferenced'] };
+      }
       const people = tripPeople(trip.participants);
       const alreadyIn = people.participants.some(({ id }) => id === participant.id);
       if (!removed && !alreadyIn && tooMany(people, 1)) {
@@ -161,7 +173,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
           setWhere: eq(participants.tripId, tripId),
         })
         .returning({ id: participants.id });
-      if (!upserted) return { changeId, status: 'rejected', problems: ['participantIdTaken'] };
+      if (!upserted) {
+        return { changeId, status: 'rejected', problems: ['participantIdTaken'] };
+      }
       if (removed) {
         await tx.delete(invitations).where(eq(invitations.participantId, participant.id));
       }
@@ -196,7 +210,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       const trip = await lockAndReadTrip(tx, tripId);
       const people = tripPeople(trip.participants);
       const problems = expenseChangeProblems(change, people);
-      if (problems.length > 0) return { changeId, status: 'rejected', problems };
+      if (problems.length > 0) {
+        return { changeId, status: 'rejected', problems };
+      }
       // A creation of an Expense the Trip has already is left to end as a Conflict.
       const creating = change.baseVersion === null && !trip.expenses.some((e) => e.id === id);
       if (creating && trip.expenses.length >= EXPENSE_LIMIT) {
@@ -225,7 +241,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
                 ),
               )
               .returning({ version: expenses.version });
-      if (!stored) return null;
+      if (!stored) {
+        return null;
+      }
       await tx.insert(revisions).values({
         expenseId: id,
         version: stored.version,
@@ -296,8 +314,8 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
       acting: string,
       { changes: pushed }: PushEnvelope,
     ): Promise<PushResponse> {
-      const results: ChangeResult[] = [];
-      const applied: AppliedExpenseChange[] = [];
+      const results: Array<ChangeResult> = [];
+      const applied: Array<AppliedExpenseChange> = [];
       for (const unread of pushed) {
         const change = syncChangeSchema.safeParse(unread).data;
         if (!change) {
@@ -311,7 +329,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         }
       }
       // Fire-and-forget: the device doesn't wait for anyone to be notified.
-      if (applied.length > 0) void notifier.notifyAffected(tripId, applied);
+      if (applied.length > 0) {
+        void notifier.notifyAffected(tripId, applied);
+      }
       return { results };
     },
 
@@ -332,7 +352,9 @@ export function createTripSync(db: Database, rates: Rates, notifier: Notifier) {
         accessMode: 'read only',
       });
       // As in `lockAndReadTrip`: only a pull racing the operator's deletion of the Trip fails here.
-      if (!trip) throw new Error(`Trip ${tripId} is gone`);
+      if (!trip) {
+        throw new Error(`Trip ${tripId} is gone`);
+      }
       return {
         trip: since === trip.version ? null : serverTripOf(trip),
         rates: await rates.forTrip(trip),
@@ -350,7 +372,9 @@ async function lockAndReadTrip(tx: Transaction, tripId: string): Promise<WholeTr
   const trip = await createTripStore(tx).readTrip(tripId);
   // The guard found the Trip before. Only the operator deletes a Trip (the erasure steps in
   // deploy/osieka-dev), so a push that races that fails here.
-  if (!trip) throw new Error(`Trip ${tripId} is gone`);
+  if (!trip) {
+    throw new Error(`Trip ${tripId} is gone`);
+  }
   return trip;
 }
 
@@ -360,7 +384,7 @@ function tooMany({ participants }: TripPeople, adding: number): boolean {
 }
 
 /** An accepted change's result, naming the Participants it brought back only if there are any. */
-function accepted(changeId: string, version: number | null, restored: string[]): ChangeResult {
+function accepted(changeId: string, version: number | null, restored: Array<string>): ChangeResult {
   const result = { changeId, status: 'accepted', version } as const;
   return restored.length > 0 ? { ...result, restored } : result;
 }
@@ -386,7 +410,7 @@ async function recordChange(
     subjectId: string;
     version: number | null;
     acting: string;
-    restored?: string[];
+    restored?: Array<string>;
   },
 ): Promise<void> {
   await tx

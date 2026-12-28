@@ -1,9 +1,12 @@
 import { z } from 'zod';
-import { expenseIdSchema, expenseTitleSchema, type Expense } from './expense.ts';
+import { expenseIdSchema, expenseTitleSchema } from './expense.ts';
+import type { Expense } from './expense.ts';
 import { participantIdSchema, participantNameSchema } from './participant.ts';
-import { subtract, type Rational } from './rational.ts';
+import { subtract } from './rational.ts';
+import type { Rational } from './rational.ts';
 import { REVISION_KINDS } from './server-trip.ts';
-import { balances, type TripExpenses } from './settle-up.ts';
+import { balances } from './settle-up.ts';
+import type { TripExpenses } from './settle-up.ts';
 import { TRIP_CURRENCIES, tripIdSchema, tripNameSchema } from './trip.ts';
 
 /** How one change moved what a Participant paid and their share, exactly, in the Trip currency. */
@@ -21,7 +24,7 @@ export function balanceChanges(
   trip: Omit<TripExpenses, 'expenses'>,
   before: Expense | null,
   after: Expense | null,
-): BalanceChange[] {
+): Array<BalanceChange> {
   const of = (expense: Expense | null) => balances({ ...trip, expenses: expense ? [expense] : [] });
   const was = of(before);
   return of(after).flatMap(({ participantId, paid, share }, index) => {

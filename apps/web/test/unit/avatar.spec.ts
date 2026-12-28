@@ -75,6 +75,8 @@ describe('distinctAvatarColors', () => {
     const before = distinctAvatarColors(trips.slice(0, 3));
     const after = distinctAvatarColors(trips.slice(0, 4));
 
-    for (const id of trips.slice(0, 3)) expect(after.get(id)).toBe(before.get(id));
+    for (const id of trips.slice(0, 3)) {
+      expect(after.get(id)).toBe(before.get(id));
+    }
   });
 });

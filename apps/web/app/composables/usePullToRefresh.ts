@@ -17,12 +17,14 @@ export function usePullToRefresh(refresh: () => Promise<void>) {
   }
 
   function move(event: TouchEvent): void {
-    if (startY === null) return;
+    if (startY === null) {
+      return;
+    }
     // Half the finger's travel, as the page resists the pull.
     pulled.value = Math.min(Math.max(0, (event.touches[0]!.clientY - startY) / 2), THRESHOLD * 1.5);
   }
 
-  async function end(): Promise<void> {
+  function end(): void {
     startY = null;
     if (!ready.value) {
       pulled.value = 0;
@@ -30,7 +32,7 @@ export function usePullToRefresh(refresh: () => Promise<void>) {
     }
     refreshing.value = true;
     pulled.value = 0;
-    await refresh().finally(() => (refreshing.value = false));
+    void refresh().finally(() => (refreshing.value = false));
   }
 
   onMounted(() => {

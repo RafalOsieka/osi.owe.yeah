@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { discountExceeds, discountSchema, takenOff, type Discount } from './discount.ts';
+import { discountExceeds, discountSchema, takenOff } from './discount.ts';
+import type { Discount } from './discount.ts';
 import { participantIdSchema } from './participant.ts';
-import { add, rational, subtract, type Rational } from './rational.ts';
+import { add, rational, subtract } from './rational.ts';
+import type { Rational } from './rational.ts';
 
 /** An amount in whole minor units of its currency (cents for EUR), so it stays exact in JSON. */
 export const minorAmountSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -12,7 +14,7 @@ export const MAX_UNITS = 10_000;
 /** How many units a Line item has, or a Participant takes of it: a whole number, at least 1. */
 const unitsSchema = z.number().int().min(1).max(MAX_UNITS);
 
-const distinct = (ids: readonly string[]) => new Set(ids).size === ids.length;
+const distinct = (ids: ReadonlyArray<string>) => new Set(ids).size === ids.length;
 const onlyOnce = { message: 'A Participant can be in a split only once' };
 
 /** Even: equal parts for every ticked Participant. Nobody ticked leaves the line unassigned. */
@@ -79,7 +81,7 @@ export const lineItemSchema = z.object({
 export type LineItem = z.infer<typeof lineItemSchema>;
 
 /** The Participants a split names, in the order it names them. */
-export function splitParticipantIds(split: Split): string[] {
+export function splitParticipantIds(split: Split): Array<string> {
   return split.mode === 'even'
     ? [...split.participantIds]
     : split.parts.map(({ participantId }) => participantId);
@@ -116,7 +118,7 @@ export function isDepositRefund({ unitPrice }: LineItem): boolean {
  * What a Receipt's goods come to after their Line discounts, in minor units: what the Receipt
  * discount applies to, so without Deposits and Deposit refunds.
  */
-export function goodsMinor(lineItems: readonly LineItem[]): Rational {
+export function goodsMinor(lineItems: ReadonlyArray<LineItem>): Rational {
   return lineItems
     .filter((item) => !isDepositRefund(item))
     .reduce((sum, item) => add(sum, lineNetMinor(item)), rational(0n));
@@ -128,7 +130,7 @@ export function goodsMinor(lineItems: readonly LineItem[]): Rational {
  * (which are negative). Negative when the refunds are bigger than the shopping.
  */
 export function receiptTotalMinor(
-  lineItems: readonly LineItem[],
+  lineItems: ReadonlyArray<LineItem>,
   discount: Discount | undefined,
 ): Rational {
   const goods = goodsMinor(lineItems);
@@ -194,9 +196,9 @@ export type LineItemProblem = (typeof LINE_ITEM_PROBLEMS)[number];
  * to less is allowed, the rest is unassigned. The Line discount may not take off more than
  * the full-price Line total.
  */
-export function lineItemProblems(item: LineItem): LineItemProblem[] {
+export function lineItemProblems(item: LineItem): Array<LineItemProblem> {
   const { split } = item;
-  const problems: LineItemProblem[] = [];
+  const problems: Array<LineItemProblem> = [];
   const refund = isDepositRefund(item);
   if (
     refund &&
@@ -206,11 +208,15 @@ export function lineItemProblems(item: LineItem): LineItemProblem[] {
   }
   if (split.mode === 'units') {
     const units = split.parts.reduce((sum, part) => sum + part.units, 0);
-    if (units > item.quantity) problems.push('unitsExceedQuantity');
+    if (units > item.quantity) {
+      problems.push('unitsExceedQuantity');
+    }
   }
   if (split.mode === 'amounts') {
     const amounts = split.parts.reduce((sum, part) => sum + BigInt(part.amount), 0n);
-    if (amounts > abs(lineTotalMinor(item))) problems.push('amountsExceedLineTotal');
+    if (amounts > abs(lineTotalMinor(item))) {
+      problems.push('amountsExceedLineTotal');
+    }
   }
   if (!refund && discountExceeds(item.discount, rational(lineTotalMinor(item)))) {
     problems.push('lineDiscountExceedsLineTotal');
@@ -225,7 +231,7 @@ export function lineItemProblems(item: LineItem): LineItemProblem[] {
  */
 export function splitFromScratch(
   mode: SplitMode,
-  participantIds: readonly string[],
+  participantIds: ReadonlyArray<string>,
 ): EvenSplit | { mode: Exclude<SplitMode, 'even'>; parts: [] } {
   switch (mode) {
     case 'even':
@@ -241,8 +247,8 @@ export function splitFromScratch(
  * so runs of shared items need no re-ticking; otherwise Even across all `participantIds`.
  */
 export function newLineItemSplit(
-  lineItems: readonly { split: EvenSplit | { mode: Exclude<SplitMode, 'even'> } }[],
-  participantIds: readonly string[],
+  lineItems: ReadonlyArray<{ split: EvenSplit | { mode: Exclude<SplitMode, 'even'> } }>,
+  participantIds: ReadonlyArray<string>,
 ): EvenSplit {
   const previous = lineItems.at(-1)?.split;
   return previous?.mode === 'even'

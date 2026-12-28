@@ -6,11 +6,12 @@ import {
   sendRedirect,
   setCookie,
   useRuntimeConfig,
-  type RequestEvent,
 } from 'nuxt/server';
+import type { RequestEvent } from 'nuxt/server';
 import { accounts } from '../accounts';
 import type { NewSession } from '../accounts/accounts';
-import { pendingSignInSchema, type PendingSignIn } from '../accounts/sign-in';
+import { pendingSignInSchema } from '../accounts/sign-in';
+import type { PendingSignIn } from '../accounts/sign-in';
 
 // The session cookie, and the one that holds a sign-in between its start and its callback.
 const SESSION_COOKIE = 'owe-yeah-session';
@@ -42,7 +43,9 @@ function setSessionCookie(event: RequestEvent, { token, expiresAt }: NewSession)
 /** Signs the device in with a new session, ending the one its cookie named before, if any. */
 export async function startSession(event: RequestEvent, session: NewSession): Promise<void> {
   const previous = getCookie(event, cookie(SESSION_COOKIE, 'strict').name);
-  if (previous) await accounts().signOut(previous);
+  if (previous) {
+    await accounts().signOut(previous);
+  }
   setSessionCookie(event, session);
 }
 
@@ -56,8 +59,12 @@ export async function requireAccount(
 ): Promise<{ accountId: string; sessionId: string }> {
   const token = getCookie(event, cookie(SESSION_COOKIE, 'strict').name);
   const session = token ? await accounts().session(token) : null;
-  if (!token || !session) throw createError({ status: 401, statusText: 'Not signed in' });
-  if (session.slid) setSessionCookie(event, { token, expiresAt: session.expiresAt });
+  if (!token || !session) {
+    throw createError({ status: 401, statusText: 'Not signed in' });
+  }
+  if (session.slid) {
+    setSessionCookie(event, { token, expiresAt: session.expiresAt });
+  }
   return { accountId: session.accountId, sessionId: session.id };
 }
 
@@ -65,7 +72,9 @@ export async function requireAccount(
 export async function endSession(event: RequestEvent): Promise<void> {
   const { name, options } = cookie(SESSION_COOKIE, 'strict');
   const token = getCookie(event, name);
-  if (token) await accounts().signOut(token);
+  if (token) {
+    await accounts().signOut(token);
+  }
   deleteCookie(event, name, options);
 }
 
@@ -79,7 +88,9 @@ export function keepPendingSignIn(event: RequestEvent, pending: PendingSignIn): 
 export function takePendingSignIn(event: RequestEvent): PendingSignIn | null {
   const { name, options } = cookie(SIGN_IN_COOKIE, 'lax');
   const value = getCookie(event, name);
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   deleteCookie(event, name, options);
   try {
     return pendingSignInSchema.parse(JSON.parse(value));

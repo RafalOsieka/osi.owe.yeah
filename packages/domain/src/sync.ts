@@ -4,10 +4,11 @@ import {
   expenseProblems,
   expenseSchema,
   referencedParticipantIds,
-  type ExpenseProblem,
 } from './expense.ts';
+import type { ExpenseProblem } from './expense.ts';
 import { pendingInvitationSchema } from './invitation.ts';
-import { participantIdSchema, participantSchema, type Participant } from './participant.ts';
+import { participantIdSchema, participantSchema } from './participant.ts';
+import type { Participant } from './participant.ts';
 import { rateEntrySchema } from './rates.ts';
 import {
   expenseVersionSchema,
@@ -15,8 +16,8 @@ import {
   serverTripSchema,
   storedExpenseSchema,
   tripVersionSchema,
-  type TripPeople,
 } from './server-trip.ts';
+import type { TripPeople } from './server-trip.ts';
 import { tripIdSchema, tripSchema } from './trip.ts';
 
 /**
@@ -109,8 +110,10 @@ export type SyncChange = z.infer<typeof syncChangeSchema>;
 export function restoredBy(
   people: TripPeople,
   { expense, deleted }: Pick<ExpenseChange, 'expense' | 'deleted'>,
-): Participant[] {
-  if (deleted) return [];
+): Array<Participant> {
+  if (deleted) {
+    return [];
+  }
   const referenced = referencedParticipantIds(expense);
   return people.removedParticipants.filter(({ id }) => referenced.has(id));
 }
@@ -123,7 +126,7 @@ export function restoredBy(
 export function expenseChangeProblems(
   { expense }: Pick<ExpenseChange, 'expense'>,
   { participants, removedParticipants }: TripPeople,
-): ExpenseProblem[] {
+): Array<ExpenseProblem> {
   return expenseProblems(expense, { participants: [...participants, ...removedParticipants] });
 }
 

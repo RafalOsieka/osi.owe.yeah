@@ -1,10 +1,5 @@
-import {
-  decimal,
-  pushMessageSchema,
-  type ActivityMessage,
-  type PushMessage,
-  type ReminderMessage,
-} from '@osi/owe-yeah-domain';
+import { decimal, pushMessageSchema } from '@osi/owe-yeah-domain';
+import type { ActivityMessage, PushMessage, ReminderMessage } from '@osi/owe-yeah-domain';
 import en from '../../i18n/locales/en.json';
 import pl from '../../i18n/locales/pl.json';
 import { formatMoney } from '../utils/money';
@@ -36,10 +31,12 @@ export type ShownNotification = {
  * The locale notifications are written in: the first of the browser's languages the app
  * has, as the app picks its own (`detectBrowserLanguage`), English otherwise.
  */
-export function notificationLocale(languages: readonly string[]): NotificationLocale {
+export function notificationLocale(languages: ReadonlyArray<string>): NotificationLocale {
   for (const language of languages) {
     const primary = language.split('-')[0]?.toLowerCase();
-    if (primary === 'en' || primary === 'pl') return primary;
+    if (primary === 'en' || primary === 'pl') {
+      return primary;
+    }
   }
   return 'en';
 }
@@ -52,7 +49,9 @@ export const activityTag = (tripId: string) => `trip:${tripId}`;
  * without a payload or when it doesn't parse as one, e.g. from an older or newer server.
  */
 export function pushMessage(payload: string | undefined): PushMessage | null {
-  if (payload === undefined) return null;
+  if (payload === undefined) {
+    return null;
+  }
   try {
     return pushMessageSchema.safeParse(JSON.parse(payload)).data ?? null;
   } catch {
@@ -74,7 +73,7 @@ export function notificationFor(
 ): ShownNotification {
   const messages = catalogs[locale];
   const say = (key: keyof Messages, values: Record<string, string | number> = {}) =>
-    messages[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+    messages[key].replaceAll(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
   // The push message schema checks every amount is a plain decimal; the server rounds it
   // (`roundMoney`), so it shows without "≈".
   const format = (currency: string, amount: string, signed: boolean) =>

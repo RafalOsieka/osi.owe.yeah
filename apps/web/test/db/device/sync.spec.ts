@@ -1,31 +1,33 @@
 import 'fake-indexeddb/auto';
-import {
-  PARTICIPANT_LIMIT,
-  type Expense,
-  type InvitationRequest,
-  type Participant,
-  type RateEntry,
-  type ServerTrip,
-  type TripWithParticipants,
+import { PARTICIPANT_LIMIT } from '@osi/owe-yeah-domain';
+import type {
+  Expense,
+  InvitationRequest,
+  Participant,
+  RateEntry,
+  ServerTrip,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { DeviceDb } from '../../../app/sync/db';
-import { createDevice, OfflineError, type Device } from '../../../app/sync/device';
+import { createDevice, OfflineError } from '../../../app/sync/device';
+import type { Device } from '../../../app/sync/device';
 import { toExpense } from '../../../app/sync/local-trip';
 import { createAccounts } from '../../../server/accounts/accounts';
 import { accounts, changes, sessions, trips } from '../../../server/db/schema';
-import {
-  createSubscriptions,
-  type Subscriptions,
-} from '../../../server/notifications/subscriptions';
+import { createSubscriptions } from '../../../server/notifications/subscriptions';
+import type { Subscriptions } from '../../../server/notifications/subscriptions';
 import { createTripAccounts } from '../../../server/trip/accounts';
 import { createInvitations } from '../../../server/trip/invitations';
 import { createTripMembers } from '../../../server/trip/members';
-import { createRates, type Rates } from '../../../server/trip/rates';
-import { createTripStore, type TripStore } from '../../../server/trip/store';
-import { createTripSync, type TripSync } from '../../../server/trip/sync';
+import { createRates } from '../../../server/trip/rates';
+import type { Rates } from '../../../server/trip/rates';
+import { createTripStore } from '../../../server/trip/store';
+import type { TripStore } from '../../../server/trip/store';
+import { createTripSync } from '../../../server/trip/sync';
+import type { TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import { newTrip, participant, plainExpense } from '../../e2e/harness/trip-builders';
@@ -36,7 +38,8 @@ import {
   signedInAgain,
   useMigratedDatabase,
 } from '../database';
-import { Connection, type Server } from './connection';
+import { Connection } from './connection';
+import type { Server } from './connection';
 
 const describeDb = describeWithDocker();
 
@@ -81,7 +84,16 @@ const browserSubscription = {
  * Settling a device otherwise is `sync()`, which joins the sync its last change started.
  */
 async function eventually(check: () => void | Promise<void>): Promise<void> {
-  await vi.waitFor(check, { timeout: 5_000, interval: 20 });
+  await vi.waitFor(check, { timeout: 5000, interval: 20 });
+}
+
+/** "Tatry", in PLN, which Kasia, its Owner, creates on `device` too, and syncs. */
+async function tatryOf(device: Device) {
+  const kasiaInTatry = participant('Kasia');
+  const tatry: TripWithParticipants = { ...newTrip('Tatry', [kasiaInTatry]), currency: 'PLN' };
+  await device.createTrip(detailsOf(tatry), kasiaInTatry, []);
+  await device.trip(tatry.id).sync();
+  return { tatry, kasiaInTatry };
 }
 
 describeDb('the device, syncing with the real Trip sync', () => {
@@ -119,10 +131,14 @@ describeDb('the device, syncing with the real Trip sync', () => {
    */
   async function subscriptionOf(tripId: string, token: string | null) {
     const session = token && (await server.accounts.session(token));
-    if (!session) throw new Error('Not signed in');
+    if (!session) {
+      throw new Error('Not signed in');
+    }
     const kept = await subscriptions.ofTrip(tripId);
     const subscription = kept.find(({ sessionId }) => sessionId === session.id);
-    if (!subscription) return undefined;
+    if (!subscription) {
+      return undefined;
+    }
     const { endpoint, p256dh, auth, participantId } = subscription;
     return { endpoint, keys: { p256dh, auth }, participantId };
   }
@@ -191,7 +207,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
   async function joined(trip: TripWithParticipants, as: Participant, { asAdmin = false } = {}) {
     const { accountId: account, session } = await signedInAccount(db(), as.name);
     await join(db(), account, as.id);
-    if (asAdmin) await adminOf(trip, as, 'admin');
+    if (asAdmin) {
+      await adminOf(trip, as, 'admin');
+    }
     const other = newDevice(session);
     expect(await other.device.fetchTrip(trip.id)).toBe('fetched');
     const croatia = other.device.trip(trip.id);
@@ -212,7 +230,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
   /** The Trip as the server has it now, as the Account `account` in it pulls it. */
   async function onServer(trip: TripWithParticipants, account: string): Promise<ServerTrip> {
     const opened = await server.members.open(trip.id, account);
-    if (!opened) throw new Error('The Account is not in the Trip');
+    if (!opened) {
+      throw new Error('The Account is not in the Trip');
+    }
     // Without `since`, the pull always carries the Trip.
     return (await sync.pull(opened.trip.id, opened.you)).trip!;
   }
@@ -239,15 +259,6 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await device.trip(tatry.id).sync();
     expect((await device.read(tatry.id))?.unsynced).toBe(0);
     return marta;
-  }
-
-  /** "Tatry", in PLN, which Kasia, its Owner, creates on `device` too, and syncs. */
-  async function tatryOf(device: Device) {
-    const kasiaInTatry = participant('Kasia');
-    const tatry: TripWithParticipants = { ...newTrip('Tatry', [kasiaInTatry]), currency: 'PLN' };
-    await device.createTrip(detailsOf(tatry), kasiaInTatry, []);
-    await device.trip(tatry.id).sync();
-    return { tatry, kasiaInTatry };
   }
 
   /**
@@ -485,7 +496,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
       as: InvitationRequest['participant'],
     ) => {
       const invited = await invitations.create(tripId, admin.id, { participant: as, email });
-      if ('refused' in invited) throw new Error(invited.refused);
+      if ('refused' in invited) {
+        throw new Error(invited.refused);
+      }
       return invited;
     };
     const toCroatia = await invite(trip.id, kasia, { kind: 'existing', id: ola.id });
@@ -714,7 +727,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
       .select({ participantId: changes.participantId })
       .from(changes)
       .where(eq(changes.tripId, trip.id));
-    expect(recorded).toEqual(Array(4).fill({ participantId: kasia.id }));
+    expect(recorded).toEqual(Array.from({ length: 4 }, () => ({ participantId: kasia.id })));
   });
 
   it('says whether its last sync failed offline or on the server, until a sync gets through', async () => {
@@ -1073,7 +1086,7 @@ describeDb('the device, syncing with the real Trip sync', () => {
     await kasias.croatia.sync();
     const { device, croatia, connection } = await joined(trip, ania);
     // The server fills a rate in after a pull that needs it, for a later pull to bring.
-    const synced = async (rates: RateEntry[]) =>
+    const synced = async (rates: Array<RateEntry>) =>
       eventually(async () => {
         await croatia.sync();
         expect((await device.read(trip.id))?.trip?.rates).toEqual(rates);
@@ -1192,7 +1205,9 @@ describeDb('the device, syncing with the real Trip sync', () => {
       participant: { kind: 'existing', id: ola.id },
       email,
     });
-    if ('refused' in invited) throw new Error(invited.refused);
+    if ('refused' in invited) {
+      throw new Error(invited.refused);
+    }
     const { accountId: olas } = await signedInAccount(db(), 'Ola');
     await db().update(accounts).set({ email }).where(eq(accounts.id, olas));
     expect(await createInvitations(db()).join(invited.id, invited.token, olas)).toEqual({

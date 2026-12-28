@@ -35,7 +35,7 @@ export async function main(env: NodeJS.ProcessEnv): Promise<number> {
  * authentication failed") is only visible in the cause.
  */
 export function describeError(error: Error): string {
-  const messages: string[] = [];
+  const messages: Array<string> = [];
   const seen = new Set<unknown>();
   let current: unknown = error;
 
@@ -49,7 +49,7 @@ export function describeError(error: Error): string {
 }
 
 const invokedDirectly =
-  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename;
 
 if (invokedDirectly) {
   // Local runs pick up the repository `.env`; in Docker the file is absent and

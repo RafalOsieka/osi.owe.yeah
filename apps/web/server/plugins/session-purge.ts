@@ -5,7 +5,7 @@ import { DAY_MS } from '../accounts/accounts';
 function purge(): void {
   accounts()
     .purgeExpiredSessions()
-    .catch((error) => console.warn('Expired sessions could not be purged', error));
+    .catch((error: unknown) => console.warn('Expired sessions could not be purged', error));
 }
 
 // A scheduled job of the server's: on start and once a day after, it purges the sessions that
@@ -13,7 +13,9 @@ function purge(): void {
 // its expiry. Not while prerendering the app shell at build time, which has no
 // database. The timer keeps no process alive.
 export default () => {
-  if (import.meta.prerender) return;
+  if (import.meta.prerender) {
+    return;
+  }
   purge();
   setInterval(purge, DAY_MS).unref();
 };

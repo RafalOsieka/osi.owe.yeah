@@ -7,11 +7,13 @@ import {
   groupByLocalDay,
   localDateTime,
   tripCurrencyLocked,
-  type Expense,
-  type LineItem,
-  type Repayment,
-  type SplitExpense,
-  type TripWithParticipants,
+} from '@osi/owe-yeah-domain';
+import type {
+  Expense,
+  LineItem,
+  Repayment,
+  SplitExpense,
+  TripWithParticipants,
 } from '@osi/owe-yeah-domain';
 import { localDay } from '../src/expense.ts';
 
@@ -174,6 +176,11 @@ describe('expenseKind', () => {
   });
 });
 
+const inZagreb = (instant: string): Expense => ({
+  ...lidl,
+  time: { instant, zone: 'Europe/Zagreb' },
+});
+
 describe('expenseProblems', () => {
   it('finds nothing wrong with an Expense that fits the Trip', () => {
     expect(expenseProblems(lidl, trip)).toEqual([]);
@@ -209,22 +216,21 @@ describe('expenseProblems', () => {
 
   describe('when an Expense can have happened', () => {
     const now = '2026-07-15T12:00:00Z';
-    const at = (instant: string): Expense => ({
-      ...lidl,
-      time: { instant, zone: 'Europe/Zagreb' },
-    });
-
     it("takes Frankfurter's first day, 4 January 1999, in the Expense's own zone", () => {
       // 00:30 on 4 January in Zagreb, still 3 January in UTC.
-      expect(expenseProblems(at('1999-01-03T23:30:00Z'), trip, now)).toEqual([]);
-      expect(expenseProblems(at('1999-01-03T22:30:00Z'), trip, now)).toEqual(['timeOutOfRange']);
+      expect(expenseProblems(inZagreb('1999-01-03T23:30:00Z'), trip, now)).toEqual([]);
+      expect(expenseProblems(inZagreb('1999-01-03T22:30:00Z'), trip, now)).toEqual([
+        'timeOutOfRange',
+      ]);
     });
 
     it('takes a time up to a year ahead, and no later', () => {
-      expect(expenseProblems(at('2027-07-15T12:00:00Z'), trip, now)).toEqual([]);
-      expect(expenseProblems(at('2027-07-15T12:01:00Z'), trip, now)).toEqual(['timeOutOfRange']);
+      expect(expenseProblems(inZagreb('2027-07-15T12:00:00Z'), trip, now)).toEqual([]);
+      expect(expenseProblems(inZagreb('2027-07-15T12:01:00Z'), trip, now)).toEqual([
+        'timeOutOfRange',
+      ]);
       expect(
-        expenseProblems({ ...repayment, time: at('2030-01-01T00:00:00Z').time }, trip, now),
+        expenseProblems({ ...repayment, time: inZagreb('2030-01-01T00:00:00Z').time }, trip, now),
       ).toEqual(['timeOutOfRange']);
     });
   });
@@ -263,6 +269,12 @@ describe('expenseProblems', () => {
   });
 });
 
+const at = (id: string, instant: string, zone: string): Expense => ({
+  ...lidl,
+  id,
+  time: { instant, zone },
+});
+
 describe('Expense time', () => {
   it("reads the Expense's local day in its own zone, not the device's", () => {
     // 21:30 UTC is already the next day in Tokyo.
@@ -271,11 +283,6 @@ describe('Expense time', () => {
   });
 
   it('groups Expenses by their own local day, newest first', () => {
-    const at = (id: string, instant: string, zone: string): Expense => ({
-      ...lidl,
-      id,
-      time: { instant, zone },
-    });
     const lunch = at(
       '019a2b3c-4d5e-7f00-8a1b-0000000000e2',
       '2026-07-14T10:00:00Z',

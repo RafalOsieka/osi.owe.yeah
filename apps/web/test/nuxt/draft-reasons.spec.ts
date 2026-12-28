@@ -1,13 +1,14 @@
-import { expenseProblemSchema, type TripWithParticipants } from '@osi/owe-yeah-domain';
+import { expenseProblemSchema } from '@osi/owe-yeah-domain';
+import type { TripWithParticipants } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent } from 'vue';
-import {
-  newExpenseDraft,
-  type DraftField,
-  type DraftReason,
-  type LineItemField,
-  type SplitDraft,
+import { newExpenseDraft } from '../../app/utils/expense-draft';
+import type {
+  DraftField,
+  DraftReason,
+  LineItemField,
+  SplitDraft,
 } from '../../app/utils/expense-draft';
 
 const trip: TripWithParticipants = {
@@ -53,10 +54,9 @@ async function draftReasons(): Promise<ReturnType<typeof useDraftReasons>> {
 }
 
 /** Every reason a draft can give, at every field it can give it. */
-const everyReason: DraftReason[] = [
+const everyReason: Array<DraftReason> = [
   ...Object.keys(FIELDS).flatMap((field) =>
     (['missing', 'unreadable', 'tooLong'] as const).map((code) => ({
-      // SAFETY: the keys of `FIELDS`, which names every field.
       field: field as DraftField,
       code,
     })),
@@ -78,7 +78,7 @@ describe('the reasons an Expense draft gives', () => {
       you: null,
       lastCurrency: null,
     });
-    const drafts: SplitDraft[] = [
+    const drafts: Array<SplitDraft> = [
       draft,
       { ...draft, received: true, manualRate: { ...draft.manualRate, kind: 'rate' } },
     ];
@@ -86,7 +86,6 @@ describe('the reasons an Expense draft gives', () => {
     const messages = [
       ...drafts.flatMap((typed) => everyReason.map((reason) => draftReason(reason, typed))),
       ...Object.keys(LINE_ITEM_FIELDS).map((field) =>
-        // SAFETY: the keys of `LINE_ITEM_FIELDS`, which names every field.
         lineItemReason({ field: field as LineItemField, code: 'unreadable' }),
       ),
     ];

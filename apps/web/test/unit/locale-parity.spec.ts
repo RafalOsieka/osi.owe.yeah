@@ -12,7 +12,7 @@ function isMessage(entry: string | Catalog): entry is string {
 }
 
 // Dotted paths of every message in a catalog, e.g. `myTrips.title`.
-function messagePaths(catalog: Catalog, prefix = ''): string[] {
+function messagePaths(catalog: Catalog, prefix = ''): Array<string> {
   return Object.entries(catalog).flatMap(([key, entry]) =>
     isMessage(entry) ? [prefix + key] : messagePaths(entry, `${prefix}${key}.`),
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { expensesReferencing, type Expense } from '@osi/owe-yeah-domain';
+import { expensesReferencing } from '@osi/owe-yeah-domain';
+import type { Expense } from '@osi/owe-yeah-domain';
 
 const kasia = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const ania = '019a2b3c-4d5e-7f00-8a1b-000000000002';

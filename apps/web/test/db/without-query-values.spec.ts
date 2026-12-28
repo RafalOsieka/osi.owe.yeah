@@ -18,7 +18,9 @@ describeDb('a failed query, as the server logs it', () => {
     try {
       await db.insert(accounts).values({ ...kasia, subject: 'other-subject', name: 'Kasia N.' });
     } catch (error) {
-      if (error instanceof Error) return error;
+      if (error instanceof Error) {
+        return error;
+      }
     }
     throw new Error('The second Account was saved');
   }

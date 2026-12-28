@@ -1,12 +1,5 @@
-import {
-  isRateDateOver,
-  neededRates,
-  rateEntrySchema,
-  type Currency,
-  type RateEntry,
-  type RateLookup,
-  type Trip,
-} from '@osi/owe-yeah-domain';
+import { isRateDateOver, neededRates, rateEntrySchema } from '@osi/owe-yeah-domain';
+import type { Currency, RateEntry, RateLookup, Trip } from '@osi/owe-yeah-domain';
 import { and, eq, inArray, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../db/client';
@@ -51,7 +44,7 @@ export function createRates(db: Database, frankfurterUrl: string) {
 
   /** The table's entries among `needed`, by `key`. */
   async function selectRates(
-    needed: readonly { date: string; from: Currency }[],
+    needed: ReadonlyArray<{ date: string; from: Currency }>,
     to: Trip['currency'],
   ): Promise<Map<string, RateEntry>> {
     const wanted = new Set(needed.map(({ date, from }) => key(date, from, to)));
@@ -84,7 +77,7 @@ export function createRates(db: Database, frankfurterUrl: string) {
    * were not asked for lately. `null` when nothing does. A failed fill is only logged.
    */
   async function storedAndFilling(
-    needed: readonly { date: string; from: Currency }[],
+    needed: ReadonlyArray<{ date: string; from: Currency }>,
     currency: Trip['currency'],
   ) {
     const stored = await selectRates(needed, currency);
@@ -97,9 +90,11 @@ export function createRates(db: Database, frankfurterUrl: string) {
     );
     if (stale.length > 0) {
       const started = fill(stale, currency)
-        .catch((error: Error) => console.warn(`Rates in ${currency} could not be filled`, error))
+        .catch((error: unknown) => console.warn(`Rates in ${currency} could not be filled`, error))
         .finally(() => stale.forEach(({ entry }) => fetching.delete(entry)));
-      for (const { entry } of stale) fetching.set(entry, started);
+      for (const { entry } of stale) {
+        fetching.set(entry, started);
+      }
     }
     const waiting = new Set(unfixed.flatMap(({ entry }) => fetching.get(entry) ?? []));
     return { stored, filling: waiting.size > 0 ? Promise.all(waiting) : null };
@@ -107,7 +102,7 @@ export function createRates(db: Database, frankfurterUrl: string) {
 
   /** Fills the table from the provider with the `stale` entries in `currency`. */
   async function fill(
-    stale: readonly { date: string; from: Currency }[],
+    stale: ReadonlyArray<{ date: string; from: Currency }>,
     currency: Trip['currency'],
   ): Promise<void> {
     for (const [from, entries] of Map.groupBy(stale, ({ from }) => from)) {
@@ -115,16 +110,24 @@ export function createRates(db: Database, frankfurterUrl: string) {
       const fetched = await fetchRates(frankfurterUrl, from, currency, dates);
       const now = Date.now();
       const wait = fetched === 'unreachable' ? UNREACHABLE_RETRY_MS : RETRY_AFTER_MS;
-      for (const date of dates) retryAt.set(key(date, from, currency), now + wait);
-      if (fetched === 'unreachable') continue;
+      for (const date of dates) {
+        retryAt.set(key(date, from, currency), now + wait);
+      }
+      if (fetched === 'unreachable') {
+        continue;
+      }
       if (fetched === 'notCovered') {
         notCovered.add(pairKey(from, currency));
         continue;
       }
       notCovered.delete(pairKey(from, currency));
-      if (fetched.length === 0) continue;
+      if (fetched.length === 0) {
+        continue;
+      }
       for (const { date, fixed } of fetched) {
-        if (fixed) retryAt.delete(key(date, from, currency));
+        if (fixed) {
+          retryAt.delete(key(date, from, currency));
+        }
       }
       await db
         .insert(rates)
@@ -143,12 +146,16 @@ export function createRates(db: Database, frankfurterUrl: string) {
    * provider with those that are missing or not fixed, unless they were asked for lately.
    */
   async function filled(
-    needed: readonly { date: string; from: Currency }[],
+    needed: ReadonlyArray<{ date: string; from: Currency }>,
     currency: Trip['currency'],
-  ): Promise<RateEntry[]> {
-    if (needed.length === 0) return [];
+  ): Promise<Array<RateEntry>> {
+    if (needed.length === 0) {
+      return [];
+    }
     const { stored, filling } = await storedAndFilling(needed, currency);
-    if (!filling) return [...stored.values()];
+    if (!filling) {
+      return [...stored.values()];
+    }
     await filling;
     return [...(await selectRates(needed, currency)).values()];
   }
@@ -160,7 +167,7 @@ export function createRates(db: Database, frankfurterUrl: string) {
   function forExpenses(
     expenses: Parameters<typeof neededRates>[0],
     currency: Trip['currency'],
-  ): Promise<RateEntry[]> {
+  ): Promise<Array<RateEntry>> {
     return filled(neededRates(expenses, currency), currency);
   }
 
@@ -175,7 +182,9 @@ export function createRates(db: Database, frankfurterUrl: string) {
      */
     async lookup(date: string, from: Currency, to: Trip['currency']): Promise<RateLookup> {
       const [entry] = await filled([{ date, from }], to);
-      if (entry) return { status: 'found', entry };
+      if (entry) {
+        return { status: 'found', entry };
+      }
       return { status: notCovered.has(pairKey(from, to)) ? 'notCovered' : 'unknown' };
     },
 
@@ -184,12 +193,14 @@ export function createRates(db: Database, frankfurterUrl: string) {
      * brings them (ADR 0003): those the table has now. The rest are filled in the background,
      * so the provider never holds up the pull, and a later pull brings them.
      */
-    async forTrip(trip: WholeTrip): Promise<RateEntry[]> {
+    async forTrip(trip: WholeTrip): Promise<Array<RateEntry>> {
       const needed = neededRates(
         trip.expenses.filter(({ deleted }) => !deleted),
         trip.currency,
       );
-      if (needed.length === 0) return [];
+      if (needed.length === 0) {
+        return [];
+      }
       const { stored } = await storedAndFilling(needed, trip.currency);
       return [...stored.values()];
     },
@@ -203,6 +214,9 @@ const frankfurterRowsSchema = z.array(
   z.object({ date: z.iso.date(), rate: z.number().positive() }),
 );
 
+const shift = (date: string, ms: number) =>
+  new Date(Date.parse(date) + ms).toISOString().slice(0, 10);
+
 /**
  * Frankfurter's blended mid rates of `from` in `to` for `dates`, one request for all of them.
  * Each date takes the provider's rate for it or, while that is not published yet, the latest
@@ -215,11 +229,9 @@ async function fetchRates(
   frankfurterUrl: string,
   from: Currency,
   to: Trip['currency'],
-  dates: readonly string[],
-): Promise<RateEntry[] | 'notCovered' | 'unreachable'> {
+  dates: ReadonlyArray<string>,
+): Promise<Array<RateEntry> | 'notCovered' | 'unreachable'> {
   const sorted = dates.toSorted();
-  const shift = (date: string, ms: number) =>
-    new Date(Date.parse(date) + ms).toISOString().slice(0, 10);
   const url = new URL('/v2/rates', frankfurterUrl);
   url.search = new URLSearchParams({
     base: from,
@@ -246,7 +258,9 @@ async function fetchRates(
   const now = new Date().toISOString();
   return sorted.flatMap((date) => {
     const latest = published.filter((row) => row.date <= date).at(-1);
-    if (!latest) return [];
+    if (!latest) {
+      return [];
+    }
     const final = latest.date === date || published.some((row) => row.date > date);
     // Postgres reads an exponent (`8e-7`) too, and gives the rate back as a plain decimal.
     const rate = String(latest.rate);

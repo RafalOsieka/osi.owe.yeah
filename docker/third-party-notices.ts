@@ -29,12 +29,11 @@ interface PackageJson {
 }
 
 function readPackageJson(dir: string): PackageJson {
-  // SAFETY: an installed package's manifest has a name and a version; `license` is optional.
   return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as PackageJson;
 }
 
 /** Every file under `dir`, recursively. */
-function filesUnder(dir: string): string[] {
+function filesUnder(dir: string): Array<string> {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
@@ -49,18 +48,19 @@ function packageDirOf(file: string): string | undefined {
   const parts = file.split(sep);
   const at = parts.lastIndexOf('node_modules');
   const name = parts[at + 1];
-  if (at < 0 || !name || name.startsWith('.')) return undefined;
+  if (at < 0 || !name || name.startsWith('.')) {
+    return undefined;
+  }
   return parts.slice(0, at + (name.startsWith('@') ? 3 : 2)).join(sep);
 }
 
 /** The directories of the packages the output's source maps name files of. */
-function bundledPackages(files: string[]): string[] {
+function bundledPackages(files: Array<string>): Array<string> {
   return files
     .filter((file) => file.endsWith('.map'))
     .flatMap((map) => {
-      // SAFETY: a source map lists the files it maps as `sources`.
       const { sources, sourceRoot = '' } = JSON.parse(readFileSync(map, 'utf8')) as {
-        sources: string[];
+        sources: Array<string>;
         sourceRoot?: string;
       };
       return sources.map((source) => resolve(dirname(map), sourceRoot, source));
@@ -69,19 +69,23 @@ function bundledPackages(files: string[]): string[] {
 }
 
 /** The directories in pnpm's store of the packages Nitro traced into the output. */
-function tracedPackages(files: string[]): string[] {
+function tracedPackages(files: Array<string>): Array<string> {
   const storeEntries = readdirSync(store);
   return files
     .filter((file) => basename(file) === 'package.json')
     .flatMap((file) => {
       // Only a package's own manifest: Nitro also copies nested ones, such as `dist/package.json`.
-      if (packageDirOf(file) !== dirname(file)) return [];
+      if (packageDirOf(file) !== dirname(file)) {
+        return [];
+      }
       const { name, version } = readPackageJson(dirname(file));
       // pnpm names a store entry `<name>@<version>`, `/` in a scope as `+`, and suffixes
       // `_<peers>` when peer dependencies tell copies apart, which hold the same files.
       const entry = `${name.replace('/', '+')}@${version}`;
       const match = storeEntries.find((e) => e === entry || e.startsWith(`${entry}_`));
-      if (!match) throw new Error(`${name}@${version} is in ${outputDir} but not in ${store}`);
+      if (!match) {
+        throw new Error(`${name}@${version} is in ${outputDir} but not in ${store}`);
+      }
       return [join(store, match, 'node_modules', name)];
     });
 }
@@ -93,13 +97,15 @@ interface Notice {
   key: string;
   section: string;
   /** The SPDX ids in the package's `license`, such as `MIT` and `Apache-2.0` in `(MIT OR Apache-2.0)`. */
-  licenses: string[];
+  licenses: Array<string>;
 }
 
 /** A package's section: its name, version and license, then each license and notice file. */
 function notice(dir: string): Notice {
   const { name, version, license } = readPackageJson(dir);
-  if (!license) throw new Error(`${name}@${version} declares no license`);
+  if (!license) {
+    throw new Error(`${name}@${version} declares no license`);
+  }
   const texts = readdirSync(dir)
     .filter((file) => noticeFile.test(file))
     .sort()

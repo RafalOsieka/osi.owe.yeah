@@ -3,8 +3,8 @@ import {
   invitationEmailSchema,
   newInvitationSchema,
   participantNameSchema,
-  type InvitationRequest,
 } from '@osi/owe-yeah-domain';
+import type { InvitationRequest } from '@osi/owe-yeah-domain';
 import type { FormError } from '@nuxt/ui';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -36,7 +36,9 @@ const invited = computed(() =>
 watch(
   invited,
   (now) => {
-    if (route.query.for && !now) void back(`/trips/${trip.value.id}/people`);
+    if (route.query.for && !now) {
+      void back(`/trips/${trip.value.id}/people`);
+    }
   },
   { immediate: true },
 );
@@ -54,11 +56,13 @@ const sending = ref(false);
 const created = ref<{ name: string; link: string; email: string | null } | null>(null);
 const linkOpen = ref(false);
 watch(linkOpen, (open) => {
-  if (!open) void back(parent.value);
+  if (!open) {
+    void back(parent.value);
+  }
 });
 
-function validate(form: Partial<typeof state>): FormError[] {
-  const errors: FormError[] = [];
+function validate(form: Partial<typeof state>): Array<FormError> {
+  const errors: Array<FormError> = [];
   if (!invited.value && !participantNameSchema.safeParse(form.name).success) {
     errors.push({ name: 'name', message: t('participants.nameInvalid') });
   }
@@ -69,7 +73,9 @@ function validate(form: Partial<typeof state>): FormError[] {
 }
 
 async function invite(): Promise<void> {
-  if (sending.value || !online.value) return;
+  if (sending.value || !online.value) {
+    return;
+  }
   const email = state.email.trim() ? invitationEmailSchema.parse(state.email) : null;
   const name = invited.value?.name ?? participantNameSchema.parse(state.name);
   const request: InvitationRequest = {

@@ -8,10 +8,13 @@ import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { accounts, allowlist, trips } from '../../../server/db/schema';
-import { createInvitations, type Invitations } from '../../../server/trip/invitations';
-import { createTripMembers, type TripMembers } from '../../../server/trip/members';
+import { createInvitations } from '../../../server/trip/invitations';
+import type { Invitations } from '../../../server/trip/invitations';
+import { createTripMembers } from '../../../server/trip/members';
+import type { TripMembers } from '../../../server/trip/members';
 import { createRates } from '../../../server/trip/rates';
-import { createTripSync, type TripSync } from '../../../server/trip/sync';
+import { createTripSync } from '../../../server/trip/sync';
+import type { TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import {
@@ -36,6 +39,11 @@ const someoneNew = (named: Participant) => ({ kind: 'new', ...named }) as const;
 const frankfurter = await startFrankfurter();
 afterAll(frankfurter.close);
 
+/** An email no Account of this file's database has yet, lowercased as verified ones are. */
+function newEmail(name: string): string {
+  return `${name}-${uuidv7()}@example.com`;
+}
+
 describeDb('Invitations', () => {
   const db = useMigratedDatabase();
   let members: TripMembers;
@@ -52,7 +60,9 @@ describeDb('Invitations', () => {
   async function push(tripId: string, account: string, ...changes: ReturnType<typeof creation>) {
     const envelope = { changes };
     const membership = await members.openForPush(tripId, account, envelope);
-    if (!membership || membership === 'tooManyTrips') throw new Error('The push was refused');
+    if (!membership || membership === 'tooManyTrips') {
+      throw new Error('The push was refused');
+    }
     const { results } = await sync.push(membership.trip.id, membership.you, envelope);
     expect(results.every(({ status }) => status === 'accepted')).toBe(true);
   }
@@ -60,7 +70,9 @@ describeDb('Invitations', () => {
   /** The Trip as the Account `account` pulls it, with who it says "you" is. */
   async function pulled(tripId: string, account: string) {
     const membership = await members.open(tripId, account);
-    if (!membership) throw new Error('The Account is not in the Trip');
+    if (!membership) {
+      throw new Error('The Account is not in the Trip');
+    }
     const { trip, you } = await sync.pull(tripId, membership.you);
     return { ...trip!, you };
   }
@@ -72,13 +84,10 @@ describeDb('Invitations', () => {
     request: InvitationRequest,
   ): Promise<NewInvitation> {
     const created = await invitations.create(tripId, acting, request);
-    if ('refused' in created) throw new Error(`The Invitation was refused: ${created.refused}`);
+    if ('refused' in created) {
+      throw new Error(`The Invitation was refused: ${created.refused}`);
+    }
     return created;
-  }
-
-  /** An email no Account of this file's database has yet, lowercased as verified ones are. */
-  function newEmail(name: string): string {
-    return `${name}-${uuidv7()}@example.com`;
   }
 
   /** A new Account whose verified email is `email`: its id. */
@@ -272,7 +281,9 @@ describeDb('Invitations', () => {
     const before = (await pulled(trip.id, anias)).version;
 
     const replaced = await invitations.replace(trip.id, ania.id, old.id);
-    if (!replaced || 'refused' in replaced) throw new Error('The link was not replaced');
+    if (!replaced || 'refused' in replaced) {
+      throw new Error('The link was not replaced');
+    }
 
     expect(replaced.token).not.toBe(old.token);
     expect(await invitations.open(old.id, old.token)).toBeNull();

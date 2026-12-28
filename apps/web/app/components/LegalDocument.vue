@@ -7,11 +7,11 @@
 // sets each item's lead-in apart (`LegalText`). A link back to the contents closes the page. The
 // links scroll in place rather than navigate, so back still leaves the page. Used by `/privacy`
 // and `/terms`, app routes like any other, so the service worker's precache opens them offline.
-type Block = { p: string } | { ul: readonly string[]; lead?: boolean };
+type Block = { p: string } | { ul: ReadonlyArray<string>; lead?: boolean };
 
 const { doc } = defineProps<{
   doc: 'privacy' | 'terms';
-  sections: readonly { id: string; blocks: readonly Block[] }[];
+  sections: ReadonlyArray<{ id: string; blocks: ReadonlyArray<Block> }>;
 }>();
 
 const anchor = (id: string) => `${doc}-${id}`;
@@ -19,7 +19,9 @@ const anchor = (id: string) => `${doc}-${id}`;
 // Scrolls to the part `id` names and moves focus there, for screen readers and keyboards.
 function jump(id: string): void {
   const target = document.getElementById(anchor(id));
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
   target.focus({ preventScroll: true });

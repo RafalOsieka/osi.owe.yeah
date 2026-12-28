@@ -66,10 +66,10 @@ Run everything from the repo root:
 | `vp run dev`          | Start the web app with hot reload on port 3000                        |
 | `vp run dev:oidc`     | Start the stand-in sign-in provider the dev app signs in through      |
 | `vp run build`        | Build the web app (Nitro server plus SPA)                             |
-| `vp run lint`         | Oxlint, including the project's own rules, then ESLint                |
+| `vp run lint`         | Oxlint with Cloudflare's preset, then ESLint                          |
 | `vp run format`       | Format with Oxfmt (`vp run format:check` only checks)                 |
 | `vp run type-check`   | Type-check every package                                              |
-| `vp run test:unit`    | Unit tests: domain rules, web utilities, migrator, tools              |
+| `vp run test:unit`    | Unit tests: domain rules, web utilities, migrator                     |
 | `vp run test:nuxt`    | Web component and composable tests in a Nuxt environment              |
 | `vp run test:db`      | Server modules, each test file on a fresh, migrated database (Docker) |
 | `vp run test:e2e:db`  | Migration tests against PostgreSQL (Docker)                           |
@@ -89,7 +89,6 @@ A pnpm workspace:
 | `apps/web` | `@osi/owe-yeah-web` | Nuxt 4 SPA with Nuxt UI, offline storage in IndexedDB, and the Nitro server with its API |
 | `apps/migrator` | `@osi/owe-yeah-migrator` | One-shot step that applies the SQL migrations in `apps/migrator/migrations` and exits |
 | `packages/domain` | `@osi/owe-yeah-domain` | Pure TypeScript domain rules on exact rationals, shared by the browser and the server |
-| `tools/oxlint/anti-slop` |  | Custom Oxlint rules |
 | `tools/screenshots` | `@osi/owe-yeah-screenshots` | Seeds Trips into a running app and captures every screen for design reviews |
 
 ## Deployment

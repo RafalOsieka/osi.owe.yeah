@@ -10,11 +10,13 @@ import {
   multiply,
   roundMoney,
   shareBreakdown,
-  type Expense,
-  type LineItem,
-  type LineItemShares,
-  type Participant,
-  type Rational,
+} from '@osi/owe-yeah-domain';
+import type {
+  Expense,
+  LineItem,
+  LineItemShares,
+  Participant,
+  Rational,
 } from '@osi/owe-yeah-domain';
 
 // An Expense in full, as its detail page and an old Revision show it: the full title, total,
@@ -61,7 +63,9 @@ const discountText = useDiscountText();
 
 // What differs from `against`, and that version's parts paid and shares, to compare by row.
 const other = computed(() => {
-  if (!against) return null;
+  if (!against) {
+    return null;
+  }
   const { total, paid, shares } = expenseShares(against);
   const now = formatMoney(total, against.currency, locale.value);
   return { fields: changedFields(expense, against), now, paid, shares };
@@ -72,7 +76,7 @@ const other = computed(() => {
 const MARK = 'rounded-sm bg-accented box-decoration-clone px-1.5';
 // The hero's total is large, so its mark takes a wider pad.
 const HERO_TOTAL_MARK = 'rounded-sm bg-accented box-decoration-clone px-3';
-const marked = (...fields: ExpenseField[]) =>
+const marked = (...fields: Array<ExpenseField>) =>
   fields.some((field) => other.value?.fields.includes(field)) ? MARK : '';
 const totalMarked = () => (marked('amount', 'currency') ? HERO_TOTAL_MARK : '');
 // A payer's part or a share marked where the other version has a different one.
@@ -226,7 +230,9 @@ function scrollToLine(id: string): void {
 // The total in the Trip currency, when the Expense is in another one.
 const conversion = computed(() => {
   const { currency } = trip.value;
-  if (!converted || expense.currency === currency) return null;
+  if (!converted || expense.currency === currency) {
+    return null;
+  }
   const found = expenseRate(expense, trip.value);
   const manual = manualRateText();
   if (!found) {
@@ -253,7 +259,9 @@ const conversion = computed(() => {
 // charged"; `null` without one.
 function manualRateText(): string | null {
   const { manualRate } = expense;
-  if (!manualRate) return null;
+  if (!manualRate) {
+    return null;
+  }
   if (manualRate.kind === 'rate') {
     return t('rate.manualTypedRate', {
       from: expense.currency,

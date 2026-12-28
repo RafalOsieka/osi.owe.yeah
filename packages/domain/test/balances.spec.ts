@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  balances,
-  rational,
-  roundMoney,
-  type StoredExpense,
-  type RateEntry,
-  type ServerTrip,
-} from '@osi/owe-yeah-domain';
+import { balances, rational, roundMoney } from '@osi/owe-yeah-domain';
+import type { StoredExpense, RateEntry, ServerTrip } from '@osi/owe-yeah-domain';
 
 const kasia = { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' };
 const ania = { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' };
 const ola = { id: '019a2b3c-4d5e-7f00-8a1b-000000000003', name: 'Ola' };
 
-function expense(id: string, mainPayerId: string, unitPrice: number, participantIds: string[]) {
+function expense(
+  id: string,
+  mainPayerId: string,
+  unitPrice: number,
+  participantIds: Array<string>,
+) {
   return {
     id,
     title: 'Expense',
@@ -27,7 +26,7 @@ function expense(id: string, mainPayerId: string, unitPrice: number, participant
 }
 
 /** A pulled Trip with the rate table its Expenses are converted with. */
-type Trip = ServerTrip & { rates: RateEntry[] };
+type Trip = ServerTrip & { rates: Array<RateEntry> };
 
 const trip: Trip = {
   id: '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b',
@@ -104,22 +103,24 @@ describe('balances', () => {
   });
 });
 
-describe('Repayments in balances', () => {
-  /** A Repayment of `minor` cents from `payerId` to `recipientId`. */
-  const repayment = (id: string, payerId: string, recipientId: string, minor: number) =>
-    ({
-      id,
-      title: 'Repayment',
-      currency: 'EUR',
-      time: { instant: '2026-07-15T10:00:00Z', zone: 'Europe/Zagreb' },
-      mainPayerId: payerId,
-      recipientId,
-      amount: minor,
-      version: 1,
-      deleted: false,
-      edited: null,
-    }) satisfies StoredExpense;
+const exact = (amount: bigint) => ({ amount: rational(amount), provisional: false });
 
+/** A Repayment of `minor` cents from `payerId` to `recipientId`. */
+const repayment = (id: string, payerId: string, recipientId: string, minor: number) =>
+  ({
+    id,
+    title: 'Repayment',
+    currency: 'EUR',
+    time: { instant: '2026-07-15T10:00:00Z', zone: 'Europe/Zagreb' },
+    mainPayerId: payerId,
+    recipientId,
+    amount: minor,
+    version: 1,
+    deleted: false,
+    edited: null,
+  }) satisfies StoredExpense;
+
+describe('Repayments in balances', () => {
   // Kasia pays 30.00 EUR for all three; Ania repays her 10.00 and Ola 5.00.
   const serverTrip: Trip = {
     ...trip,
@@ -129,7 +130,6 @@ describe('Repayments in balances', () => {
       repayment('019a2b3c-4d5e-7f00-8a1b-0000000000e3', ola.id, kasia.id, 500),
     ],
   };
-  const exact = (amount: bigint) => ({ amount: rational(amount), provisional: false });
 
   it('keeps what was paid towards Expenses apart from the Repayments made and received', () => {
     expect(
@@ -156,10 +156,10 @@ describe('Repayments in balances', () => {
   });
 });
 
-describe('rounded balances', () => {
-  const rounded = (serverTrip: Trip) =>
-    balances(serverTrip).map(({ rounded }) => roundMoney(rounded, 'EUR').decimal);
+const rounded = (serverTrip: Trip) =>
+  balances(serverTrip).map(({ rounded }) => roundMoney(rounded, 'EUR').decimal);
 
+describe('rounded balances', () => {
   it('add up to zero, the cent left over going to the lowest Participant id on a tie', () => {
     // 10.00 EUR for three: +6.666…, −3.333…, −3.333…, all with the same remainder. Ola,
     // with the highest id, comes first in the Trip but last on the tie.

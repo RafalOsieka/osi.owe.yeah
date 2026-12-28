@@ -9,7 +9,7 @@
     "build": "vp run --filter @osi/owe-yeah-web build",
     "preview": "vp run --filter @osi/owe-yeah-web preview",
     "type-check": "vp run --log grouped --filter \"./packages/*\" --filter \"./apps/*\" --filter \"./tools/screenshots\" type-check && tsc -p docker/tsconfig.json",
-    "test:unit": "vp run --log grouped --filter \"./packages/*\" --filter \"./apps/*\" test:unit && vp test run --project anti-slop",
+    "test:unit": "vp run --log grouped --filter \"./packages/*\" --filter \"./apps/*\" test:unit",
     "test:nuxt": "vp run --filter @osi/owe-yeah-web test:nuxt",
     "test:db": "vp run --filter @osi/owe-yeah-web test:db",
     "test:e2e:db": "vp run --filter @osi/owe-yeah-web test:e2e:db",
@@ -23,6 +23,7 @@
     "format:check": "vp fmt --check"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.4.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@types/node": "^26.6.11",

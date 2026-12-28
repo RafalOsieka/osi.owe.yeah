@@ -18,7 +18,9 @@ import { keepPendingSignIn } from '../../../utils/account-access';
  */
 export default defineEventHandler(async (event) => {
   const provider = getRouterParam(event, 'provider');
-  if (!signIn().offers(provider)) throw createError({ status: 404 });
+  if (!signIn().offers(provider)) {
+    throw createError({ status: 404 });
+  }
   const returnTo = returnPath(z.string().catch('/').parse(getQuery(event).returnTo));
   try {
     const { url, pending } = await signIn().start(provider, returnTo);

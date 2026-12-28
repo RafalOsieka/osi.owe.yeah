@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { roundMoney, type Participant, type SuggestedRepayment } from '@osi/owe-yeah-domain';
+import { roundMoney } from '@osi/owe-yeah-domain';
+import type { Participant, SuggestedRepayment } from '@osi/owe-yeah-domain';
 import type { VNode } from 'vue';
 
 // Suggested Repayments, one settlement row each wherever they show: the avatars (a second one
@@ -22,8 +23,8 @@ const {
   recordable = true,
   compact = false,
 } = defineProps<{
-  suggestions: readonly SuggestedRepayment[];
-  participants: readonly Participant[];
+  suggestions: ReadonlyArray<SuggestedRepayment>;
+  participants: ReadonlyArray<Participant>;
   tripId: string;
   currency: string;
   you?: string | null;
@@ -31,7 +32,7 @@ const {
   recordable?: boolean;
   compact?: boolean;
 }>();
-defineSlots<{ action?: (props: { suggestion: SuggestedRepayment }) => VNode[] }>();
+defineSlots<{ action?: (props: { suggestion: SuggestedRepayment }) => Array<VNode> }>();
 
 const { t, locale } = useI18n();
 
@@ -43,9 +44,11 @@ const rows = computed(() => {
     const recipient = byId.get(recipientId);
     const own = payerId === you || recipientId === you;
     let text: string;
-    if (payerId === you) text = t('balances.youPay', { name: recipient?.name ?? '?' });
-    else if (recipientId === you) text = t('balances.paysYou', { name: payer?.name ?? '?' });
-    else {
+    if (payerId === you) {
+      text = t('balances.youPay', { name: recipient?.name ?? '?' });
+    } else if (recipientId === you) {
+      text = t('balances.paysYou', { name: payer?.name ?? '?' });
+    } else {
       text = t('balances.pays', { payer: payer?.name ?? '?', recipient: recipient?.name ?? '?' });
     }
     const money = formatMoney(amount, currency, locale.value);

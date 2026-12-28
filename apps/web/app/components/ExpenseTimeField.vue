@@ -18,7 +18,9 @@ const open = ref(false);
 watch(
   () => error,
   (broken) => {
-    if (broken) open.value = true;
+    if (broken) {
+      open.value = true;
+    }
   },
   { immediate: true },
 );
@@ -34,7 +36,9 @@ const zones = computed(() => {
 // A local date and time is not an instant, so it is formatted in UTC to keep the device's
 // zone from shifting it. Today's date reads "Today".
 const time = computed(() => {
-  if (!local.value) return '';
+  if (!local.value) {
+    return '';
+  }
   const at = new Date(`${local.value}:00Z`);
   const hourCycle = deviceHourCycle();
   const today = local.value.slice(0, 10) === new Date().toLocaleDateString('sv');

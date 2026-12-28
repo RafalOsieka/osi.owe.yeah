@@ -16,8 +16,8 @@ const {
   bars = true,
 } = defineProps<{
   /** In the Trip's order, as `balances()` gives them. */
-  balances: readonly ParticipantBalance[];
-  participants: readonly Participant[];
+  balances: ReadonlyArray<ParticipantBalance>;
+  participants: ReadonlyArray<Participant>;
   currency: string;
   you?: string | null;
   bars?: boolean;

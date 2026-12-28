@@ -12,10 +12,12 @@ const emit = defineEmits<{ save: [email: string | null] }>();
 const { t } = useI18n();
 const state = reactive({ email: '' });
 watch(open, (now) => {
-  if (now) state.email = email ?? '';
+  if (now) {
+    state.email = email ?? '';
+  }
 });
 
-function validate(form: Partial<typeof state>): FormError[] {
+function validate(form: Partial<typeof state>): Array<FormError> {
   return form.email?.trim() && !invitationEmailSchema.safeParse(form.email).success
     ? [{ name: 'email', message: t('invite.emailInvalid') }]
     : [];

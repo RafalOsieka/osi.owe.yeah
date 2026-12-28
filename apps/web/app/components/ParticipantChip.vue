@@ -26,7 +26,6 @@ const checked = defineModel<boolean>('checked', { required: true });
 const { you } = useOpenTrip();
 
 function change(event: Event): void {
-  // SAFETY: the listener sits on the <input> itself.
   checked.value = (event.currentTarget as HTMLInputElement).checked;
 }
 </script>

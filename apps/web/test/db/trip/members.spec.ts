@@ -15,6 +15,8 @@ import { join, newAccount, useMigratedDatabase } from '../database';
 
 const describeDb = describeWithDocker();
 
+const refuse = () => false;
+
 describeDb('Trip members', () => {
   const db = useMigratedDatabase();
 
@@ -139,7 +141,6 @@ describeDb('Trip members', () => {
     const { trip, account } = await createdTrip();
     const tatry = newTrip('Tatry', [participant('Ola')]);
     const members = createTripMembers(db());
-    const refuse = () => false;
 
     expect(
       await members.openForPush(trip.id, account, { changes: creation(trip) }, refuse),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CURRENCIES, type Currency } from '@osi/owe-yeah-domain';
+import { CURRENCIES } from '@osi/owe-yeah-domain';
+import type { Currency } from '@osi/owe-yeah-domain';
 
 // The Expense currency as a touch-sized pill beside the amount, showing its code; it opens a
 // searchable list of every currency in circulation, e.g. "HUF · Hungarian Forint". A hairline

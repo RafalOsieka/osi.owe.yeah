@@ -1,8 +1,11 @@
 import { takenOff } from './discount.ts';
-import { expenseKind, type Expense } from './expense.ts';
+import { expenseKind } from './expense.ts';
+import type { Expense } from './expense.ts';
 import { goodsMinor, isDepositRefund } from './line-item.ts';
-import { add, divide, multiply, negate, rational, type Rational } from './rational.ts';
-import { convertible, type TripExpenses } from './settle-up.ts';
+import { add, divide, multiply, negate, rational } from './rational.ts';
+import type { Rational } from './rational.ts';
+import { convertible } from './settle-up.ts';
+import type { TripExpenses } from './settle-up.ts';
 import { lineItemShares, receiptShares, spread } from './shares.ts';
 
 /**
@@ -36,7 +39,7 @@ export type BreakdownPart = (typeof BREAKDOWN_PARTS)[number];
 export type ShareBreakdown = {
   share: Rational;
   /** The parts that are not zero, in `BREAKDOWN_PARTS` order; they add up to `share`. */
-  parts: readonly { part: BreakdownPart; amount: Rational; provisional: boolean }[];
+  parts: ReadonlyArray<{ part: BreakdownPart; amount: Rational; provisional: boolean }>;
 };
 
 type PartTotal = { amount: Rational; provisional: boolean };
@@ -70,7 +73,9 @@ function addExpense(
   };
 
   const kinded = expenseKind(expense);
-  if (kinded.kind === 'repayment') return;
+  if (kinded.kind === 'repayment') {
+    return;
+  }
   const { lineItems, discount, currency, mainPayerId } = kinded.expense;
   const { assigned, unassigned } = receiptShares(kinded.expense);
   if (kinded.kind === 'receipt') {
@@ -93,7 +98,9 @@ function addExpense(
     credit(kinded.kind === 'income' ? 'income' : 'expenses', assigned);
   }
   // Whatever nobody has been given yet is the Main payer's own until it is.
-  if (unassigned.numerator !== 0n) credit('unassigned', new Map([[mainPayerId, unassigned]]));
+  if (unassigned.numerator !== 0n) {
+    credit('unassigned', new Map([[mainPayerId, unassigned]]));
+  }
 }
 
 function toBreakdown(parts: ReadonlyMap<BreakdownPart, PartTotal> | undefined): ShareBreakdown {
@@ -123,7 +130,8 @@ export function shareBreakdown(expense: Expense): ReadonlyMap<string, ShareBreak
  */
 export function shareBreakdowns(trip: TripExpenses): ReadonlyMap<string, ShareBreakdown> {
   const totals: PartTotals = new Map();
-  for (const { expense, ...conversion } of convertible(trip))
+  for (const { expense, ...conversion } of convertible(trip)) {
     addExpense(totals, expense, conversion);
+  }
   return new Map(trip.participants.map(({ id }) => [id, toBreakdown(totals.get(id))]));
 }

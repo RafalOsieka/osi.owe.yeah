@@ -8,9 +8,13 @@ import { createError, defineEventHandler, getRequestHeader, getRequestURL } from
  * the server (after a rollback) is refused too, but not told to update: its outbox waits.
  */
 export default defineEventHandler((event) => {
-  if (!getRequestURL(event).pathname.startsWith('/api/')) return;
+  if (!getRequestURL(event).pathname.startsWith('/api/')) {
+    return;
+  }
   const spoken = Number(getRequestHeader(event, SYNC_SCHEMA_HEADER) ?? 0);
-  if (spoken === SYNC_SCHEMA_VERSION) return;
+  if (spoken === SYNC_SCHEMA_VERSION) {
+    return;
+  }
   if (spoken > SYNC_SCHEMA_VERSION) {
     throw createError({ status: 409, statusText: 'Sync schema newer than the server' });
   }

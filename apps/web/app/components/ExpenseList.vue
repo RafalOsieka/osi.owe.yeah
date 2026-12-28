@@ -8,8 +8,8 @@ import {
   rateSummary,
   spendingTotal,
   yourView,
-  type Rational,
 } from '@osi/owe-yeah-domain';
+import type { Rational } from '@osi/owe-yeah-domain';
 import type { LocalExpense, LocalTrip } from '~/sync/local-trip';
 
 // The Trip's Expenses, newest first, under a heading for each Expense's own local day with
@@ -46,7 +46,9 @@ const money = (amount: Rational, currency: string) => formatMoney(amount, curren
 // share is not a debt; and the others' part of money you received for them too, which you now
 // owe, in red, as Balances says it.
 function forYou(expense: LocalExpense): { text: string; tone: string } | null {
-  if (you === null) return null;
+  if (you === null) {
+    return null;
+  }
   const view = yourView(expense, you);
   const amount = view.kind === 'notForYou' ? '' : money(view.amount, expense.currency);
   switch (view.kind) {
@@ -70,23 +72,32 @@ function forYou(expense: LocalExpense): { text: string; tone: string } | null {
 // What needs attention about a row, leading its second line in amber: a Conflict to resolve,
 // or no rate yet, or only a Provisional one.
 function flagOf(expense: LocalExpense): string | null {
-  if (expense.unsynced?.status === 'conflict') return t('sync.conflictBadge');
+  if (expense.unsynced?.status === 'conflict') {
+    return t('sync.conflictBadge');
+  }
   const rate = expenseRate(expense, trip);
-  if (rate === null) return t('rate.missingBadge');
+  if (rate === null) {
+    return t('rate.missingBadge');
+  }
   return rate.provisional ? t('rate.provisionalBadge') : null;
 }
+
+const nameOf = (id: string) => participants.value.get(id)?.name ?? '?';
 
 // A row's summary by the Expense's kind, e.g. "Kasia paid · for all 4", "You paid · for 2" or
 // "Kasia → Marta", saying "you" in place of your own name.
 function summaryOf(expense: LocalExpense, forWhom: string): string {
-  const nameOf = (id: string) => participants.value.get(id)?.name ?? '?';
   const paidByYou = expense.mainPayerId === you;
   const kinded = expenseKind(expense);
   switch (kinded.kind) {
     case 'repayment': {
       const { mainPayerId, recipientId } = kinded.expense;
-      if (paidByYou) return t('balances.youPay', { name: nameOf(recipientId) });
-      if (recipientId === you) return t('balances.paysYou', { name: nameOf(mainPayerId) });
+      if (paidByYou) {
+        return t('balances.youPay', { name: nameOf(recipientId) });
+      }
+      if (recipientId === you) {
+        return t('balances.paysYou', { name: nameOf(mainPayerId) });
+      }
       return t('repayment.fromTo', { payer: nameOf(mainPayerId), recipient: nameOf(recipientId) });
     }
     case 'income':

@@ -11,7 +11,7 @@ const {
   size = 'xs',
   colors,
 } = defineProps<{
-  participants: readonly Participant[];
+  participants: ReadonlyArray<Participant>;
   /** How many faces to show before "+N". */
   max: number;
   size?: 'xs' | 'sm';

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { yourView, expenseShares, rational, type Expense } from '@osi/owe-yeah-domain';
+import { yourView, expenseShares, rational } from '@osi/owe-yeah-domain';
+import type { Expense } from '@osi/owe-yeah-domain';
 
 const kasia = '019a2b3c-4d5e-7f00-8a1b-000000000001';
 const ania = '019a2b3c-4d5e-7f00-8a1b-000000000002';
 const ola = '019a2b3c-4d5e-7f00-8a1b-000000000003';
 
-function expense(mainPayerId: string, unitPrice: number, participantIds: string[]): Expense {
+function expense(mainPayerId: string, unitPrice: number, participantIds: Array<string>): Expense {
   return {
     id: '019a2b3c-4d5e-7f00-8a1b-0000000000e1',
     title: 'Fuel',

@@ -1,4 +1,5 @@
-import { NO_SUCH_INVITATION, type JoinResponse } from '@osi/owe-yeah-domain';
+import { NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
+import type { JoinResponse } from '@osi/owe-yeah-domain';
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server';
 import { invitations } from '../../../trip';
 import { requireAccount } from '../../../utils/account-access';
@@ -16,7 +17,9 @@ export default defineEventHandler(async (event): Promise<JoinResponse> => {
     invitationToken(event),
     accountId,
   );
-  if (!joined) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if (!joined) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
   if ('refused' in joined) {
     throw createError({ status: 403, statusText: 'Not the Invitation email' });
   }

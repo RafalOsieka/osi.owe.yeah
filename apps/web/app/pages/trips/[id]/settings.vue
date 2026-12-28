@@ -19,7 +19,9 @@ const { t } = useI18n();
 const { support } = usePushNotifications();
 // Blocked by the browser comes first: nothing arrives then, even if this device turned them on.
 const notificationsState = computed(() => {
-  if (support.value === 'denied') return t('notifications.blocked');
+  if (support.value === 'denied') {
+    return t('notifications.blocked');
+  }
   return notifications.value.subscription ? t('notifications.on') : t('notifications.off');
 });
 
@@ -28,7 +30,9 @@ const full = computed(() => trip.value.participants.length >= PARTICIPANT_LIMIT)
 
 // Invited: the Participants without an Account who have a live Invitation, once known.
 const invited = computed(() => {
-  if (!invitations.value) return null;
+  if (!invitations.value) {
+    return null;
+  }
   const live = new Set(trip.value.participants.map(({ id }) => id));
   const accounts = new Set(trip.value.accounts.map(({ participantId }) => participantId));
   return invitations.value.filter(

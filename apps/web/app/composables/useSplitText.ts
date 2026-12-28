@@ -5,11 +5,13 @@ import {
   parseMoney,
   splitParticipantIds,
   spread,
-  type Discount,
-  type LineItem,
-  type LineItemShares,
-  type Participant,
-  type Rational,
+} from '@osi/owe-yeah-domain';
+import type {
+  Discount,
+  LineItem,
+  LineItemShares,
+  Participant,
+  Rational,
 } from '@osi/owe-yeah-domain';
 import type { DraftSplit } from '~/utils/expense-draft';
 
@@ -29,12 +31,12 @@ export function useSplitText() {
 
   return (
     split: DraftSplit,
-    participants: readonly Participant[],
+    participants: ReadonlyArray<Participant>,
     {
       currency,
       item,
       everyone = participants,
-    }: { currency?: string; item?: LineItem | null; everyone?: readonly Participant[] } = {},
+    }: { currency?: string; item?: LineItem | null; everyone?: ReadonlyArray<Participant> } = {},
   ): string => {
     const nameOf = (id: string) =>
       everyone.find((participant) => participant.id === id)?.name ?? '?';
@@ -53,7 +55,9 @@ export function useSplitText() {
     const mode = discountedShares
       ? t('receipt.amountsAfterLineDiscount')
       : t(`receipt.mode.${split.mode}`);
-    if (ids.length === 0) return `${mode} · ${t('receipt.nobodyYet')}`;
+    if (ids.length === 0) {
+      return `${mode} · ${t('receipt.nobodyYet')}`;
+    }
     if (
       split.mode === 'even' &&
       ids.length === participants.length &&
@@ -71,7 +75,9 @@ export function useSplitText() {
           : split.mode === 'amounts' && currency
             ? split.parts.flatMap(({ participantId, amount }) => {
                 // An Amount is as typed; one that can't be read shows that way.
-                if (amount.trim() === '') return [];
+                if (amount.trim() === '') {
+                  return [];
+                }
                 const minor = parseMoney(amount, currency);
                 const shown =
                   minor === null
@@ -107,7 +113,9 @@ export function useUnassignedText() {
       afterOnly = false,
     }: { withValue?: boolean; after?: Rational | null; afterOnly?: boolean } = {},
   ): string | null => {
-    if (shares.unassigned.numerator === 0n) return null;
+    if (shares.unassigned.numerator === 0n) {
+      return null;
+    }
     const money = (amount: Rational) => formatMoney(amount, currency, locale.value);
     // The value said, and what it comes to after the Receipt discount when said with its words.
     const value = money(afterOnly && after ? after : shares.unassigned);
@@ -121,7 +129,9 @@ export function useUnassignedText() {
       unassigned: shares.unassignedUnits,
       quantity: item.quantity,
     });
-    if (!withValue) return text;
+    if (!withValue) {
+      return text;
+    }
     return `${text} · ${discounted || value}`;
   };
 }
@@ -143,14 +153,16 @@ export function useUnassignedHeadline() {
     payer,
     yours,
   }: {
-    lineItems: readonly LineItemShares[];
+    lineItems: ReadonlyArray<LineItemShares>;
     unassigned: Rational;
     currency: string;
     payer: Participant | undefined;
     yours: boolean;
   }): { text: string; inUnits: boolean } | null => {
     const open = lineItems.filter((shares) => shares.unassigned.numerator !== 0n);
-    if (open.length === 0) return null;
+    if (open.length === 0) {
+      return null;
+    }
     const units = open.map(({ unassignedUnits }) => unassignedUnits);
     const inUnits = units.every((count) => count !== undefined);
     const what = inUnits
@@ -189,7 +201,9 @@ export function useDiscountText() {
   return (discount: Discount, off: Rational, currency: string, asLine = false): string => {
     const amount = formatMoney(negate(off), currency, locale.value);
     if (discount.kind === 'amount') {
-      if (!asLine) return amount;
+      if (!asLine) {
+        return amount;
+      }
       const what = t('receipt.amountOff', { amount: formatMoney(off, currency, locale.value) });
       return t('receipt.discountIncluded', { discount: what });
     }
@@ -197,7 +211,9 @@ export function useDiscountText() {
       style: 'percent',
       maximumFractionDigits: 2,
     }).format(discount.basisPoints / 10_000);
-    if (!asLine) return t('receipt.percentOff', { percent, amount });
+    if (!asLine) {
+      return t('receipt.percentOff', { percent, amount });
+    }
     const what = t('receipt.percentOffLine', {
       percent,
       amount: formatMoney(off, currency, locale.value),

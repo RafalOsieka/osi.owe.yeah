@@ -23,7 +23,9 @@ const { phase, held, confirm, resolve } = useHeldChanges({
   async letGo(discardHeld) {
     // Held changes don't send: what is left to sign out with.
     sending.value = discardHeld ? 0 : Math.max(0, unsynced.value - held.value.length);
-    if ((await signOut({ discardHeld })) === 'held') return 'held';
+    if ((await signOut({ discardHeld })) === 'held') {
+      return 'held';
+    }
     open.value = false;
     toast.add({ title: t('account.signOut.done'), icon: 'i-lucide-log-out' });
     await navigateTo('/', { replace: true });

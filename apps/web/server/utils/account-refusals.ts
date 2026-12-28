@@ -12,10 +12,17 @@ import { notAdminError } from './trip-access';
 export function refuseUnlessChanged(
   result: { participantId: string } | Refused<AccountRefusal> | null,
 ): void {
-  if (result === null) throw createError({ status: 404, statusText: 'No such Account' });
-  if (!('refused' in result)) return;
-  if (result.refused === 'notAdmin') throw notAdminError();
-  if (result.refused === 'notOwner')
+  if (result === null) {
+    throw createError({ status: 404, statusText: 'No such Account' });
+  }
+  if (!('refused' in result)) {
+    return;
+  }
+  if (result.refused === 'notAdmin') {
+    throw notAdminError();
+  }
+  if (result.refused === 'notOwner') {
     throw createError({ status: 403, statusText: 'Not the Owner' });
+  }
   throw createError({ status: 409, statusText: "Not for the Trip's Owner" });
 }

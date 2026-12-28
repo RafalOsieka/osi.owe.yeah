@@ -22,7 +22,9 @@ class Subscriptions {
   subscribeCalls = 0;
 
   private throwIfOffline(): void {
-    if (this.offline) throw new Error('offline');
+    if (this.offline) {
+      throw new Error('offline');
+    }
   }
 
   async subscribe(tripId: string, request: SubscriptionRequest): Promise<void> {

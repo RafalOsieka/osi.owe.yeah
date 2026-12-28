@@ -4,11 +4,11 @@ import {
   meResponseSchema,
   newInvitationSchema,
   pullResponseSchema,
-  type InvitationRequest,
-  type Participant,
 } from '@osi/owe-yeah-domain';
+import type { InvitationRequest, Participant } from '@osi/owe-yeah-domain';
 import type { Browser, Page } from '@playwright/test';
-import { personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { personCookie, UI_OIDC_PORT } from '../harness/oidc-provider';
+import type { Person } from '../harness/oidc-provider';
 import { allow, DEFAULT_DATABASE_URL } from '../harness/postgres';
 import { SIGNED_OUT } from '../harness/signed-in';
 import { participant } from '../harness/trip-builders';
@@ -63,7 +63,9 @@ async function participantNamed(page: Page, address: string, name: string): Prom
   const pulled = await page.request.get(`/api${address}`, { headers: apiHeaders });
   const { trip } = pullResponseSchema.parse(await pulled.json());
   const found = trip?.participants.find((named) => named.name === name);
-  if (!found) throw new Error(`The Trip has no ${name}`);
+  if (!found) {
+    throw new Error(`The Trip has no ${name}`);
+  }
   return found;
 }
 
@@ -76,7 +78,9 @@ function tripsOnDevice(page: Page): Promise<number> {
         opened.onerror = () => reject(opened.error);
         opened.onsuccess = () => {
           const stores = opened.result.objectStoreNames;
-          if (!stores.contains('trips')) return resolve(0);
+          if (!stores.contains('trips')) {
+            return resolve(0);
+          }
           const counted = opened.result.transaction('trips').objectStore('trips').count();
           counted.onsuccess = () => resolve(counted.result);
         };

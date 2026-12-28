@@ -1,4 +1,5 @@
-import { rational, type RateEntry, type RateLookup } from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { RateEntry, RateLookup } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
@@ -11,7 +12,7 @@ const server = vi.hoisted(() => ({
 }));
 
 // The open Trip's rates on the device: none until a lookup brings one.
-const rates = ref<RateEntry[]>([]);
+const rates = ref<Array<RateEntry>>([]);
 
 const openTrip = withOpenTrip({
   trip: computed(() => ({
@@ -22,7 +23,9 @@ const openTrip = withOpenTrip({
   // As the device does: a found entry joins the Trip's rates.
   async lookupRate(from: string, date: string) {
     const lookup = await server.lookupRate(from, date);
-    if (lookup.status === 'found') rates.value = [...rates.value, lookup.entry];
+    if (lookup.status === 'found') {
+      rates.value = [...rates.value, lookup.entry];
+    }
     return lookup;
   },
 });
@@ -46,7 +49,7 @@ function mountAt(day: string) {
   return mountSuspended(ExpenseCurrency, {
     props: {
       reading: {
-        total: rational(12500n),
+        total: rational(12_500n),
         time: { instant: `${day}T12:00:00Z`, zone: 'Europe/Budapest' },
         manualRate: undefined,
       },
@@ -59,7 +62,7 @@ function mountAt(day: string) {
 
 /** `instant` as the `reading` prop of the section, for a later day. */
 const readingOn = (day: string) => ({
-  total: rational(12500n),
+  total: rational(12_500n),
   time: { instant: `${day}T12:00:00Z`, zone: 'Europe/Budapest' },
   manualRate: undefined,
 });

@@ -1,19 +1,20 @@
-import {
-  PARTICIPANT_LIMIT,
-  tripSchema,
-  type InvitationEmailRequest,
-  type InvitationRequest,
-  type InvitationResponse,
-  type JoinResponse,
-  type NewInvitation,
-  type PendingInvitation,
-  type TripInvitation,
+import { PARTICIPANT_LIMIT, tripSchema } from '@osi/owe-yeah-domain';
+import type {
+  InvitationEmailRequest,
+  InvitationRequest,
+  InvitationResponse,
+  JoinResponse,
+  NewInvitation,
+  PendingInvitation,
+  TripInvitation,
 } from '@osi/owe-yeah-domain';
-import { and, asc, eq, inArray, isNull, notExists, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, notExists } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../db/client';
 import { accounts, invitations, participants, trips } from '../db/schema';
-import { isAdmin, isAdminIn, raiseVersion, type NotAdmin, type Refused } from './people-changes';
+import { isAdmin, isAdminIn, raiseVersion } from './people-changes';
+import type { NotAdmin, Refused } from './people-changes';
 import { lockTrip } from './store';
 import { hashToken, newToken } from '../utils/token';
 
@@ -56,7 +57,9 @@ export function createInvitations(db: Database) {
 
   /** The live Invitation `id` and `token` name, of a Trip the operator hasn't blocked. */
   async function find(tx: Database | Transaction, id: string, token: string) {
-    if (!z.uuid().safeParse(id).success) return undefined;
+    if (!z.uuid().safeParse(id).success) {
+      return undefined;
+    }
     const [invitation] = await tx
       .select(invitationColumns)
       .from(invitations)
@@ -76,7 +79,9 @@ export function createInvitations(db: Database) {
    * operator hasn't blocked: the Account's verified email stands in for the token.
    */
   async function findPending(tx: Database | Transaction, id: string, accountId: string) {
-    if (!z.uuid().safeParse(id).success) return undefined;
+    if (!z.uuid().safeParse(id).success) {
+      return undefined;
+    }
     const [invitation] = await tx
       .select({ ...invitationColumns, email: accounts.email })
       .from(invitations)
@@ -93,8 +98,10 @@ export function createInvitations(db: Database) {
    * The live Participants of the Trips `tripIds`, as the Trip store orders them, for showing an
    * Invitation (`shown`).
    */
-  async function peopleOf(tripIds: string[]) {
-    if (tripIds.length === 0) return [];
+  async function peopleOf(tripIds: Array<string>) {
+    if (tripIds.length === 0) {
+      return [];
+    }
     return db
       .select({ id: participants.id, name: participants.name, tripId: participants.tripId })
       .from(participants)
@@ -112,7 +119,9 @@ export function createInvitations(db: Database) {
       .filter((person) => person.tripId === tripId)
       .map(({ id, name }) => ({ id, name }));
     const you = everyone.find(({ id }) => id === participantId);
-    if (!you) return null;
+    if (!you) {
+      return null;
+    }
     const trip = tripSchema.parse({ id: tripId, name: tripName, currency });
     return { trip, you, participants: everyone };
   }
@@ -135,18 +144,24 @@ export function createInvitations(db: Database) {
       .select({ id: participants.id })
       .from(participants)
       .where(and(eq(participants.tripId, tripId), eq(participants.accountId, accountId)));
-    if (member) return { tripId };
+    if (member) {
+      return { tripId };
+    }
     const [account] = await tx
       .select({ email: accounts.email })
       .from(accounts)
       .where(eq(accounts.id, accountId));
-    if (!account || account.email !== invitation.email) return { refused: 'otherEmail' };
+    if (!account || account.email !== invitation.email) {
+      return { refused: 'otherEmail' };
+    }
 
     const [taken] = await tx
       .delete(invitations)
       .where(and(eq(invitations.id, invitation.id), live))
       .returning({ id: invitations.id });
-    if (!taken) return null;
+    if (!taken) {
+      return null;
+    }
     await tx
       .update(participants)
       .set({ accountId, joinedAt: new Date() })
@@ -166,12 +181,18 @@ export function createInvitations(db: Database) {
     id: string,
     change: (tx: Transaction) => Promise<T | null>,
   ): Promise<T | NotAdmin | null> {
-    if (!z.uuid().safeParse(id).success) return null;
+    if (!z.uuid().safeParse(id).success) {
+      return null;
+    }
     return db.transaction(async (tx) => {
       await lockTrip(tx, tripId);
-      if (!(await isAdmin(tx, tripId, acting))) return { refused: 'notAdmin' } as const;
+      if (!(await isAdmin(tx, tripId, acting))) {
+        return { refused: 'notAdmin' } as const;
+      }
       const changed = await change(tx);
-      if (changed !== null) await raiseVersion(tx, tripId);
+      if (changed !== null) {
+        await raiseVersion(tx, tripId);
+      }
       return changed;
     });
   }
@@ -201,22 +222,34 @@ export function createInvitations(db: Database) {
           .from(participants)
           .where(eq(participants.tripId, tripId));
         const refuse = (refused: InvitationRefusal) => ({ refused });
-        if (!isAdminIn(people, acting)) return refuse('notAdmin');
+        if (!isAdminIn(people, acting)) {
+          return refuse('notAdmin');
+        }
 
         const participantId = participant.id;
         const existing = people.find(({ id }) => id === participantId);
-        if (existing?.removed) return refuse('noSuchParticipant');
-        if (existing?.accountId) return refuse('participantHasAccount');
+        if (existing?.removed) {
+          return refuse('noSuchParticipant');
+        }
+        if (existing?.accountId) {
+          return refuse('participantHasAccount');
+        }
         if (!existing) {
-          if (participant.kind === 'existing') return refuse('noSuchParticipant');
+          if (participant.kind === 'existing') {
+            return refuse('noSuchParticipant');
+          }
           const live = people.filter(({ removed }) => !removed).length;
-          if (live >= PARTICIPANT_LIMIT) return refuse('tooManyParticipants');
+          if (live >= PARTICIPANT_LIMIT) {
+            return refuse('tooManyParticipants');
+          }
           const [added] = await tx
             .insert(participants)
             .values({ id: participantId, name: participant.name, tripId })
             .onConflictDoNothing()
             .returning({ id: participants.id });
-          if (!added) return refuse('participantIdTaken');
+          if (!added) {
+            return refuse('participantIdTaken');
+          }
         }
 
         await tx.delete(invitations).where(eq(invitations.participantId, participantId));
@@ -226,7 +259,6 @@ export function createInvitations(db: Database) {
           .values({ tripId, participantId, email, tokenHash: hashToken(token) })
           .returning({ id: invitations.id });
         await raiseVersion(tx, tripId);
-        // SAFETY: an insert without a conflict clause returns its row or throws.
         return { id: created!.id, token };
       });
     },
@@ -235,8 +267,10 @@ export function createInvitations(db: Database) {
      * The Trip's live Invitations, with their emails, for its Admin `acting`: only Admins see
      * them, never in the pull.
      */
-    async list(tripId: string, acting: string): Promise<TripInvitation[] | NotAdmin> {
-      if (!(await isAdmin(db, tripId, acting))) return { refused: 'notAdmin' };
+    async list(tripId: string, acting: string): Promise<Array<TripInvitation> | NotAdmin> {
+      if (!(await isAdmin(db, tripId, acting))) {
+        return { refused: 'notAdmin' };
+      }
       return db
         .select({
           id: invitations.id,
@@ -263,13 +297,14 @@ export function createInvitations(db: Database) {
           .delete(invitations)
           .where(and(eq(invitations.id, id), eq(invitations.tripId, tripId)))
           .returning({ participantId: invitations.participantId, email: invitations.email });
-        if (!old) return null;
+        if (!old) {
+          return null;
+        }
         const token = newToken();
         const [created] = await tx
           .insert(invitations)
           .values({ tripId, ...old, tokenHash: hashToken(token) })
           .returning({ id: invitations.id });
-        // SAFETY: an insert without a conflict clause returns its row or throws.
         return { id: created!.id, token };
       });
     },
@@ -325,7 +360,9 @@ export function createInvitations(db: Database) {
      */
     async open(id: string, token: string): Promise<InvitationResponse | null> {
       const invitation = await find(db, id, token);
-      if (!invitation) return null;
+      if (!invitation) {
+        return null;
+      }
       const seen = shown(invitation, await peopleOf([invitation.tripId]));
       return seen && { ...seen, email: invitation.email };
     },
@@ -354,7 +391,9 @@ export function createInvitations(db: Database) {
     ): Promise<JoinResponse | Refused<JoinRefusal> | null> {
       return db.transaction(async (tx) => {
         const invitation = await find(tx, id, token);
-        if (!invitation) return null;
+        if (!invitation) {
+          return null;
+        }
         return joinThrough(tx, invitation, accountId, eq(invitations.tokenHash, hashToken(token)));
       });
     },
@@ -364,7 +403,7 @@ export function createInvitations(db: Database) {
      * shows them: each with its Trip, the Participant it is for and the Trip's Participants.
      * Not those of a Trip the Account is in already, nor of a blocked one.
      */
-    async pending(accountId: string): Promise<PendingInvitation[]> {
+    async pending(accountId: string): Promise<Array<PendingInvitation>> {
       const inTrip = db
         .select({ id: participants.id })
         .from(participants)
@@ -394,7 +433,9 @@ export function createInvitations(db: Database) {
     async joinPending(id: string, accountId: string): Promise<JoinResponse | null> {
       return db.transaction(async (tx) => {
         const invitation = await findPending(tx, id, accountId);
-        if (!invitation) return null;
+        if (!invitation) {
+          return null;
+        }
         const joined = await joinThrough(
           tx,
           invitation,
@@ -414,14 +455,18 @@ export function createInvitations(db: Database) {
     async decline(id: string, accountId: string): Promise<{ id: string } | null> {
       return db.transaction(async (tx) => {
         const invitation = await findPending(tx, id, accountId);
-        if (!invitation) return null;
+        if (!invitation) {
+          return null;
+        }
         await lockTrip(tx, invitation.tripId);
         const [declined] = await tx
           .update(invitations)
           .set({ email: null })
           .where(and(eq(invitations.id, id), eq(invitations.email, invitation.email)))
           .returning({ id: invitations.id });
-        if (!declined) return null;
+        if (!declined) {
+          return null;
+        }
         await raiseVersion(tx, invitation.tripId);
         return declined;
       });

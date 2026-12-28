@@ -2,10 +2,8 @@ import {
   newInvitationSchema,
   tripInvitationSchema,
   tripInvitationsResponseSchema,
-  type InvitationEmailRequest,
-  type NewInvitation,
-  type TripInvitation,
 } from '@osi/owe-yeah-domain';
+import type { InvitationEmailRequest, NewInvitation, TripInvitation } from '@osi/owe-yeah-domain';
 
 /**
  * The open Trip's live Invitations, with their emails, for its Admins online, and what an Admin
@@ -20,7 +18,7 @@ export function useTripInvitations() {
   const online = useOnline();
   const admin = computed(() => isAdmin(trip.value.accounts, you.value?.id));
   const tripId = trip.value.id;
-  const known = useState<TripInvitation[] | null>(`invitations:${tripId}`, () => null);
+  const known = useState<Array<TripInvitation> | null>(`invitations:${tripId}`, () => null);
   const failed = ref(false);
 
   async function refresh(): Promise<void> {
@@ -39,7 +37,9 @@ export function useTripInvitations() {
   watch(
     [admin, online],
     ([isAdminNow, isOnline]) => {
-      if (isAdminNow && isOnline) void refresh();
+      if (isAdminNow && isOnline) {
+        void refresh();
+      }
     },
     { immediate: true },
   );

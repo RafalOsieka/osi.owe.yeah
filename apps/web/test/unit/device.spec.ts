@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import { DeviceDb } from '../../app/sync/db';
-import { createDevice, OfflineError, type Transport } from '../../app/sync/device';
+import { createDevice, OfflineError } from '../../app/sync/device';
+import type { Transport } from '../../app/sync/device';
 import { newTrip, participant, plainExpense } from '../e2e/harness/trip-builders';
 
 // The device's sync is tested against the real Trip sync (`test/db/device`, ADR 0004); these

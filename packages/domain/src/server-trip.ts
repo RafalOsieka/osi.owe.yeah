@@ -59,8 +59,12 @@ export function revisionKind(
   previous: Pick<Revision, 'deleted'> | null,
   deleted: boolean,
 ): RevisionKind {
-  if (!previous) return 'added';
-  if (deleted) return 'deleted';
+  if (!previous) {
+    return 'added';
+  }
+  if (deleted) {
+    return 'deleted';
+  }
   return previous.deleted ? 'restored' : 'edited';
 }
 

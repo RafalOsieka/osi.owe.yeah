@@ -12,13 +12,8 @@ import {
 } from '@osi/owe-yeah-domain';
 import { z } from 'zod';
 import { DeviceDb } from '~/sync/db';
-import {
-  createDevice,
-  OfflineError,
-  SignedOutError,
-  type Device,
-  type Transport,
-} from '~/sync/device';
+import { createDevice, OfflineError, SignedOutError } from '~/sync/device';
+import type { Device, Transport } from '~/sync/device';
 
 /** The body of the server's own 404 for a Trip the Account isn't in (`NO_SUCH_TRIP`). */
 const noSuchTripSchema = z.object({ statusMessage: z.literal(NO_SUCH_TRIP) });
@@ -51,9 +46,15 @@ export function createHttpTransport(): Transport {
           ignoreResponseError: true,
         })
         .catch(offline);
-      if (response.status === 401) throw new SignedOutError();
-      if (notInTrip(response)) return 'notInTrip';
-      if (!response.ok) throw new Error(`Push failed with ${response.status}`);
+      if (response.status === 401) {
+        throw new SignedOutError();
+      }
+      if (notInTrip(response)) {
+        return 'notInTrip';
+      }
+      if (!response.ok) {
+        throw new Error(`Push failed with ${response.status}`);
+      }
       return pushResponseSchema.parse(response._data);
     },
     async pull(tripId, since) {
@@ -63,9 +64,15 @@ export function createHttpTransport(): Transport {
           ignoreResponseError: true,
         })
         .catch(offline);
-      if (response.status === 401) throw new SignedOutError();
-      if (notInTrip(response)) return 'notInTrip';
-      if (!response.ok) throw new Error(`Pull failed with ${response.status}`);
+      if (response.status === 401) {
+        throw new SignedOutError();
+      }
+      if (notInTrip(response)) {
+        return 'notInTrip';
+      }
+      if (!response.ok) {
+        throw new Error(`Pull failed with ${response.status}`);
+      }
       return pullResponseSchema.parse(response._data);
     },
     async myTrips() {
@@ -73,8 +80,12 @@ export function createHttpTransport(): Transport {
         // A connection that hangs counts as none, so the next refresh isn't stuck behind it.
         .raw('/api/trips', { ignoreResponseError: true, timeout: 15_000 })
         .catch(offline);
-      if (response.status === 401) throw new SignedOutError();
-      if (!response.ok) throw new Error(`My Trips failed with ${response.status}`);
+      if (response.status === 401) {
+        throw new SignedOutError();
+      }
+      if (!response.ok) {
+        throw new Error(`My Trips failed with ${response.status}`);
+      }
       return myTripsResponseSchema.parse(response._data);
     },
     async joinInvitation(invitationId) {
@@ -119,11 +130,15 @@ export function createHttpTransport(): Transport {
         body: request,
         ignoreResponseError: true,
       });
-      if (response.ok) return 'sent';
+      if (response.ok) {
+        return 'sent';
+      }
       // Only the server's own refusals name one (`server/notifications/reminders.ts`): a WAF block or a
       // rate limit in front of it answers 403 or 429 too, and is no refusal.
       const refusal = reminderRefusalSchema.safeParse(response._data);
-      if (!refusal.success) throw new Error(`Reminder failed with ${response.status}`);
+      if (!refusal.success) {
+        throw new Error(`Reminder failed with ${response.status}`);
+      }
       return refusal.data.refused;
     },
     async leave(tripId, you) {
@@ -134,8 +149,12 @@ export function createHttpTransport(): Transport {
         // A connection that hangs counts as none, so a first open isn't blank for minutes.
         .raw('/api/me', { ignoreResponseError: true, timeout: 10_000 })
         .catch(offline);
-      if (response.status === 401) throw new SignedOutError();
-      if (!response.ok) throw new Error(`Who is signed in failed with ${response.status}`);
+      if (response.status === 401) {
+        throw new SignedOutError();
+      }
+      if (!response.ok) {
+        throw new Error(`Who is signed in failed with ${response.status}`);
+      }
       return meResponseSchema.parse(response._data);
     },
     async signOut() {

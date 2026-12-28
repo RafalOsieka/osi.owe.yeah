@@ -1,5 +1,7 @@
-import { NO_SUCH_TRIP, type PushEnvelope } from '@osi/owe-yeah-domain';
-import { createError, getRouterParam, type RequestEvent } from 'nuxt/server';
+import { NO_SUCH_TRIP } from '@osi/owe-yeah-domain';
+import type { PushEnvelope } from '@osi/owe-yeah-domain';
+import { createError, getRouterParam } from 'nuxt/server';
+import type { RequestEvent } from 'nuxt/server';
 import { tripMembers } from '../trip';
 import type { Membership } from '../trip/members';
 import { requireAccount } from './account-access';
@@ -36,7 +38,9 @@ export async function requireTrip(
   if (membership === 'tooManyTrips') {
     throw createError({ status: 429, statusText: 'Too many new Trips' });
   }
-  if (!membership) throw createError({ status: 404, statusText: NO_SUCH_TRIP });
+  if (!membership) {
+    throw createError({ status: 404, statusText: NO_SUCH_TRIP });
+  }
   return { ...membership, sessionId };
 }
 

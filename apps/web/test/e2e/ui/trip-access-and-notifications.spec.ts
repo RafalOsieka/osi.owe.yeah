@@ -4,9 +4,11 @@ import {
   SYNC_SCHEMA_HEADER,
   SYNC_SCHEMA_VERSION,
 } from '@osi/owe-yeah-domain';
-import { request as apiRequest, type Page } from '@playwright/test';
+import { request as apiRequest } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
-import { expect, signedInAs, test, tripFor, tripWithExpenses, type PushService } from './fixtures';
+import { expect, signedInAs, test, tripFor, tripWithExpenses } from './fixtures';
+import type { PushService } from './fixtures';
 
 // Journeys of who sees a Trip and who "you" are in it, both decided by the Account (ADR 0007),
 // and the Notifications and Reminders that follow it.
@@ -24,14 +26,15 @@ async function standInForNotifications(page: Page, pushService: PushService): Pr
       get: () => localStorage.getItem('test-notification-permission') ?? 'granted',
     });
     Notification.requestPermission = async () => Notification.permission;
-    const subscription = {
+    const subscription: PushSubscription = {
       endpoint: subscriptionJson.endpoint,
+      expirationTime: null,
       options: { applicationServerKey: null, userVisibleOnly: true },
+      getKey: () => null,
       toJSON: () => subscriptionJson,
       unsubscribe: async () => true,
     };
-    // SAFETY: the app reads only these members of a PushSubscription.
-    PushManager.prototype.subscribe = async () => subscription as PushSubscription;
+    PushManager.prototype.subscribe = async () => subscription;
     PushManager.prototype.getSubscription = async () => null;
   }, pushSubscription);
 }
@@ -233,7 +236,9 @@ test('Remind shares a message while the debtor cannot be notified, then sends on
   );
   const { trip } = pulled;
   const [kasia, ania] = trip?.participants ?? [];
-  if (!trip || !kasia || !ania) throw new Error('The Trip has no Kasia and Ania');
+  if (!trip || !kasia || !ania) {
+    throw new Error('The Trip has no Kasia and Ania');
+  }
   const tripId = trip.id;
 
   await page.goto(path);

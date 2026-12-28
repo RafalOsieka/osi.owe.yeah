@@ -69,8 +69,11 @@ describeDb('committed migrations', () => {
     const { sql } = createDatabaseClient(databaseUrl, 1);
     try {
       const countApplied = async () =>
-        (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`)[0]
-          ?.n;
+        (
+          await sql<
+            Array<{ n: number }>
+          >`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`
+        )[0]?.n;
       const afterFirstRun = await countApplied();
 
       await runMigrations(databaseUrl);

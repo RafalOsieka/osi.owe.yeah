@@ -1,15 +1,11 @@
 import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
-import {
-  test as base,
-  expect,
-  type Browser,
-  type BrowserContext,
-  type Page,
-} from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
 import { createDatabaseClient } from '../../../server/db/client';
 import { join, removeFromTrip, signedInAccount } from '../../db/database';
-import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT, type Person } from '../harness/oidc-provider';
+import { DEFAULT_PERSON, personCookie, UI_OIDC_PORT } from '../harness/oidc-provider';
+import type { Person } from '../harness/oidc-provider';
 import { DEFAULT_DATABASE_URL, allow } from '../harness/postgres';
 import { startPushService } from '../harness/push-service';
 import { SIGNED_IN, SIGNED_OUT } from '../harness/signed-in';
@@ -66,10 +62,12 @@ export const test = base.extend<
 >({
   failOnCspViolation: [
     async ({ browser, context }, use) => {
-      const violations: string[] = [];
+      const violations: Array<string> = [];
       const watch = (watched: BrowserContext) =>
         watched.on('console', (message) => {
-          if (/Content.Security.Policy/i.test(message.text())) violations.push(message.text());
+          if (/Content.Security.Policy/i.test(message.text())) {
+            violations.push(message.text());
+          }
         });
       watch(context);
       browser.on('context', watch);
@@ -91,7 +89,9 @@ export const test = base.extend<
     { auto: true },
   ],
   storageState: async ({ storageState, browser, baseURL }, use) => {
-    if (storageState !== SIGNED_IN) return use(storageState);
+    if (storageState !== SIGNED_IN) {
+      return use(storageState);
+    }
     const subject = `alex-${uuidv7()}`;
     const person = { ...DEFAULT_PERSON, subject, email: `${subject}@example.com` };
     allow(DEFAULT_DATABASE_URL, person.email);
@@ -142,8 +142,8 @@ export const test = base.extend<
 export async function tripWithExpenses(
   page: Page,
   name: string,
-  participants: readonly string[],
-  expenses: readonly { title: string; amount: number; paidBy?: string }[] = [],
+  participants: ReadonlyArray<string>,
+  expenses: ReadonlyArray<{ title: string; amount: number; paidBy?: string }> = [],
 ): Promise<string> {
   const trip = newTrip(
     name,
@@ -175,7 +175,7 @@ export async function tripWithExpenses(
 export function tripFor(
   page: Page,
   name: string,
-  participants: readonly string[],
+  participants: ReadonlyArray<string>,
 ): Promise<string> {
   return tripWithExpenses(page, name, participants);
 }
@@ -200,13 +200,15 @@ export async function createTrip(
   page: Page,
   name: string,
   me: string,
-  others: readonly string[],
+  others: ReadonlyArray<string>,
 ): Promise<void> {
   await page.goto('/trips/new');
   await page.getByLabel('Trip name').fill(name);
   await page.getByLabel('Your name').fill(me);
   for (const [index, other] of others.entries()) {
-    if (index > 0) await page.getByRole('button', { name: 'Add another Participant' }).click();
+    if (index > 0) {
+      await page.getByRole('button', { name: 'Add another Participant' }).click();
+    }
     await page.getByLabel(`Participant ${index + 2}`).fill(other);
   }
   await page.getByRole('button', { name: 'Create Trip' }).click();

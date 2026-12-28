@@ -35,9 +35,14 @@ onMounted(() => {
   watch(
     bar,
     (now, before) => {
-      if (before) observer?.unobserve(before);
-      if (now) observer?.observe(now);
-      else barHeight.value = 0;
+      if (before) {
+        observer?.unobserve(before);
+      }
+      if (now) {
+        observer?.observe(now);
+      } else {
+        barHeight.value = 0;
+      }
     },
     { immediate: true },
   );

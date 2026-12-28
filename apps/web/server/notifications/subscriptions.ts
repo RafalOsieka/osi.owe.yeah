@@ -1,5 +1,6 @@
 import type { SubscriptionRequest } from '@osi/owe-yeah-domain';
-import { and, eq, getTableColumns, gt, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, ne, or } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { notificationSubscriptions, participants, sessions } from '../db/schema';
 import { lockTrip } from '../trip/store';
@@ -88,7 +89,9 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
             ne(notificationSubscriptions.sessionId, sessionId),
           ),
         );
-        if (others >= SUBSCRIPTION_LIMIT) return 'tripFull';
+        if (others >= SUBSCRIPTION_LIMIT) {
+          return 'tripFull';
+        }
         await tx
           .insert(notificationSubscriptions)
           .values({ tripId, sessionId, ...subscription })
@@ -113,7 +116,7 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     },
 
     /** The Trip's subscriptions that reach a Participant. */
-    async ofTrip(tripId: string): Promise<NotificationSubscription[]> {
+    async ofTrip(tripId: string): Promise<Array<NotificationSubscription>> {
       return subscribed(db, eq(notificationSubscriptions.tripId, tripId));
     },
 
@@ -121,7 +124,7 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     async ofParticipant(
       tripId: string,
       participantId: string,
-    ): Promise<NotificationSubscription[]> {
+    ): Promise<Array<NotificationSubscription>> {
       return subscribed(
         db,
         and(eq(notificationSubscriptions.tripId, tripId), eq(participants.id, participantId)),
@@ -129,7 +132,7 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
     },
 
     /** The Participants of the Trip some subscription reaches, each once. */
-    async reachable(tripId: string): Promise<string[]> {
+    async reachable(tripId: string): Promise<Array<string>> {
       const reached = await subscribed(db, eq(notificationSubscriptions.tripId, tripId));
       return [...new Set(reached.map(({ participantId }) => participantId))];
     },
@@ -142,8 +145,8 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
       gone,
       unencryptable,
     }: {
-      gone: readonly string[];
-      unencryptable: readonly NotificationSubscription[];
+      gone: ReadonlyArray<string>;
+      unencryptable: ReadonlyArray<NotificationSubscription>;
     }): Promise<void> {
       const pruned = [
         ...(gone.length > 0 ? [inArray(notificationSubscriptions.endpoint, [...gone])] : []),
@@ -156,7 +159,9 @@ export function createSubscriptions(db: Database, { anyEndpoint }: { anyEndpoint
           ),
         ),
       ];
-      if (pruned.length === 0) return;
+      if (pruned.length === 0) {
+        return;
+      }
       await db.delete(notificationSubscriptions).where(or(...pruned));
     },
   };

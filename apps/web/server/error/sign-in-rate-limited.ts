@@ -17,7 +17,9 @@ const SIGN_IN_PATH = /^\/auth\/[^/]+(\/callback)?$/;
  */
 export default defineNitroErrorHandler((error, event) => {
   const signingIn = SIGN_IN_PATH.exec(getRequestURL(event).pathname);
-  if (error.statusCode !== 429 || !signingIn) return;
+  if (error.statusCode !== 429 || !signingIn) {
+    return;
+  }
   const returnTo = signingIn[1]
     ? '/'
     : returnPath(z.string().catch('/').parse(getQuery(event).returnTo));

@@ -14,7 +14,9 @@ const PUSH_SERVICE_HOSTS = [
  */
 export function isKnownPushService(endpoint: string): boolean {
   const url = URL.parse(endpoint);
-  if (url?.protocol !== 'https:' || url.port !== '') return false;
+  if (url?.protocol !== 'https:' || url.port !== '') {
+    return false;
+  }
   const { hostname } = url;
   return PUSH_SERVICE_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`));
 }

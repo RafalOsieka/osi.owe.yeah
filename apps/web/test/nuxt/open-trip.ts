@@ -1,5 +1,7 @@
-import { fromPartial, type PartialDeep } from '@total-typescript/shoehorn';
-import { openTripKey, type OpenTrip } from '../../app/composables/useOpenTrip';
+import { fromPartial } from '@total-typescript/shoehorn';
+import type { PartialDeep } from '@total-typescript/shoehorn';
+import { openTripKey } from '../../app/composables/useOpenTrip';
+import type { OpenTrip } from '../../app/composables/useOpenTrip';
 
 /**
  * Mount options that provide an Open Trip to the mounted screen, as `pages/trips/[id].vue`

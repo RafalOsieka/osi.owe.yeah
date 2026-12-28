@@ -1,4 +1,5 @@
-import { pullQuerySchema, type PullResponse } from '@osi/owe-yeah-domain';
+import { pullQuerySchema } from '@osi/owe-yeah-domain';
+import type { PullResponse } from '@osi/owe-yeah-domain';
 import { defineEventHandler, getValidatedQuery } from 'nuxt/server';
 import { tripSync } from '../../trip';
 import { requireTrip } from '../../utils/trip-access';

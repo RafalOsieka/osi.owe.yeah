@@ -12,6 +12,8 @@ import { requireAccount } from '../../../utils/account-access';
 export default defineEventHandler(async (event): Promise<void> => {
   const { accountId } = await requireAccount(event);
   const declined = await invitations().decline(getRouterParam(event, 'id') ?? '', accountId);
-  if (!declined) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if (!declined) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
   event.res.status = 204;
 });

@@ -9,7 +9,7 @@ describe('returnPath', () => {
   it.each([
     'https://evil.example/',
     '//evil.example/trips',
-    '/\\evil.example',
+    String.raw`/\evil.example`,
     '/.//evil.example',
     '/%2e%2e//evil.example',
     '/a/..//evil.example',

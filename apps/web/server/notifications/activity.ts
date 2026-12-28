@@ -1,18 +1,17 @@
-import {
-  balanceChanges,
-  revisionKind,
-  roundMoney,
-  type BalanceChange,
-  type Expense,
-  type ExpenseChange,
-  type ActivityMessage,
-  type RevisionKind,
-  type Trip,
+import { balanceChanges, revisionKind, roundMoney } from '@osi/owe-yeah-domain';
+import type {
+  BalanceChange,
+  Expense,
+  ExpenseChange,
+  ActivityMessage,
+  RevisionKind,
+  Trip,
 } from '@osi/owe-yeah-domain';
 import type { Rates } from '../trip/rates';
 import type { TripStore, WholeTrip } from '../trip/store';
 import type { AppliedExpenseChange, Notifier } from '../trip/sync';
-import { deliver, type VapidDetails } from './delivery';
+import { deliver } from './delivery';
+import type { VapidDetails } from './delivery';
 import type { Subscriptions } from './subscriptions';
 
 /**
@@ -44,7 +43,7 @@ export function createNotifications(
    */
   async function expensesBefore(
     tripId: string,
-    applied: readonly AppliedExpenseChange[],
+    applied: ReadonlyArray<AppliedExpenseChange>,
   ): Promise<Map<string, Expense | null>> {
     const edits = applied.filter(({ version }) => version > 1);
     return new Map(
@@ -65,8 +64,8 @@ export function createNotifications(
    */
   async function activitiesOf(
     trip: WholeTrip,
-    applied: readonly AppliedExpenseChange[],
-  ): Promise<Activity[]> {
+    applied: ReadonlyArray<AppliedExpenseChange>,
+  ): Promise<Array<Activity>> {
     const { participants } = trip;
     const names = new Map(participants.map(({ id, name }) => [id, name]));
     const before = await expensesBefore(trip.id, applied);
@@ -96,13 +95,22 @@ export function createNotifications(
     }));
   }
 
-  async function notify(tripId: string, applied: readonly AppliedExpenseChange[]): Promise<void> {
-    if (applied.length === 0 || !vapid) return;
+  async function notify(
+    tripId: string,
+    applied: ReadonlyArray<AppliedExpenseChange>,
+  ): Promise<void> {
+    if (applied.length === 0 || !vapid) {
+      return;
+    }
     const devices = await subscriptions.ofTrip(tripId);
-    if (devices.length === 0) return;
+    if (devices.length === 0) {
+      return;
+    }
 
     const trip = await store.readTrip(tripId);
-    if (!trip) return;
+    if (!trip) {
+      return;
+    }
     const activities = await activitiesOf(trip, applied);
     await deliver(subscriptions, devices, (device) => messageFor(trip, activities, device), vapid);
   }
@@ -118,7 +126,10 @@ export function createNotifications(
      * deleted. Nothing is retried: a lost Notification is fine, as the next pull brings the
      * change. Never rejects.
      */
-    async notifyAffected(tripId: string, applied: readonly AppliedExpenseChange[]): Promise<void> {
+    async notifyAffected(
+      tripId: string,
+      applied: ReadonlyArray<AppliedExpenseChange>,
+    ): Promise<void> {
       try {
         await notify(tripId, applied);
       } catch (error) {
@@ -134,7 +145,7 @@ export function createNotifications(
  */
 function messageFor(
   trip: Trip,
-  activities: readonly Activity[],
+  activities: ReadonlyArray<Activity>,
   device: { participantId: string },
 ): ActivityMessage | null {
   const news = activities.flatMap(({ change, action, by, author, affected }) => {
@@ -143,7 +154,9 @@ function messageFor(
     return moved && others ? [{ expense: change.expense, action, author, moved }] : [];
   });
   const latest = news.at(-1);
-  if (!latest) return null;
+  if (!latest) {
+    return null;
+  }
   const { expense, action, author, moved } = latest;
   return {
     kind: 'activity',

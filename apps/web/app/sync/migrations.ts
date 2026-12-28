@@ -1,9 +1,5 @@
-import {
-  expenseSchema,
-  pushProblemSchema,
-  storedExpenseSchema,
-  type StoredExpense,
-} from '@osi/owe-yeah-domain';
+import { expenseSchema, pushProblemSchema, storedExpenseSchema } from '@osi/owe-yeah-domain';
+import type { StoredExpense } from '@osi/owe-yeah-domain';
 import type { z } from 'zod';
 import type { DeviceTrip, Held, OutboxEntry } from './db';
 
@@ -20,7 +16,7 @@ export type Migration =
       entry: (entry: OutboxEntry) => OutboxEntry;
       tables?: Record<string, string | null>;
     }
-  | { clears: readonly ('trips' | 'outbox' | 'forgotten')[] };
+  | { clears: ReadonlyArray<'trips' | 'outbox' | 'forgotten'> };
 
 /** v1 → v2: deletes and Revisions. */
 export const toV2 = {
@@ -103,7 +99,9 @@ export const toV5 = {
     notices: trip.notices.filter(({ kind }) => noticeKinds.has(kind)),
   }),
   entry: (entry) => {
-    if (entry.held?.status !== 'rejected') return entry;
+    if (entry.held?.status !== 'rejected') {
+      return entry;
+    }
     // An Expense in another currency than the Trip's is accepted now: sent again.
     const problems = entry.held.problems.filter(
       (problem) => pushProblemSchema.safeParse(problem).success,
@@ -167,7 +165,7 @@ export const toV11 = {
  * changed or removed once released, as a device may come back after any number of releases
  * (ADR 0002); a new schema appends one.
  */
-export const migrations: readonly Migration[] = [
+export const migrations: ReadonlyArray<Migration> = [
   toV2,
   toV3,
   toV4,

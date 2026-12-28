@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
  * The ui suite's port for the stand-in, fixed so that `playwright.config.ts` can point the servers
  * it starts here. Below the dynamic port range, next to the suite's PostgreSQL.
  */
-export const UI_FRANKFURTER_PORT = 25811;
+export const UI_FRANKFURTER_PORT = 25_811;
 
 /**
  * A stand-in for Frankfurter at the HTTP boundary, serving `GET /v2/rates?base&quotes&from&to`
@@ -18,11 +19,11 @@ export const UI_FRANKFURTER_PORT = 25811;
 export async function startFrankfurter(port = 0) {
   // `date base quote` → rate.
   const rates = new Map<string, number>();
-  const requests: URLSearchParams[] = [];
+  const requests: Array<URLSearchParams> = [];
   // Settles when the current hold is released.
-  let held = Promise.resolve();
+  let held: Promise<unknown> = Promise.resolve();
 
-  const server = createServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const query = url.searchParams;
     requests.push(query);
@@ -52,13 +53,13 @@ export async function startFrankfurter(port = 0) {
       )
       .toSorted((a, b) => a.date.localeCompare(b.date));
     response.end(JSON.stringify(rows));
-  });
+  };
+  const server = createServer((request, response) => void answer(request, response));
   // A fixed port may be taken: that rejects instead of waiting for ever.
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, '127.0.0.1', resolve);
   });
-  // SAFETY: a server listening on a TCP port has an `AddressInfo` address.
   const { port: listening } = server.address() as AddressInfo;
 
   return {
@@ -70,10 +71,13 @@ export async function startFrankfurter(port = 0) {
     },
     /** Holds every answer from now on until the returned release is called. */
     hold(): () => void {
-      let release = () => {};
-      held = new Promise<void>((resolve) => (release = resolve));
-      return () => release();
+      const { promise, resolve } = Promise.withResolvers();
+      held = promise;
+      return () => resolve(undefined);
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
   };
 }

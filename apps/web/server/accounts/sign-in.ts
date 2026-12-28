@@ -1,7 +1,9 @@
-import { PROVIDERS, type Provider } from '@osi/owe-yeah-domain';
+import { PROVIDERS } from '@osi/owe-yeah-domain';
+import type { Provider } from '@osi/owe-yeah-domain';
 import * as client from 'openid-client';
 import { z } from 'zod';
-import { verifiedIdentity, type IdentityRefusal, type VerifiedIdentity } from './identity';
+import { verifiedIdentity } from './identity';
+import type { IdentityRefusal, VerifiedIdentity } from './identity';
 
 /** A provider's registration of this app: its OAuth client, and its issuer's address. */
 export type ProviderSettings = { clientId: string; clientSecret: string; issuer: string };
@@ -34,12 +36,16 @@ export type PendingSignIn = z.infer<typeof pendingSignInSchema>;
  * to an address someone put in a link.
  */
 export function returnPath(value: string): string {
-  if (!value.startsWith('/')) return '/';
+  if (!value.startsWith('/')) {
+    return '/';
+  }
   const base = 'http://app.invalid';
   const url = new URL(value, base);
   // Dot segments resolve after the origin is taken: `/.//evil.example` keeps it, yet comes
   // back as `//evil.example`, another site's address.
-  if (url.origin !== base || url.pathname.startsWith('//')) return '/';
+  if (url.origin !== base || url.pathname.startsWith('//')) {
+    return '/';
+  }
   return `${url.pathname}${url.search}`;
 }
 
@@ -66,7 +72,9 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
   const discovered = new Map<Provider, Promise<client.Configuration>>();
   function configuration(provider: Provider): Promise<client.Configuration> {
     const known = discovered.get(provider);
-    if (known) return known;
+    if (known) {
+      return known;
+    }
     const { clientId, clientSecret, issuer } = providers[provider];
     const discovering = client.discovery(
       new URL(issuer),
@@ -143,7 +151,9 @@ export function createSignIn({ origin, providers, insecureIssuer }: SignInSettin
         },
       );
       const claims = tokens.claims();
-      if (!claims) throw new Error('The token response has no ID token');
+      if (!claims) {
+        throw new Error('The token response has no ID token');
+      }
       return verifiedIdentity(provider, claims);
     },
   };

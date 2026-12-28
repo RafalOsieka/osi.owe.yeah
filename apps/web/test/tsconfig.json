@@ -1,0 +1,19 @@
+{
+  // The db and e2e suites and their harness: server-side code on Node, plus the browser types
+  // the Playwright journeys use inside `page.evaluate`. `test/unit` and `test/nuxt` belong to
+  // Nuxt's app tsconfig.
+  "extends": "../.nuxt/tsconfig.server.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": ["node"],
+    "tsBuildInfoFile": "../.nuxt/cache/typecheck/tsconfig.test.tsbuildinfo"
+  },
+  "include": [
+    "../.nuxt/types/nitro-nuxt.d.ts",
+    "../.nuxt/types/nitro.d.ts",
+    "../.nuxt/types/modules.d.ts",
+    "db/**/*",
+    "e2e/**/*",
+    "../playwright.config.ts"
+  ]
+}

@@ -1,4 +1,5 @@
-import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION, type PushRequest } from '@osi/owe-yeah-domain';
+import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION } from '@osi/owe-yeah-domain';
+import type { PushRequest } from '@osi/owe-yeah-domain';
 import type { Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
 import { createTrip, expect, test, tripFor, tripWithExpenses } from './fixtures';
@@ -55,6 +56,9 @@ test('a Trip and an Expense made offline reach a second device once back online 
   await other.close();
 });
 
+// The server fails the pull of the Trip opened again, with nothing waiting on this device.
+const pull = (url: URL) => /^\/api\/trips\/[^/]+$/.test(url.pathname);
+
 test('the sync status says when the server, not the connection, holds sync up', async ({
   page,
   context,
@@ -64,8 +68,6 @@ test('the sync status says when the server, not the connection, holds sync up', 
   await expect(header.getByRole('button', { name: 'Everything is synced.' })).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
-  // The server fails the pull of the Trip opened again, with nothing waiting on this device.
-  const pull = (url: URL) => /^\/api\/trips\/[^/]+$/.test(url.pathname);
   await page.route(pull, (route) => route.fulfill({ status: 500 }));
   await page.reload();
   await header.getByRole('button', { name: 'Sync failed' }).click();
@@ -248,7 +250,6 @@ test('a change the server rejects says why, and can be discarded or fixed', asyn
   // the server gets a Main payer the Trip doesn't have.
   const push = '**/api/trips/*/push';
   await page.route(push, async (route) => {
-    // SAFETY: the app only pushes requests `pushRequestSchema` accepts.
     const { changes } = route.request().postDataJSON() as PushRequest;
     const unknownPayer = changes.map((change) =>
       change.kind === 'expense'

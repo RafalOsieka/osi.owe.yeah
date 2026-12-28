@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { absolute, type Rational } from '@osi/owe-yeah-domain';
+import { absolute } from '@osi/owe-yeah-domain';
+import type { Rational } from '@osi/owe-yeah-domain';
 import type { ExpenseDraft } from '~/utils/expense-draft';
 
 // The discard confirm of a changed form (`useDiscardConfirm`): a bottom sheet whose title says

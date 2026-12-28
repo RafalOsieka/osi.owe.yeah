@@ -10,12 +10,12 @@ import type { DraftContribution } from '~/utils/expense-draft';
 // Contribution" picks someone else who hasn't made one and isn't the Main payer. Contributions
 // that come to more than the total are a Trip rule broken, which the form shows at the field.
 const { participants, mainPayerId, currency, rest } = defineProps<{
-  participants: readonly Participant[];
+  participants: ReadonlyArray<Participant>;
   mainPayerId: string;
   currency: string;
   rest: Rational | null;
 }>();
-const contributions = defineModel<DraftContribution[]>({ required: true });
+const contributions = defineModel<Array<DraftContribution>>({ required: true });
 
 const { locale } = useI18n();
 const { you } = useOpenTrip();
@@ -52,14 +52,16 @@ const focusAmount = (participantId: string) =>
   document.getElementById(inputId(participantId))?.focus();
 
 function focusAdded(event: Event): void {
-  if (!added) return;
+  if (!added) {
+    return;
+  }
   event.preventDefault();
   focusAmount(added);
   added = undefined;
 }
 
 // Everyone who could still contribute, in the Trip's order.
-const addable = computed<DropdownMenuItem[]>(() =>
+const addable = computed<Array<DropdownMenuItem>>(() =>
   participants
     .filter(
       ({ id }) =>

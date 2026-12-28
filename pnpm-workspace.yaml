@@ -48,3 +48,6 @@ minimumReleaseAgeExclude:
   - '@nuxt/vite-builder@4.7.1'
   - '@nuxt/vite-server@4.7.1'
   - nuxt@4.7.1
+permissions:
+  '@cloudflare/oxlint-config':
+    skills: false

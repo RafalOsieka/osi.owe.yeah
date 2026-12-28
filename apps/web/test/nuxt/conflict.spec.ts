@@ -16,7 +16,7 @@ const tripId = '019a2b3c-4d5e-7f00-8a1b-2c3d4e5f6a7b';
 const expenseId = '019a2b3c-4d5e-7f00-8a1b-200000000001';
 
 // A dinner Ewa paid for, Even between the given Participants.
-function dinner(participantIds: string[]): Expense {
+function dinner(participantIds: Array<string>): Expense {
   return {
     id: expenseId,
     title: 'Dinner',

@@ -12,7 +12,9 @@ import { requireAccount } from '../utils/account-access';
 export default defineEventHandler(async (event): Promise<MeResponse> => {
   const { accountId } = await requireAccount(event);
   const account = await accounts().account(accountId);
-  if (!account) throw createError({ status: 401, statusText: 'Not signed in' });
+  if (!account) {
+    throw createError({ status: 401, statusText: 'Not signed in' });
+  }
   const { issuer, ...shown } = account;
   return { ...shown, provider: providerOf(issuer) };
 });

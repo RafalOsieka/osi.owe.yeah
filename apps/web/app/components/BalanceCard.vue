@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { absolute, type ParticipantBalance, type Rational } from '@osi/owe-yeah-domain';
+import { absolute } from '@osi/owe-yeah-domain';
+import type { ParticipantBalance, Rational } from '@osi/owe-yeah-domain';
 
 // Your balance, first on the Balances tab: "You're owed X" (green), "You owe X" (red) or
 // "You're even" (neutral), told by the icon (← owing, → owed, as the bars below point), over
@@ -33,8 +34,12 @@ const card = computed(() => {
   const sign = shownSign(balance.rounded, currency);
   const amount = money(absolute(balance.rounded));
   const sub = summary(balance, currency);
-  if (sign > 0) return { ...tones.owed, label: t('balances.owed'), amount, sub };
-  if (sign < 0) return { ...tones.owe, label: t('balances.owe'), amount, sub };
+  if (sign > 0) {
+    return { ...tones.owed, label: t('balances.owed'), amount, sub };
+  }
+  if (sign < 0) {
+    return { ...tones.owe, label: t('balances.owe'), amount, sub };
+  }
   return { ...tones.even, label: t('balances.even'), amount: '', sub };
 });
 </script>

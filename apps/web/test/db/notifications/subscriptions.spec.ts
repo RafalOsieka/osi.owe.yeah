@@ -47,7 +47,7 @@ describeDb('Notification subscriptions', () => {
   }
 
   /** The sessions whose subscription to the Trip is kept, whether it reaches anyone or not. */
-  async function keptFor(tripId: string): Promise<string[]> {
+  async function keptFor(tripId: string): Promise<Array<string>> {
     const kept = await db()
       .select({ sessionId: notificationSubscriptions.sessionId })
       .from(notificationSubscriptions)
@@ -71,7 +71,9 @@ describeDb('Notification subscriptions', () => {
     expect(registered.filter((answer) => answer === 'registered')).toHaveLength(200);
     expect(registered.filter((answer) => answer === 'tripFull')).toHaveLength(1);
     const device = devices.find((_, index) => registered[index] === 'registered');
-    if (!device) throw new Error('No device was registered');
+    if (!device) {
+      throw new Error('No device was registered');
+    }
     expect(await subscriptions.register(tripId, device.sessionId, registration('renewed'))).toBe(
       'registered',
     );

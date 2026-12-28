@@ -3,8 +3,8 @@ import {
   invitationResponseSchema,
   invitationTokenSchema,
   joinResponseSchema,
-  type InvitationResponse,
 } from '@osi/owe-yeah-domain';
+import type { InvitationResponse } from '@osi/owe-yeah-domain';
 import type { AvatarColor } from '~/utils/avatar';
 
 // An Invitation's link (`/invitations/:id#<token>`), the one page a signed-out device opens
@@ -40,23 +40,37 @@ let loads = 0;
 async function load(): Promise<void> {
   const current = ++loads;
   const show = (next: Shown) => {
-    if (current === loads) shown.value = next;
+    if (current === loads) {
+      shown.value = next;
+    }
   };
-  if (!online.value) return show({ is: 'offline' });
+  if (!online.value) {
+    return show({ is: 'offline' });
+  }
   // A refusal's fragment holds no token until the one the sign-in started with is back.
-  if (!token.value) return show({ is: refusal.value ? 'loading' : 'dead' });
-  if (status.value === 'checking') return show({ is: 'loading' });
+  if (!token.value) {
+    return show({ is: refusal.value ? 'loading' : 'dead' });
+  }
+  if (status.value === 'checking') {
+    return show({ is: 'loading' });
+  }
   show({ is: 'loading' });
 
   const asked = await askInvitation(`/api/invitations/${id}`, token.value);
   const invitation = asked?.ok && invitationResponseSchema.safeParse(asked._data).data;
-  if (!invitation) return show({ is: invitationFailure(asked?.ok ? { status: 500 } : asked) });
-  if (status.value !== 'signedIn') return show({ is: 'invitation', invitation, otherEmail: false });
+  if (!invitation) {
+    return show({ is: invitationFailure(asked?.ok ? { status: 500 } : asked) });
+  }
+  if (status.value !== 'signedIn') {
+    return show({ is: 'invitation', invitation, otherEmail: false });
+  }
 
   const joining = await askInvitation(`/api/invitations/${id}/join`, token.value, 'POST');
   const joined = joining?.ok && joinResponseSchema.safeParse(joining._data).data;
   if (joined) {
-    if (current !== loads) return;
+    if (current !== loads) {
+      return;
+    }
     endReadOnlyView();
     await navigateTo(`/trips/${joined.tripId}`, { replace: true });
     return;
@@ -72,7 +86,9 @@ watch([online, token, status], load, { immediate: true });
 
 /** Opens the Invitation's Trip read-only, in this tab only, so Back returns here. */
 async function continueReadOnly(): Promise<void> {
-  if (shown.value.is !== 'invitation' || !token.value) return;
+  if (shown.value.is !== 'invitation' || !token.value) {
+    return;
+  }
   const tripId = shown.value.invitation.trip.id;
   startReadOnlyView({ invitationId: id, token: token.value, tripId });
   // From the refused sign-in screen too, which Back to this page no longer shows.
@@ -89,7 +105,9 @@ const readOnlyOffer = computed(() =>
 const you = computed(() => (shown.value.is === 'invitation' ? shown.value.invitation.you : null));
 // The first faces of the Trip, the Invitation's Participant always among them.
 const faces = computed(() => {
-  if (shown.value.is !== 'invitation') return [];
+  if (shown.value.is !== 'invitation') {
+    return [];
+  }
   const { participants, you } = shown.value.invitation;
   const first = participants.slice(0, 5);
   return first.some(({ id }) => id === you.id) ? first : [...first.slice(0, 4), you];

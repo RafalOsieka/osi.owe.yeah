@@ -16,25 +16,33 @@ export function useDiscardConfirm(changed: () => boolean) {
   const at = position();
   let leaving = false;
   // Where the cancelled navigation was going, for `discard` to go after all.
-  let resume = (): void => {};
+  let resume: (() => void) | null = null;
 
   // First, so back while the confirm is open only closes it.
   useCloseOnBack(open);
   const stop = router.beforeEach((to) => {
-    if (leaving || !changed()) return;
+    if (leaving || !changed()) {
+      return;
+    }
     const delta = position() - at;
     // Undone by the router, so the browser is back on the form; a link pushes, while ✕ on a
     // form opened from a link (no screen before it) replaces it with the screen above.
-    if (delta !== 0) resume = () => router.go(delta);
-    else if (router.options.history.state.back) resume = () => void router.push(to);
-    else resume = () => void router.replace(to);
+    if (delta !== 0) {
+      resume = () => router.go(delta);
+    } else if (router.options.history.state.back) {
+      resume = () => void router.push(to);
+    } else {
+      resume = () => void router.replace(to);
+    }
     open.value = true;
     return false;
   });
   onScopeDispose(stop);
 
   function warn(event: BeforeUnloadEvent): void {
-    if (!leaving && changed()) event.preventDefault();
+    if (!leaving && changed()) {
+      event.preventDefault();
+    }
   }
   window.addEventListener('beforeunload', warn);
   onScopeDispose(() => window.removeEventListener('beforeunload', warn));
@@ -45,7 +53,7 @@ export function useDiscardConfirm(changed: () => boolean) {
     discard(): void {
       leaving = true;
       open.value = false;
-      resume();
+      resume?.();
     },
     /** Lets the form's own navigation through, once what was typed is saved. */
     leave(): void {

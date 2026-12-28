@@ -1,4 +1,5 @@
-import { NO_SUCH_INVITATION, type InvitationResponse } from '@osi/owe-yeah-domain';
+import { NO_SUCH_INVITATION } from '@osi/owe-yeah-domain';
+import type { InvitationResponse } from '@osi/owe-yeah-domain';
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server';
 import { invitations } from '../../trip';
 import { invitationToken } from '../../utils/invitation-access';
@@ -12,6 +13,8 @@ export default defineEventHandler(async (event): Promise<InvitationResponse> => 
     getRouterParam(event, 'id') ?? '',
     invitationToken(event),
   );
-  if (!invitation) throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  if (!invitation) {
+    throw createError({ status: 404, statusText: NO_SUCH_INVITATION });
+  }
   return invitation;
 });

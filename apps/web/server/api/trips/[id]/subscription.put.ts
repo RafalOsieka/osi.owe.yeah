@@ -21,6 +21,8 @@ export default defineEventHandler(async (event): Promise<void> => {
   const { trip, sessionId } = await requireTrip(event);
   const request = await readValidatedBody(event, subscriptionRequestSchema);
   const registration = await subscriptions().register(trip.id, sessionId, request);
-  if (registration !== 'registered') throw createError(refusals[registration]);
+  if (registration !== 'registered') {
+    throw createError(refusals[registration]);
+  }
   event.res.status = 204;
 });

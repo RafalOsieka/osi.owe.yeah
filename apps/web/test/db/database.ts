@@ -4,7 +4,8 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll } from 'vitest';
 import { createAccounts } from '../../server/accounts/accounts';
 import type { VerifiedIdentity } from '../../server/accounts/identity';
-import { createDatabaseClient, type Database, type DatabaseClient } from '../../server/db/client';
+import { createDatabaseClient } from '../../server/db/client';
+import type { Database, DatabaseClient } from '../../server/db/client';
 import { accounts, allowlist, participants, trips } from '../../server/db/schema';
 import { provisionEmptyDatabase } from '../e2e/harness/postgres';
 
@@ -28,7 +29,9 @@ export function useMigratedDatabase(): () => Database {
   });
 
   return () => {
-    if (!client) throw new Error('The database is ready only once the tests run');
+    if (!client) {
+      throw new Error('The database is ready only once the tests run');
+    }
     return client.db;
   };
 }
@@ -40,9 +43,13 @@ type SignedIn = { accountId: string; sessionId: string; session: string };
 async function signIn(db: Database, identity: VerifiedIdentity): Promise<SignedIn> {
   const accountsOf = createAccounts(db);
   const signedIn = await accountsOf.signIn(identity);
-  if (signedIn === 'notAllowed' || 'emailTakenBy' in signedIn) throw new Error('Not signed in');
+  if (signedIn === 'notAllowed' || 'emailTakenBy' in signedIn) {
+    throw new Error('Not signed in');
+  }
   const session = await accountsOf.session(signedIn.token);
-  if (!session) throw new Error('No session');
+  if (!session) {
+    throw new Error('No session');
+  }
   return { accountId: session.accountId, sessionId: session.id, session: signedIn.token };
 }
 
@@ -57,7 +64,9 @@ export async function signedInAccount(db: Database, name = 'Alex'): Promise<Sign
 /** The Account `accountId` signed in again, as on another device: a session of its own. */
 export async function signedInAgain(db: Database, accountId: string): Promise<SignedIn> {
   const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
-  if (!account) throw new Error(`No Account ${accountId}`);
+  if (!account) {
+    throw new Error(`No Account ${accountId}`);
+  }
   const { issuer, subject, email, name } = account;
   return signIn(db, { issuer, subject, email, name });
 }
@@ -78,7 +87,9 @@ export async function join(db: Database, accountId: string, participantId: strin
     .set({ accountId, joinedAt: new Date() })
     .where(eq(participants.id, participantId))
     .returning({ tripId: participants.tripId });
-  if (!joined) throw new Error(`No Participant ${participantId}`);
+  if (!joined) {
+    throw new Error(`No Participant ${participantId}`);
+  }
   await db
     .update(trips)
     .set({ version: sql`${trips.version} + 1` })

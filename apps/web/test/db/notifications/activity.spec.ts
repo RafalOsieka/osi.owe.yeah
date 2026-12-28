@@ -9,14 +9,13 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { generateVAPIDKeys } from 'web-push';
 import { createNotifications } from '../../../server/notifications/activity';
-import {
-  createSubscriptions,
-  type Subscriptions,
-} from '../../../server/notifications/subscriptions';
+import { createSubscriptions } from '../../../server/notifications/subscriptions';
+import type { Subscriptions } from '../../../server/notifications/subscriptions';
 import { createTripMembers } from '../../../server/trip/members';
 import { createRates } from '../../../server/trip/rates';
 import { createTripStore } from '../../../server/trip/store';
-import { createTripSync, type Notifier, type TripSync } from '../../../server/trip/sync';
+import { createTripSync } from '../../../server/trip/sync';
+import type { Notifier, TripSync } from '../../../server/trip/sync';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import { startPushService } from '../../e2e/harness/push-service';
 import {
@@ -35,13 +34,11 @@ const describeDb = describeWithDocker();
 const pushService = await startPushService();
 afterAll(pushService.close);
 
+/** What the latest change did, as a notification tells it. */
+type Latest = { author: string | null; action: RevisionKind; paid: string; share: string };
+
 /** What a device is sent about one change, as the only one or the latest of `count`. */
-function activity(
-  trip: TripWithParticipants,
-  expense: Expense,
-  latest: { author: string | null; action: RevisionKind; paid: string; share: string },
-  count = 1,
-) {
+function activity(trip: TripWithParticipants, expense: Expense, latest: Latest, count = 1) {
   return {
     kind: 'activity',
     tripId: trip.id,
@@ -55,7 +52,7 @@ function activity(
 describeDb('Notifications', () => {
   const db = useMigratedDatabase();
   // The Notifications under way, so a test can wait for them all to be sent.
-  const sending: Promise<void>[] = [];
+  const sending: Array<Promise<void>> = [];
   const vapid = { ...generateVAPIDKeys(), subject: 'mailto:test@example.com' };
   let sync: TripSync;
   // What the tests register devices with: at any endpoint, as the plain http stand-in needs.
@@ -89,7 +86,11 @@ describeDb('Notifications', () => {
    * Pushes changes as the Account `account`, as the push route does, then waits until every
    * device they concern has been sent its Notification.
    */
-  async function push(tripId: string, account: string, ...changes: SyncChange[]): Promise<void> {
+  async function push(
+    tripId: string,
+    account: string,
+    ...changes: Array<SyncChange>
+  ): Promise<void> {
     const envelope = { changes };
     const membership = await createTripMembers(db()).openForPush(tripId, account, envelope);
     if (!membership || membership === 'tooManyTrips') {
@@ -130,7 +131,9 @@ describeDb('Notifications', () => {
     const olas = await signedInAccount(db(), 'Ola');
     await join(db(), olas.accountId, ola.id);
     const devices = { kasia: kasias.sessionId, ania: anias.sessionId, ola: olas.sessionId };
-    for (const device of Object.values(devices)) await subscribe(trip.id, device);
+    for (const device of Object.values(devices)) {
+      await subscribe(trip.id, device);
+    }
     return {
       trip,
       kasias: kasias.accountId,
@@ -150,7 +153,7 @@ describeDb('Notifications', () => {
 
     await push(trip.id, kasias, change(lidl));
 
-    const added = { author: 'Kasia', action: 'added', paid: '0.00', share: '15.00' };
+    const added: Latest = { author: 'Kasia', action: 'added', paid: '0.00', share: '15.00' };
     expect(pushService.payloadsOf(devices.ania)).toEqual([activity(trip, lidl, added)]);
     expect(pushService.payloadsOf(devices.ola)).toEqual([]);
     expect(pushService.payloadsOf(devices.kasia)).toEqual([]);
@@ -158,7 +161,7 @@ describeDb('Notifications', () => {
     // Ania deletes it: Kasia hears what she paid and her share are taken back.
     await push(trip.id, anias, deletion(lidl, 1));
 
-    const deleted = { author: 'Ania', action: 'deleted', paid: '-30.00', share: '-15.00' };
+    const deleted: Latest = { author: 'Ania', action: 'deleted', paid: '-30.00', share: '-15.00' };
     expect(pushService.payloadsOf(devices.kasia)).toEqual([activity(trip, lidl, deleted)]);
     expect(pushService.payloadsOf(devices.ania)).toHaveLength(1);
   });
@@ -192,7 +195,7 @@ describeDb('Notifications', () => {
 
     await push(trip.id, kasias, change(first), change(second));
 
-    const latest = { author: 'Kasia', action: 'added', paid: '0.00', share: '12.25' };
+    const latest: Latest = { author: 'Kasia', action: 'added', paid: '0.00', share: '12.25' };
     expect(pushService.payloadsOf(devices.ola)).toEqual([activity(trip, second, latest, 2)]);
   });
 
@@ -206,7 +209,7 @@ describeDb('Notifications', () => {
 
     await push(trip.id, kasias, change(lidl));
 
-    const added = { author: 'Kasia', action: 'added', paid: '0.00', share: '12.25' };
+    const added: Latest = { author: 'Kasia', action: 'added', paid: '0.00', share: '12.25' };
     expect(pushService.payloadsOf(devices.ania)).toEqual([activity(trip, lidl, added)]);
     expect(pushService.payloadsOf(aniasLaptop)).toEqual([activity(trip, lidl, added)]);
     expect(pushService.payloadsOf(devices.kasia)).toEqual([]);
@@ -216,7 +219,9 @@ describeDb('Notifications', () => {
   it('sends at most 10 Notifications at a time, and all of them in the end', async () => {
     const { trip, kasias, anias, kasia, ania, devices } = await subscribedTrip();
     const more = await Promise.all(Array.from({ length: 24 }, () => anotherDevice(anias)));
-    for (const device of more) await subscribe(trip.id, device);
+    for (const device of more) {
+      await subscribe(trip.id, device);
+    }
     pushService.answerAfter(50);
     onTestFinished(() => pushService.answerAfter(0));
     pushService.mostAtOnce();

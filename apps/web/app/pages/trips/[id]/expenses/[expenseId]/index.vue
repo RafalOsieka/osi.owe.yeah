@@ -28,14 +28,18 @@ const tripPage = computed(() => `/trips/${trip.value.id}`);
 const page = computed(() => `${tripPage.value}/expenses/${expenseId}`);
 
 watch(expense, (now, before) => {
-  if (before && !now) void back(tripPage.value);
+  if (before && !now) {
+    void back(tripPage.value);
+  }
 });
 
 // "Last changed by Kasia · 2 hours ago" ("by you" when it was you), by the
 // server's clock once it has the change.
 const lastEdited = computed(() => {
   const edited = expense.value?.edited;
-  if (!edited) return null;
+  if (!edited) {
+    return null;
+  }
   const author = whoMadeIt(edited.by, you.value, everyone.value);
   const when = formatEditedAt(edited.at, new Date(), locale.value, {
     justNow: t('history.justNow'),
@@ -67,7 +71,9 @@ const labels = computed(() => {
 // The Conflict, when there is one: who made the other change, you on another device included.
 const conflict = computed(() => {
   const unsynced = expense.value?.unsynced;
-  if (unsynced?.status !== 'conflict') return null;
+  if (unsynced?.status !== 'conflict') {
+    return null;
+  }
   const author = whoMadeIt(unsynced.current.edited?.by, you.value, everyone.value);
   switch (author.is) {
     case 'you':
@@ -83,14 +89,18 @@ const conflict = computed(() => {
 });
 
 // Which Trip rules the last delete broke; the Expense stays as it was.
-const refusals = ref<string[]>([]);
+const refusals = ref<Array<string>>([]);
 
 async function remove(): Promise<void> {
-  if (!expense.value) return;
+  if (!expense.value) {
+    return;
+  }
   const deleted = toExpense(expense.value);
   const refused = await deleteExpense(deleted, expense.value);
   refusals.value = refused.map((problem) => t(`expense.refused.${problem}`));
-  if (refused.length > 0) return;
+  if (refused.length > 0) {
+    return;
+  }
   toast.add({
     title: t('expense.deleted', { title: deleted.title }),
     actions: [{ label: t('expense.undo'), onClick: () => void restore(deleted.id) }],
@@ -100,7 +110,9 @@ async function remove(): Promise<void> {
 // Undo: the deleted Expense saved again, on top of its deletion.
 async function restore(deletedId: string): Promise<void> {
   const deleted = trip.value.deletedExpenses.find(({ id }) => id === deletedId);
-  if (deleted) await saveExpense(toExpense(deleted), deleted);
+  if (deleted) {
+    await saveExpense(toExpense(deleted), deleted);
+  }
 }
 
 // Why the Expense as shown hasn't reached the others yet, and what can be done about it.

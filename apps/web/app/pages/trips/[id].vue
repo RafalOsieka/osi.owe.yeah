@@ -16,7 +16,9 @@ const handle = device.trip(tripId);
 const known = await device.read(tripId);
 const readOnly = ref(known ? null : readOnlyViewOf(tripId));
 const fetched = ref(known || readOnly.value ? null : await device.fetchTrip(tripId));
-if (known) void handle.open();
+if (known) {
+  void handle.open();
+}
 
 // Joined through the Invitation of the read-only view: the Trip comes to the device.
 async function joined(): Promise<void> {
@@ -35,7 +37,9 @@ const nothingToShow = computed(() => !onDevice.value || view.value?.trip === nul
 // A Trip that leaves the device while open, as the Account is no longer in it, returns to My
 // Trips, where a Notice says so.
 watch(view, (now, before) => {
-  if (before && !now) void navigateTo('/', { replace: true });
+  if (before && !now) {
+    void navigateTo('/', { replace: true });
+  }
 });
 
 provideOpenTrip({

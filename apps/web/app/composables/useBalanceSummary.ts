@@ -1,9 +1,5 @@
-import {
-  compare,
-  shareOfSpending,
-  type ParticipantBalance,
-  type Rational,
-} from '@osi/owe-yeah-domain';
+import { compare, shareOfSpending } from '@osi/owe-yeah-domain';
+import type { ParticipantBalance, Rational } from '@osi/owe-yeah-domain';
 
 /**
  * The muted lines under your balance, as lines of facts to join with " · ": what you paid
@@ -15,7 +11,7 @@ import {
 export function useBalanceSummary() {
   const { t, locale } = useI18n();
 
-  return (balance: ParticipantBalance, currency: string): string[][] => {
+  return (balance: ParticipantBalance, currency: string): Array<Array<string>> => {
     const money = (amount: Rational) => formatMoney(amount, currency, locale.value);
     const { paidForExpenses, repaymentsMade, repaymentsReceived } = balance;
     const { exact, shown } = shareOfSpending(balance);

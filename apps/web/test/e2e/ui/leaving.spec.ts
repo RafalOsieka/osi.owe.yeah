@@ -1,12 +1,9 @@
-import {
-  SYNC_SCHEMA_HEADER,
-  SYNC_SCHEMA_VERSION,
-  meResponseSchema,
-  type PushRequest,
-} from '@osi/owe-yeah-domain';
+import { SYNC_SCHEMA_HEADER, SYNC_SCHEMA_VERSION, meResponseSchema } from '@osi/owe-yeah-domain';
+import type { PushRequest } from '@osi/owe-yeah-domain';
 import type { Browser, Page } from '@playwright/test';
 import { v7 as uuidv7 } from 'uuid';
-import { expect, signedInAs, test, tripFor, type TestAccounts } from './fixtures';
+import { expect, signedInAs, test, tripFor } from './fixtures';
+import type { TestAccounts } from './fixtures';
 
 // Journeys of Accounts going from a Trip: the Owner handing it over and then leaving, an Admin
 // removing an Account, and leaving with a change the server rejected still on the phone.
@@ -27,7 +24,9 @@ async function pageOf(page: Page, address: string, name: string): Promise<string
     .getByRole('region', { name: 'Without an Account' })
     .getByRole('link', { name: new RegExp(`^${name}`) })
     .getAttribute('href');
-  if (!href) throw new Error(`No page of ${name}`);
+  if (!href) {
+    throw new Error(`No page of ${name}`);
+  }
   return href;
 }
 
@@ -137,7 +136,6 @@ test('leaving lists a change the server rejected first, and leaves once it is di
   // Stands in for the Main payer leaving the Trip on another device before this one syncs:
   // the server gets a Main payer the Trip doesn't have.
   await kasia.route('**/api/trips/*/push', async (route) => {
-    // SAFETY: the app only pushes requests `pushRequestSchema` accepts.
     const { changes } = route.request().postDataJSON() as PushRequest;
     const unknownPayer = changes.map((change) =>
       change.kind === 'expense'

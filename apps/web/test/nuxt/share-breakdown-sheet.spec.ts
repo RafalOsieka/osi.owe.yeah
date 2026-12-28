@@ -1,14 +1,12 @@
-import {
-  rational,
-  type Participant,
-  type ParticipantBalance,
-  type ShareBreakdown,
-} from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { Participant, ParticipantBalance, ShareBreakdown } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it } from 'vitest';
 import ShareBreakdownSheet from '../../app/components/ShareBreakdownSheet.vue';
 
 const ania: Participant = { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' };
+
+const cents = (amount: bigint) => rational(amount, 100n);
 
 /**
  * Ania's balance from cents: what she paid towards Expenses, the Repayments she made and
@@ -27,7 +25,6 @@ function balanceOf({
   received?: bigint;
   rounded: bigint;
 }): ParticipantBalance {
-  const cents = (amount: bigint) => rational(amount, 100n);
   return {
     participantId: ania.id,
     paid: cents(paid + made),
@@ -41,13 +38,14 @@ function balanceOf({
   };
 }
 
+// "≈" keeps a no-break space after it; read every space as a plain one.
+const text = (cell: Element) => cell.textContent?.trim().replaceAll(/\s/g, ' ');
+
 /** Ania's sheet as the Balances tab opens it: each row's label and amount, and its notes. */
 async function sheet(breakdown: ShareBreakdown, balance: ParticipantBalance) {
   await mountSuspended(ShareBreakdownSheet, {
     props: { open: true, participant: ania, breakdown, currency: 'EUR', balance },
   });
-  // "≈" keeps a no-break space after it; read every space as a plain one.
-  const text = (cell: Element) => cell.textContent?.trim().replace(/\s/g, ' ');
   const rows = [...document.body.querySelectorAll('dl > div')].map((row) =>
     [...row.children].map(text).join(': '),
   );
@@ -107,10 +105,10 @@ describe('the share breakdown sheet', () => {
   it('lists the Repayments she received apart from her Share of spending, all adding up to her balance', async () => {
     const { rows } = await sheet(
       {
-        share: rational(12700n, 100n),
-        parts: [{ part: 'expenses', amount: rational(12700n, 100n), provisional: false }],
+        share: rational(12_700n, 100n),
+        parts: [{ part: 'expenses', amount: rational(12_700n, 100n), provisional: false }],
       },
-      balanceOf({ paid: 25203n, received: 8130n, rounded: 4373n }),
+      balanceOf({ paid: 25_203n, received: 8130n, rounded: 4373n }),
     );
 
     expect(rows).toEqual([
@@ -125,8 +123,8 @@ describe('the share breakdown sheet', () => {
   it('takes what she paid towards Expenses and the Repayments she made off her share', async () => {
     const { rows } = await sheet(
       {
-        share: rational(12250n, 100n),
-        parts: [{ part: 'expenses', amount: rational(12250n, 100n), provisional: false }],
+        share: rational(12_250n, 100n),
+        parts: [{ part: 'expenses', amount: rational(12_250n, 100n), provisional: false }],
       },
       balanceOf({ paid: 9120n, made: 3130n, rounded: 0n }),
     );

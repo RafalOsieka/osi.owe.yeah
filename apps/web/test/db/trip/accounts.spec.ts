@@ -3,15 +3,16 @@ import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { notificationSubscriptions } from '../../../server/db/schema';
-import {
-  createSubscriptions,
-  type Subscriptions,
-} from '../../../server/notifications/subscriptions';
-import { createTripAccounts, type TripAccounts } from '../../../server/trip/accounts';
+import { createSubscriptions } from '../../../server/notifications/subscriptions';
+import type { Subscriptions } from '../../../server/notifications/subscriptions';
+import { createTripAccounts } from '../../../server/trip/accounts';
+import type { TripAccounts } from '../../../server/trip/accounts';
 import { createInvitations } from '../../../server/trip/invitations';
-import { createTripMembers, type TripMembers } from '../../../server/trip/members';
+import { createTripMembers } from '../../../server/trip/members';
+import type { TripMembers } from '../../../server/trip/members';
 import { createRates } from '../../../server/trip/rates';
-import { createTripSync, type TripSync } from '../../../server/trip/sync';
+import { createTripSync } from '../../../server/trip/sync';
+import type { TripSync } from '../../../server/trip/sync';
 import { startFrankfurter } from '../../e2e/harness/frankfurter';
 import { describeWithDocker } from '../../e2e/harness/postgres';
 import { creation, newTrip, participant } from '../../e2e/harness/trip-builders';
@@ -40,7 +41,9 @@ describeDb('The Accounts in a Trip', () => {
   /** The Trip as the Account `account` pulls it: its version, and who has which role. */
   async function pulled(tripId: string, account: string) {
     const membership = await members.open(tripId, account);
-    if (!membership) throw new Error('The Account is not in the Trip');
+    if (!membership) {
+      throw new Error('The Account is not in the Trip');
+    }
     const { trip } = await sync.pull(tripId, membership.you);
     return { version: trip!.version, accounts: trip!.accounts };
   }
@@ -60,7 +63,9 @@ describeDb('The Accounts in a Trip', () => {
     const anias = await newAccount(db(), 'Ania');
     const envelope = { changes: creation(trip) };
     const membership = await members.openForPush(trip.id, anias, envelope);
-    if (!membership || membership === 'tooManyTrips') throw new Error('The push was refused');
+    if (!membership || membership === 'tooManyTrips') {
+      throw new Error('The push was refused');
+    }
     await sync.push(trip.id, membership.you, envelope);
     const tomeks = await newAccount(db(), 'Tomek');
     await join(db(), tomeks, tomek.id);

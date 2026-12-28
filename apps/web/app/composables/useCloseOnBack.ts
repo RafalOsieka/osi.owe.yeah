@@ -5,7 +5,9 @@
  */
 export function useCloseOnBack(open: Ref<boolean>): void {
   const stop = useRouter().beforeEach(() => {
-    if (!open.value) return;
+    if (!open.value) {
+      return;
+    }
     open.value = false;
     return false;
   });

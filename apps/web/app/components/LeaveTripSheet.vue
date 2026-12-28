@@ -22,7 +22,9 @@ const { phase, held, confirm, resolve } = useHeldChanges({
   failed: 'people.role.failed',
   async letGo(discardHeld) {
     const tripName = trip.value.name;
-    if ((await leave({ discardHeld })) === 'held') return 'held';
+    if ((await leave({ discardHeld })) === 'held') {
+      return 'held';
+    }
     toast.add({ title: t('people.leave.done', { trip: tripName }), icon: 'i-lucide-check' });
     return 'done';
   },

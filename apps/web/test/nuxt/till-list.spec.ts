@@ -1,13 +1,15 @@
-import { rational, type Participant, type Rational } from '@osi/owe-yeah-domain';
+import { rational } from '@osi/owe-yeah-domain';
+import type { Participant, Rational } from '@osi/owe-yeah-domain';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import type { VueWrapper } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import TillList from '../../app/components/TillList.vue';
-import { draftLineItem, type DraftLineItem } from '../../app/utils/expense-draft';
+import { draftLineItem } from '../../app/utils/expense-draft';
+import type { DraftLineItem } from '../../app/utils/expense-draft';
 import { withOpenTrip } from './open-trip';
 
-const participants: Participant[] = [
+const participants: Array<Participant> = [
   { id: '019a2b3c-4d5e-7f00-8a1b-000000000001', name: 'Kasia' },
   { id: '019a2b3c-4d5e-7f00-8a1b-000000000002', name: 'Ania' },
 ];
@@ -20,12 +22,12 @@ const openTrip = withOpenTrip({ you: ref(null) });
  * values come to after the Receipt discount, and its `pending` flag and name to read.
  */
 async function tillList(
-  lines: DraftLineItem[] = [],
+  lines: Array<DraftLineItem> = [],
   unassignedAfter: ReadonlyMap<string, Rational> | null = null,
 ): Promise<{ wrapper: VueWrapper; pending: () => boolean; pendingName: () => string }> {
   const pending = ref(false);
   const pendingName = ref('');
-  const lineItems = ref<DraftLineItem[]>(lines);
+  const lineItems = ref<Array<DraftLineItem>>(lines);
   const wrapper = await mountSuspended(
     defineComponent({
       setup: () => () =>
@@ -34,7 +36,7 @@ async function tillList(
           currency: 'EUR',
           unassignedAfter,
           modelValue: lineItems.value,
-          'onUpdate:modelValue': (value: DraftLineItem[]) => (lineItems.value = value),
+          'onUpdate:modelValue': (value: Array<DraftLineItem>) => (lineItems.value = value),
           pending: pending.value,
           'onUpdate:pending': (value: boolean) => (pending.value = value),
           pendingName: pendingName.value,
@@ -48,12 +50,20 @@ async function tillList(
 
 async function click(wrapper: VueWrapper, label: string): Promise<void> {
   const button = wrapper.findAll('button').find((b) => b.text() === label);
-  if (!button) throw new Error(`No "${label}" button`);
+  if (!button) {
+    throw new Error(`No "${label}" button`);
+  }
   await button.trigger('click');
 }
 
 const input = (wrapper: VueWrapper, label: string) =>
   wrapper.find<HTMLInputElement>(`input[aria-label="${label}"]`);
+
+// `FactLines` joins the facts with no-break spaces.
+const read = (text: string) => text.replaceAll(/\s+/g, ' ');
+
+const nobody = (name: string, price: string) =>
+  draftLineItem({ name, price, quantity: 1, split: { mode: 'even', participantIds: [] } });
 
 describe('TillList', () => {
   it('keeps typed goods pending while the Deposit refund form opens', async () => {
@@ -141,8 +151,6 @@ describe('TillList', () => {
   });
 
   it('says on each unassigned line what it comes to after the Receipt discount', async () => {
-    const nobody = (name: string, price: string) =>
-      draftLineItem({ name, price, quantity: 1, split: { mode: 'even', participantIds: [] } });
     const lines = [nobody('Bread', '10'), nobody('Cheese', '30')];
     const after = new Map(lines.map(({ key }, index) => [key, rational([9n, 27n][index]!)]));
 
@@ -171,8 +179,6 @@ describe('TillList', () => {
 
     const discounted = units(true);
     const { wrapper } = await tillList(discounted.lines, discounted.after);
-    // `FactLines` joins the facts with no-break spaces.
-    const read = (text: string) => text.replace(/\s+/g, ' ');
     expect(read(wrapper.text())).toContain(
       '1 of 4 units unassigned · €1.40 after the Receipt discount',
     );
