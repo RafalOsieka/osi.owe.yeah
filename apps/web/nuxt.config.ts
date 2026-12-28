@@ -91,6 +91,28 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
   css: ['~/assets/css/main.css'],
+  // The libraries get a chunk of their own, whose name changes only when one of them does.
+  // In the entry chunk they got a new name with every change to the app, and every installed
+  // app downloaded them again with each new version. Nuxt's own packages stay out: they
+  // import the app's generated modules, so their chunk would change with the app.
+  vite: {
+    $client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'libraries',
+                  test: /node_modules[\\/](?!nuxt[\\/]|@nuxt[\\/]|@nuxtjs[\\/]|@vite-pwa[\\/])[^.]/,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
   // Bundle every Lucide icon referenced in app source, so icons never need a runtime fetch.
   // A missing icon stays blank rather than being fetched from the Iconify API, which would
   // send the visitor's IP to a third party.

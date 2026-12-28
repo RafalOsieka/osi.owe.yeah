@@ -80,7 +80,7 @@ export default defineConfig({
       'react/globals': 'off',
       // The one-pass rewrite (`flatMap`, or a loop) reads worse on lists of a few items.
       'quality/no-array-filter-map': 'off',
-      // `openid-client`, the Drizzle schema and the Nuxt UI locales are used as namespaces.
+      // `openid-client` and the Drizzle schema are used as namespaces.
       'import/no-namespace': 'off',
       // An assertion the compiler accepts would need a runtime check at each site instead.
       'typescript/no-unsafe-type-assertion': 'off',
@@ -185,6 +185,26 @@ export default defineConfig({
           'vue/no-required-prop-with-default': 'warn',
         },
         plugins: ['vue'],
+      },
+      {
+        // AGENTS.md, Server code. The error handlers are left out: they are nitropack's and
+        // h3's own, and `nuxt/server` has no way to send a response from one.
+        files: ['apps/web/server/**/*.ts'],
+        excludeFiles: ['apps/web/server/error/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                {
+                  name: 'h3',
+                  message:
+                    "Import `defineEventHandler` and the request helpers from 'nuxt/server', so the move to Nuxt 5 / Nitro v3 stays small.",
+                },
+              ],
+            },
+          ],
+        },
       },
       {
         // `overTheWire` sends a value through JSON on purpose, to lose what HTTP would lose.

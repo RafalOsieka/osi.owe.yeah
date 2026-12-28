@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import * as locales from '@nuxt/ui/locale';
+import { en, pl } from '@nuxt/ui/locale';
 
 const { t, locale } = useI18n();
 
-// Nuxt UI's own strings (aria labels, color mode button) follow the app locale.
+// Nuxt UI's own strings (aria labels, color mode button) follow the app locale. Named by hand,
+// one per app locale: a namespace import indexed by the locale bundles all of Nuxt UI's.
+const locales = { en, pl };
 const uiLocale = computed(() => locales[locale.value]);
 
 useHead({
